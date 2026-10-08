@@ -1,4 +1,5 @@
 # Miscellaneous
+
 *.class
 *.log
 *.pyc
@@ -12,37 +13,116 @@
 .swiftpm/
 migrate_working_dir/
 
-# IntelliJ related
+# IntelliJ / Android Studio
+
 *.iml
 *.ipr
 *.iws
 .idea/
 
-# The .vscode folder contains launch configuration and tasks you configure in
-# VS Code which you may wish to be included in version control, so this line
-# is commented out by default.
-#.vscode/
+# VS Code
 
-# Flutter/Dart/Pub related
-**/doc/api/
-**/ios/Flutter/.last_build_id
+# Uncomment if you don't want to commit shared VS Code settings.
+
+# .vscode/
+
+# Flutter / Dart / Pub
+
 .dart_tool/
+.flutter-plugins
 .flutter-plugins-dependencies
-.pub-cache/
+.packages
 .pub/
-/build/
-/coverage/
+.pub-cache/
+**/doc/api/
+build/
+coverage/
 
-# Symbolication related
+# Flutter generated files
+
+**/generated_plugin_registrant.dart
+**/GeneratedPluginRegistrant.*
+**/Flutter/ephemeral/
+
+# Flutter symbolication / obfuscation output
+
 app.*.symbols
-
-# Obfuscation related
 app.*.map.json
 
-# Android Studio will place build artifacts here
-/android/app/debug
-/android/app/profile
-/android/app/release
+# Widget Preview
 
-# Widget Preview related
 .widget_preview/
+
+# Android
+
+.gradle/
+**/android/local.properties
+**/android/captures/
+**/android/.cxx/
+**/android/**/build/
+
+# Android signing files
+
+**/android/key.properties
+**/android/**/*.jks
+**/android/**/*.keystore
+
+# iOS / Xcode
+
+**/ios/Pods/
+**/ios/.symlinks/
+**/ios/Flutter/ephemeral/
+**/ios/Flutter/.last_build_id
+**/ios/Flutter/App.framework
+**/ios/Flutter/Flutter.framework
+**/ios/Flutter/Flutter.podspec
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/flutter_export_environment.sh
+**/ios/Flutter/flutter_assets/
+**/ios/Flutter/app.flx
+**/ios/Flutter/app.zip
+**/ios/xcuserdata/
+**/ios/**/DerivedData/
+**/ios/**/*.mode1v3
+**/ios/**/*.mode2v3
+**/ios/**/*.pbxuser
+**/ios/**/*.perspectivev3
+**/ios/**/*.moved-aside
+**/ios/**/*.xcuserstate
+
+# macOS
+
+**/macos/Pods/
+**/macos/xcuserdata/
+**/macos/Flutter/ephemeral/
+
+# Windows
+
+**/windows/flutter/ephemeral/
+**/windows/flutter/generated_plugin_registrant.cc
+**/windows/flutter/generated_plugin_registrant.h
+**/windows/flutter/generated_plugins.cmake
+
+# Linux
+
+**/linux/flutter/ephemeral/
+**/linux/flutter/generated_plugin_registrant.cc
+**/linux/flutter/generated_plugin_registrant.h
+**/linux/flutter/generated_plugins.cmake
+
+# FVM
+
+.fvm/flutter_sdk
+
+# Environment / local configuration
+
+.env
+.env.*
+!.env.example
+
+# Temporary files
+
+*.tmp
+*.temp
+*.bak
+*~
