@@ -153,3 +153,10 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 - The card shows term, IPA, type/register/level tags (`word` and `neutral` hidden), the translation, meaning and explanation right to left in Noto Naskh Arabic, the example, the line with its time, and Replay line. Save, "I know this" and "Ask more" come with vocabulary (P3) and chat (P1-13).
 - Sidecar errors now reach the UI as FastAPI's `detail` text (`SidecarError`).
 - Measured: about 5 s for a card with `llama3.1` on the local Ollama.
+
+## 2026-10-08 · Chat context (P1-12)
+
+- `sidecar/chat.py` builds the messages: the system prompt from `sidecar/prompts/chat.txt` (the spec's text) with languages, level, title and transcript, then the last 6 chat messages for the file, then the question, preceded by `Selected: …` when it came from a selection or a card.
+- Transcript: lines whose start is within the last 60 s and not after the position, each prefixed with `[mm:ss]` (`[h:mm:ss]` past an hour), with line breaks inside a cue flattened. Over about 1,500 tokens (characters ÷ 4), the oldest lines go first. With nothing heard yet it says "(nothing said yet)".
+- The position is in cue time: the app sends playback position minus the subtitle offset, the same time the overlay uses, so the model's "now" matches what's on screen.
+- The spoiler test (`tests/test_chat.py`) checks 773 positions across a 10-minute file and fails if any later line appears; making the builder leak 5 s ahead makes 772 of them fail.
