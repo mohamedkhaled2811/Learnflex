@@ -17,6 +17,17 @@ LANGUAGE_NAMES = {"en": "English", "ar": "Arabic", "fr": "French", "de": "German
 DEFAULT_PROFILE = {"target_lang": "en", "native_lang": "ar", "level": "B1"}
 
 
+def profile_id(conn: sqlite3.Connection) -> int:
+    """The one learner's row, created on first use (chat messages and word status point at it)."""
+    p = DEFAULT_PROFILE
+    conn.execute(
+        "INSERT OR IGNORE INTO profiles (id, name, native_lang, target_lang, level, created_at)"
+        " VALUES (1, 'Me', ?, ?, ?, 0)",
+        (p["native_lang"], p["target_lang"], p["level"]),
+    )
+    return 1
+
+
 def system_prompt(profile: dict) -> str:
     return CARD_PROMPT.format(
         target_name=LANGUAGE_NAMES.get(profile["target_lang"], profile["target_lang"]),

@@ -18,7 +18,11 @@ abstract final class Tokens {
   static const panelRadius = 26.0;
   static const inset = 24.0;
 
-  static const arabic = TextStyle(fontFamily: 'NotoNaskhArabic');
+  // Outfit has no Arabic letters, so they fall back to Naskh; Latin words inside stay in Outfit.
+  static const arabic = TextStyle(
+    fontFamily: 'Outfit',
+    fontFamilyFallback: ['NotoNaskhArabic'],
+  );
 }
 
 const _menu = Color(0xFF16181F);

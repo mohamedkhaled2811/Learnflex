@@ -18,6 +18,7 @@ class SubtitleOverlay extends StatefulWidget {
     required this.nativeRtl,
     required this.offset,
     required this.blur,
+    required this.selected,
     required this.onWord,
   });
 
@@ -33,7 +34,10 @@ class SubtitleOverlay extends StatefulWidget {
 
   /// Listening practice: text stays blurred until the pointer is over it.
   final bool blur;
-  final void Function(Cue cue, String word) onWord;
+
+  /// Words picked with shift+click, as `cue:line:token` (see [wordKey]).
+  final Set<String> selected;
+  final void Function(Cue cue, String word, int line, int token) onWord;
 
   @override
   State<SubtitleOverlay> createState() => _SubtitleOverlayState();
@@ -87,13 +91,17 @@ class _SubtitleOverlayState extends State<SubtitleOverlay> {
       mainAxisSize: MainAxisSize.min,
       children: [
         for (final cue in shown)
-          for (final line in cue.text.split('\n'))
+          for (final (l, line) in cue.text.split('\n').indexed)
             Wrap(
               alignment: WrapAlignment.center,
               children: [
-                for (final t in tokenize(line))
+                for (final (i, t) in tokenize(line).indexed)
                   t.word
-                      ? _Word(t.text, () => widget.onWord(cue, t.text))
+                      ? _Word(
+                          t.text,
+                          widget.selected.contains(wordKey(cue, l, i)),
+                          () => widget.onWord(cue, t.text, l, i),
+                        )
                       : Text(t.text, style: _main),
               ],
             ),
@@ -145,10 +153,13 @@ final _native = Tokens.arabic.copyWith(
   color: Tokens.translation,
 );
 
+String wordKey(Cue cue, int line, int token) => '${cue.index}:$line:$token';
+
 class _Word extends StatefulWidget {
-  const _Word(this.text, this.onTap);
+  const _Word(this.text, this.selected, this.onTap);
 
   final String text;
+  final bool selected;
   final VoidCallback onTap;
 
   @override
@@ -167,7 +178,13 @@ class _WordState extends State<_Word> {
       onTap: widget.onTap,
       child: Text(
         widget.text,
-        style: hover ? _main.copyWith(color: Tokens.accentSoft) : _main,
+        style: widget.selected
+            ? _main.copyWith(
+                backgroundColor: Tokens.accent.withValues(alpha: .55),
+              )
+            : hover
+            ? _main.copyWith(color: Tokens.accentSoft)
+            : _main,
       ),
     ),
   );

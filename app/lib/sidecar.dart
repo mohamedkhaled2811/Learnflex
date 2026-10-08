@@ -46,14 +46,25 @@ class Sidecar {
 
   /// Server-Sent Events from [path], one decoded JSON object per `data:` line.
   // ponytail: single-line `data:` only; the sidecar always sends one JSON line per event.
-  Stream<Map<String, dynamic>> events(String path) async* {
+  /// A GET, or a POST with a JSON [body].
+  Stream<Map<String, dynamic>> events(String path, {Object? body}) async* {
     final client = HttpClient();
     try {
-      final req = await client.getUrl(uri(path));
+      final req = await client.openUrl(
+        body == null ? 'GET' : 'POST',
+        uri(path),
+      );
       headers.forEach(req.headers.set);
+      if (body != null) {
+        req.headers.contentType = ContentType.json;
+        req.write(jsonEncode(body));
+      }
       final res = await req.close();
       if (res.statusCode != 200) {
-        throw HttpException('GET $path: ${res.statusCode}');
+        throw SidecarError.from(
+          res.statusCode,
+          await res.transform(utf8.decoder).join(),
+        );
       }
       final lines = res.transform(utf8.decoder).transform(const LineSplitter());
       await for (final line in lines) {

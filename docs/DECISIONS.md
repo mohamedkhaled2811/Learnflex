@@ -160,3 +160,14 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 - Transcript: lines whose start is within the last 60 s and not after the position, each prefixed with `[mm:ss]` (`[h:mm:ss]` past an hour), with line breaks inside a cue flattened. Over about 1,500 tokens (characters ÷ 4), the oldest lines go first. With nothing heard yet it says "(nothing said yet)".
 - The position is in cue time: the app sends playback position minus the subtitle offset, the same time the overlay uses, so the model's "now" matches what's on screen.
 - The spoiler test (`tests/test_chat.py`) checks 773 positions across a 10-minute file and fails if any later line appears; making the builder leak 5 s ahead makes 772 of them fail.
+
+## 2026-10-08 · Chat (P1-13)
+
+- `POST /chat {media_id, source_id, position_ms, question, selection?}` streams SSE `{"delta"}` events, then `{"done": true}` or `{"error"}`. It builds the context with `chat.build_messages` (cues up to the position from the loaded source, the file's title, the last 6 messages), stores the question before asking and the answer once it's complete, both with `media_id` and position. A failed answer isn't stored.
+- `LLM.stream()` sends `stream: true` and yields `delta.content`. It doesn't back off on 429/5xx: the error shows in the Feed and the learner asks again.
+- Language: the user message sent to the model ends with "(Answer in Arabic.)" (the native language). Without it, `llama3.1` answered English questions in English; a trailing system message instead made it return nothing. The stored question doesn't include it. The system prompt is still the spec's.
+- Until profiles exist (P3-1), the one learner is profile row 1, created on first use (`cards.profile_id`).
+- App: the panel's Feed is one chronological list of cards and messages; the Cards and Chat tabs filter it. Clicking a word adds its card; the Feed follows new items unless you've scrolled up. Answers stream in, with "…" before the first piece, right to left when they start with an Arabic letter. Asking pauses playback.
+- "Ask about this": shift+click picks words in the overlay (highlighted), a chip above the subtitles turns them into the question's subject (`Selected: <words> — in "<line>"`), shown as a removable "About:" chip over the ask box. A card's "Ask more" does the same for its term.
+- The ask box keeps focus after Enter, so follow-up questions don't trigger shortcuts.
+- The native-language text style is Outfit with Noto Naskh Arabic as the fallback, so Arabic uses Naskh and Latin words inside it stay in Outfit.

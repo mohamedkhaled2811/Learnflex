@@ -41,7 +41,7 @@ def test_history_selection_and_question_order():
     msgs = build_messages(CUES, 10_000, "Heist", "Is it rude?", DEFAULT_PROFILE, history, selection="pulled it off")
     assert msgs[0]["role"] == "system" and '"Heist"' in msgs[0]["content"]
     assert [m["content"] for m in msgs[1:-1]] == ["m3", "m4", "m5", "m6", "m7", "m8"]
-    assert msgs[-1] == {"role": "user", "content": "Selected: pulled it off\n\nIs it rude?"}
+    assert msgs[-1] == {"role": "user", "content": "Selected: pulled it off\n\nIs it rude?\n\n(Answer in Arabic.)"}
 
 
 def test_before_any_line():

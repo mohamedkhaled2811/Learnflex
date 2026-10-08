@@ -16,6 +16,7 @@ class WordCard extends StatelessWidget {
     required this.nativeRtl,
     required this.onReplay,
     required this.onRetry,
+    required this.onAskMore,
   });
 
   final Cue cue;
@@ -25,6 +26,7 @@ class WordCard extends StatelessWidget {
   final bool nativeRtl;
   final VoidCallback onReplay;
   final VoidCallback onRetry;
+  final VoidCallback onAskMore;
 
   @override
   Widget build(BuildContext context) {
@@ -120,13 +122,19 @@ class WordCard extends StatelessWidget {
             '${clock(cue.start)} · ${cue.text.replaceAll('\n', ' ')}',
             style: muted,
           ),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(
-              onPressed: onReplay,
-              icon: const Icon(Icons.replay_rounded, size: 18),
-              label: const Text('Replay line'),
-            ),
+          Wrap(
+            children: [
+              TextButton.icon(
+                onPressed: onReplay,
+                icon: const Icon(Icons.replay_rounded, size: 18),
+                label: const Text('Replay line'),
+              ),
+              TextButton.icon(
+                onPressed: onAskMore,
+                icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+                label: const Text('Ask more'),
+              ),
+            ],
           ),
         ],
       ),

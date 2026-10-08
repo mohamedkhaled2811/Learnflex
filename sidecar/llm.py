@@ -101,6 +101,29 @@ class LLM:
                 body["response_format"] = {"type": "json_object"}
         return body
 
+    async def stream(self, messages: list[dict]):
+        """Chat reply as text pieces while the model writes them (`stream: true`)."""
+        # ponytail: no 429/5xx backoff here; a failed chat shows its error and the learner asks again.
+        body = {"model": self.model, "messages": messages, "temperature": self.temperature, "stream": True}
+        try:
+            async with self._http.stream("POST", "chat/completions", json=body) as r:
+                if r.status_code != 200:
+                    await r.aread()
+                    raise LLMError(f"{r.status_code}: {r.text[:300]}")
+                async for line in r.aiter_lines():
+                    data = line.removeprefix("data:").strip()
+                    if not line.startswith("data:") or not data:
+                        continue
+                    if data == "[DONE]":
+                        return
+                    piece = json.loads(data)["choices"][0].get("delta", {}).get("content")
+                    if piece:
+                        yield piece
+        except httpx.TimeoutException:
+            raise LLMError(f"No answer from {self._http.base_url} in {self._http.timeout.read:.0f} s") from None
+        except httpx.TransportError as e:
+            raise LLMError(f"Can't reach {self._http.base_url}: {e}") from None
+
     async def json(self, messages: list[dict], schema: dict, name: str = "output") -> dict:
         """A reply that validates against `schema`, or InvalidOutput."""
         messages = list(messages)

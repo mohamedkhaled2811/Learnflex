@@ -7,6 +7,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import 'card_view.dart';
+import 'feed.dart';
 import 'glass.dart';
 import 'languages.dart';
 import 'overlay.dart';
@@ -84,9 +85,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
   bool blur = false;
   Duration offset = Duration.zero;
   int? sourceId; // the loaded subtitle source; cards refer to its lines
-  ({Cue cue, String word})? picked; // last clicked word
-  Map<String, dynamic>? pickedCard;
-  String? pickedError;
+  final feed = <FeedItem>[];
+  final feedScroll = ScrollController();
+  final askText = TextEditingController();
+  String?
+  askAbout; // what the next question is about (selected words or a card)
+  bool chatting = false;
+  // Shift+click picks words for "Ask about this", keyed like the overlay's wordKey.
+  final selectedWords =
+      <String, ({Cue cue, int line, int token, String word})>{};
   final cardCache = <String, Map<String, dynamic>>{}; // '$sourceId:$cue:$word'
   StreamSubscription<Duration>? slowReplay;
   final askFocus = FocusNode();
@@ -136,6 +143,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     slowReplay?.cancel();
     savePosition();
     askFocus.dispose();
+    feedScroll.dispose();
+    askText.dispose();
     player.dispose();
     super.dispose();
   }
@@ -154,8 +163,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
       nativeCues = [];
       offset = Duration.zero;
       sourceId = null;
-      picked = null;
-      pickedCard = null;
+      feed.clear();
+      askAbout = null;
+      selectedWords.clear();
       mediaId = null;
       resumeAt = null;
       playError = null;
@@ -371,30 +381,126 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
-  /// Shows the word's card, made on demand by the sidecar (cached per line and word).
-  Future<void> onWord(Cue cue, String word) async {
+  /// Changes the feed and keeps it scrolled to the end, unless the reader scrolled up.
+  void changeFeed(VoidCallback change) {
+    final stick =
+        !feedScroll.hasClients ||
+        feedScroll.position.pixels >= feedScroll.position.maxScrollExtent - 40;
+    setState(change);
+    if (stick) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (feedScroll.hasClients) {
+          feedScroll.jumpTo(feedScroll.position.maxScrollExtent);
+        }
+      });
+    }
+  }
+
+  /// Click: post the word's card (made on demand, cached per line and word).
+  /// Shift+click: add the word to or remove it from the "Ask about this" selection.
+  Future<void> onWord(Cue cue, String word, int line, int token) async {
+    if (HardwareKeyboard.instance.isShiftPressed) {
+      final key = wordKey(cue, line, token);
+      setState(() {
+        if (selectedWords.remove(key) == null) {
+          selectedWords[key] = (cue: cue, line: line, token: token, word: word);
+        }
+      });
+      return;
+    }
     player.pause(); // ponytail: always pauses; a "pause on click" switch can join settings later
     final id = sourceId;
     final key = '$id:${cue.index}:${word.toLowerCase()}';
-    setState(() {
-      picked = (cue: cue, word: word);
-      pickedCard = cardCache[key];
-      pickedError = null;
+    final item = CardItem(cue, word, card: cardCache[key]);
+    changeFeed(() {
+      feed.add(item);
       panelOpen = true;
     });
-    if (pickedCard != null || id == null) return;
-    bool stillPicked() => mounted && picked?.cue == cue && picked?.word == word;
+    if (item.card == null && id != null) loadCard(item, id, key);
+  }
+
+  Future<void> loadCard(CardItem item, int id, String key) async {
+    setState(() => item.error = null);
     try {
       final sidecar = await widget.sidecar;
       final card = await sidecar.send('POST', '/cards/single', {
         'source_id': id,
-        'cue_index': cue.index,
-        'term': word,
+        'cue_index': item.cue.index,
+        'term': item.word,
       });
       cardCache[key] = card;
-      if (stillPicked()) setState(() => pickedCard = card);
+      if (mounted) changeFeed(() => item.card = card);
     } catch (e) {
-      if (stillPicked()) setState(() => pickedError = '$e');
+      if (mounted) setState(() => item.error = '$e');
+    }
+  }
+
+  void askAboutSelection() {
+    final words = selectedWords.values.toList()
+      ..sort(
+        (a, b) => a.cue.index != b.cue.index
+            ? a.cue.index - b.cue.index
+            : a.line != b.line
+            ? a.line - b.line
+            : a.token - b.token,
+      );
+    final line = words.first.cue.text.replaceAll('\n', ' ');
+    setState(() {
+      askAbout = '${words.map((w) => w.word).join(' ')} — in “$line”';
+      selectedWords.clear();
+    });
+    ask();
+  }
+
+  Future<void> sendQuestion() async {
+    final question = askText.text.trim();
+    final id = mediaId;
+    if (question.isEmpty || chatting) return;
+    player.pause();
+    final about = askAbout;
+    final answer = ChatItem('assistant', '', streaming: true);
+    changeFeed(() {
+      feed.add(
+        ChatItem('user', about == null ? question : '$question\n($about)'),
+      );
+      feed.add(answer);
+      askText.clear();
+      askAbout = null;
+      chatting = true;
+    });
+    try {
+      if (id == null) {
+        throw StateError(
+          'The file is still being read; try again in a moment.',
+        );
+      }
+      final sidecar = await widget.sidecar;
+      final position = player.state.position - offset; // cue time, as on screen
+      await for (final e in sidecar.events(
+        '/chat',
+        body: {
+          'media_id': id,
+          'source_id': sourceId,
+          'position_ms': position.isNegative ? 0 : position.inMilliseconds,
+          'question': question,
+          'selection': about,
+        },
+      )) {
+        if (!mounted) return;
+        changeFeed(() {
+          if (e['delta'] case final String piece) answer.text += piece;
+          if (e['error'] case final String error) answer.error = error;
+        });
+      }
+    } catch (e) {
+      answer.error = '$e';
+    } finally {
+      if (mounted) {
+        setState(() {
+          answer.streaming = false;
+          chatting = false;
+        });
+      }
     }
   }
 
@@ -583,16 +689,46 @@ class _PlayerScreenState extends State<PlayerScreen> {
             left: 28,
             right: besidePanel,
             bottom: 140,
-            child: Center(
-              child: SubtitleOverlay(
-                player: player,
-                cues: cues,
-                native: showNative ? nativeCues : const [],
-                nativeRtl: isRtl(nativeLang),
-                offset: offset,
-                blur: blur,
-                onWord: onWord,
-              ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (selectedWords.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: GlassPanel(
+                      radius: 22,
+                      padding: const EdgeInsets.fromLTRB(6, 2, 2, 2),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          TextButton.icon(
+                            onPressed: askAboutSelection,
+                            icon: const Icon(
+                              Icons.chat_bubble_outline_rounded,
+                              size: 18,
+                            ),
+                            label: const Text('Ask about this'),
+                          ),
+                          CtlButton(
+                            label: 'Clear selection',
+                            onPressed: () => setState(selectedWords.clear),
+                            child: const Icon(Icons.close_rounded, size: 18),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                SubtitleOverlay(
+                  player: player,
+                  cues: cues,
+                  native: showNative ? nativeCues : const [],
+                  nativeRtl: isRtl(nativeLang),
+                  offset: offset,
+                  blur: blur,
+                  selected: selectedWords.keys.toSet(),
+                  onWord: onWord,
+                ),
+              ],
             ),
           ),
           Positioned(
@@ -658,34 +794,69 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     ),
                     const SizedBox(height: 14),
                     Expanded(
-                      child: ListView(
-                        children: [
-                          if (picked case final p?) ...[
-                            WordCard(
-                              cue: p.cue,
-                              word: p.word,
-                              card: pickedCard,
-                              error: pickedError,
-                              nativeRtl: isRtl(nativeLang),
-                              onReplay: () {
-                                player.seek(p.cue.start + offset);
-                                player.play();
-                              },
-                              onRetry: () => onWord(p.cue, p.word),
+                      child: feed.isEmpty
+                          ? ListView(
+                              children: [
+                                DemoJob(sidecar: widget.sidecar),
+                                const SizedBox(height: 12),
+                                const Text(
+                                  'Click a word in the subtitles for its card, '
+                                  'or ask anything below. Shift+click picks several words.',
+                                  style: TextStyle(color: Tokens.muted),
+                                ),
+                              ],
+                            )
+                          : ListView(
+                              controller: feedScroll,
+                              children: [
+                                for (final item in feed)
+                                  if (tab == 0 ||
+                                      (tab == 1) == (item is CardItem))
+                                    Padding(
+                                      padding: const EdgeInsets.only(
+                                        bottom: 12,
+                                      ),
+                                      child: switch (item) {
+                                        CardItem() => WordCard(
+                                          cue: item.cue,
+                                          word: item.word,
+                                          card: item.card,
+                                          error: item.error,
+                                          nativeRtl: isRtl(nativeLang),
+                                          onReplay: () {
+                                            player.seek(
+                                              item.cue.start + offset,
+                                            );
+                                            player.play();
+                                          },
+                                          onRetry: () => loadCard(
+                                            item,
+                                            sourceId!,
+                                            '$sourceId:${item.cue.index}:${item.word.toLowerCase()}',
+                                          ),
+                                          onAskMore: () {
+                                            setState(
+                                              () => askAbout =
+                                                  '${item.card?['term'] ?? item.word} — in “${item.cue.text.replaceAll('\n', ' ')}”',
+                                            );
+                                            ask();
+                                          },
+                                        ),
+                                        ChatItem() => ChatBubble(item: item),
+                                      },
+                                    ),
+                              ],
                             ),
-                            const SizedBox(height: 12),
-                          ],
-                          DemoJob(sidecar: widget.sidecar),
-                          const SizedBox(height: 12),
-                          const Text(
-                            'Word cards and answers will appear here.',
-                            style: TextStyle(color: Tokens.muted),
-                          ),
-                        ],
-                      ),
                     ),
                     const SizedBox(height: 14),
-                    _AskBox(focusNode: askFocus),
+                    AskBox(
+                      controller: askText,
+                      focusNode: askFocus,
+                      about: askAbout,
+                      busy: chatting,
+                      onSend: sendQuestion,
+                      onClearAbout: () => setState(() => askAbout = null),
+                    ),
                   ],
                 ),
               ),
@@ -837,47 +1008,6 @@ class _DemoJobState extends State<DemoJob> {
           ],
           if (error != null)
             Text(error!, style: const TextStyle(color: Colors.redAccent)),
-        ],
-      ),
-    );
-  }
-}
-
-class _AskBox extends StatelessWidget {
-  const _AskBox({required this.focusNode});
-
-  final FocusNode focusNode;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(18, 4, 4, 4),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: .07),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: TextField(
-              focusNode: focusNode,
-              style: TextStyle(fontSize: 15, color: Colors.white),
-              decoration: InputDecoration(
-                hintText: 'Ask anything about this scene',
-                hintStyle: TextStyle(color: Tokens.muted),
-                border: InputBorder.none,
-              ),
-            ),
-          ),
-          CtlButton(
-            label: 'Send',
-            background: Tokens.accent,
-            child: Icon(
-              Icons.arrow_forward_rounded,
-              size: 18,
-              color: Colors.white,
-            ),
-          ),
         ],
       ),
     );

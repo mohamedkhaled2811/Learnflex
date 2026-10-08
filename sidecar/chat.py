@@ -39,13 +39,17 @@ def build_messages(
     selection: str | None = None,
     window_s: int = 60,
 ) -> list[dict]:
+    native_name = LANGUAGE_NAMES.get(profile["native_lang"], profile["native_lang"])
     system = CHAT_PROMPT.format(
         target_name=LANGUAGE_NAMES.get(profile["target_lang"], profile["target_lang"]),
-        native_name=LANGUAGE_NAMES.get(profile["native_lang"], profile["native_lang"]),
+        native_name=native_name,
         level=profile["level"],
         title=title,
         transcript=transcript(cues, position_ms, window_s) or "(nothing said yet)",
     )
     ask = f"Selected: {selection}\n\n{question}" if selection else question
+    # Small local models answer in the question's language unless reminded right here;
+    # a trailing system message instead made llama3.1 return nothing.
+    ask += f"\n\n(Answer in {native_name}.)"
     recent = [{"role": m["role"], "content": m["content"]} for m in list(history)[-HISTORY:]]
     return [{"role": "system", "content": system}, *recent, {"role": "user", "content": ask}]

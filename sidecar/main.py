@@ -19,6 +19,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 import cards
+import chat
 import settings
 from db import migrate, session
 from llm import LLM, LLMError
@@ -42,6 +43,14 @@ class LLMTest(BaseModel):
     base_url: str
     api_key: str | None = None  # None: use the key stored for this base URL
     model: str = ""
+
+
+class Ask(BaseModel):
+    media_id: str
+    source_id: int | None = None  # None: no subtitles loaded, so no transcript
+    position_ms: int  # cue time: playback position minus the subtitle offset
+    question: str
+    selection: str | None = None
 
 
 class SingleCard(BaseModel):
@@ -234,6 +243,66 @@ def create_app(token: str, db_path: Path) -> FastAPI:
             raise HTTPException(502, str(e)) from None
         finally:
             await llm.aclose()
+
+    @app.post("/chat")
+    async def ask(req: Ask):
+        """Streams the answer as SSE `{"delta"}` events, then `{"done"}` or `{"error"}`.
+        Both messages are stored with the file and position, so follow-ups keep context."""
+        profile = cards.DEFAULT_PROFILE
+        now = int(time.time() * 1000)
+        with session(db_path) as conn:
+            row = conn.execute("SELECT title FROM media WHERE id = ?", (req.media_id,)).fetchone()
+            if row is None:
+                raise HTTPException(404, "Unknown media id")
+            try:
+                llm = settings.make_llm(conn, "chat")
+            except ValueError as e:
+                raise HTTPException(409, str(e)) from None
+            cues = [
+                {"start_ms": start, "text": text}
+                for start, text in conn.execute(
+                    "SELECT start_ms, text FROM cues WHERE source_id = ? AND start_ms <= ? ORDER BY idx",
+                    (req.source_id, req.position_ms),
+                )
+            ]
+            history = [
+                {"role": r, "content": c}
+                for r, c in reversed(conn.execute(
+                    "SELECT role, content FROM chat_messages WHERE profile_id = ? AND media_id = ?"
+                    " ORDER BY id DESC LIMIT ?",
+                    (cards.profile_id(conn), req.media_id, chat.HISTORY),
+                ).fetchall())
+            ]
+            messages = chat.build_messages(
+                cues, req.position_ms, row[0] or "", req.question, profile, history, req.selection
+            )
+            asked = f"Selected: {req.selection}\n\n{req.question}" if req.selection else req.question
+            conn.execute(
+                "INSERT INTO chat_messages (profile_id, media_id, position_ms, role, content, created_at)"
+                " VALUES (?, ?, ?, 'user', ?, ?)",
+                (cards.profile_id(conn), req.media_id, req.position_ms, asked, now),
+            )
+
+        async def events():
+            answer = []
+            try:
+                async for piece in llm.stream(messages):
+                    answer.append(piece)
+                    yield f"data: {json.dumps({'delta': piece}, ensure_ascii=False)}\n\n"
+            except LLMError as e:
+                yield f"data: {json.dumps({'error': str(e)})}\n\n"
+                return
+            finally:
+                await llm.aclose()
+            with session(db_path) as conn:
+                conn.execute(
+                    "INSERT INTO chat_messages (profile_id, media_id, position_ms, role, content, created_at)"
+                    " VALUES (?, ?, ?, 'assistant', ?, ?)",
+                    (cards.profile_id(conn), req.media_id, req.position_ms, "".join(answer), int(time.time() * 1000)),
+                )
+            yield f"data: {json.dumps({'done': True})}\n\n"
+
+        return StreamingResponse(events(), media_type="text/event-stream")
 
     def update_media(mid: str, column: str, value: int):
         with session(db_path) as conn:
