@@ -61,10 +61,11 @@ class LLM:
     async def aclose(self):
         await self._http.aclose()
 
-    async def _post(self, body: dict) -> dict:
+    async def _send(self, method: str, path: str, **kw) -> httpx.Response:
+        """One request, retried with backoff on 429/5xx; network failures become LLMError."""
         for delay in (*BACKOFF, None):
             try:
-                r = await self._http.post("chat/completions", json=body)
+                r = await self._http.request(method, path, **kw)
             except httpx.TimeoutException:
                 raise LLMError(f"No answer from {self._http.base_url} in {self._http.timeout.read:.0f} s") from None
             except httpx.TransportError as e:
@@ -73,7 +74,18 @@ class LLM:
                 break
             await self._sleep(delay)
         r.raise_for_status()
-        return r.json()
+        return r
+
+    async def _post(self, body: dict) -> dict:
+        return (await self._send("POST", "chat/completions", json=body)).json()
+
+    async def models(self) -> list[str]:
+        """Model ids the server offers (`GET /models`)."""
+        try:
+            r = await self._send("GET", "models")
+        except httpx.HTTPStatusError as e:
+            raise LLMError(f"{e.response.status_code}: {e.response.text[:300]}") from None
+        return sorted(m["id"] for m in r.json().get("data", []))
 
     def _body(self, messages: list[dict], schema: dict, name: str) -> dict:
         body = {"model": self.model, "messages": messages, "temperature": self.temperature}

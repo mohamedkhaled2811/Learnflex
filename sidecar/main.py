@@ -12,13 +12,15 @@ import time
 from pathlib import Path
 
 import uvicorn
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Body, Depends, FastAPI, Header, HTTPException
 from fastapi.responses import StreamingResponse
 from typing import Literal
 
 from pydantic import BaseModel
 
+import settings
 from db import migrate, session
+from llm import LLM, LLMError
 from media import media_id, probe, subtitle_sources
 from subtitles import extract, parse
 
@@ -33,6 +35,15 @@ class Position(BaseModel):
 
 class Offset(BaseModel):
     offset_ms: int
+
+
+class LLMTest(BaseModel):
+    base_url: str
+    api_key: str | None = None  # None: use the key stored for this base URL
+    model: str = ""
+
+
+PING_SCHEMA = {"type": "object", "required": ["ok"], "properties": {"ok": {"type": "boolean"}}}
 
 
 class LoadSubtitles(BaseModel):
@@ -150,6 +161,54 @@ def create_app(token: str, db_path: Path) -> FastAPI:
         if not path.is_file():
             raise HTTPException(404, f"No such file: {path}")
         return probe(path)
+
+    def settings_view(conn) -> dict:
+        s = settings.load(conn)
+        # The key itself never leaves the sidecar.
+        return {**s, "api_key_set": bool(settings.api_key(s["base_url"])), "remote": settings.is_remote(s["base_url"])}
+
+    @app.get("/settings")
+    def get_settings():
+        with session(db_path) as conn:
+            return settings_view(conn)
+
+    @app.put("/settings")
+    def put_settings(body: dict = Body(...)):
+        """Partial update. `api_key` goes to the OS keychain for the (new) base URL; "" removes it."""
+        key = body.pop("api_key", None)
+        with session(db_path) as conn:
+            try:
+                settings.save(conn, body)
+            except ValueError as e:
+                raise HTTPException(422, str(e)) from None
+            if key is not None:
+                settings.set_api_key(settings.load(conn)["base_url"], key)
+            return settings_view(conn)
+
+    @app.post("/llm/test")
+    async def test_llm(req: LLMTest):
+        """List the server's models; with a model, also find which JSON mode it supports and store it."""
+        key = settings.api_key(req.base_url) if req.api_key is None else req.api_key
+        llm = LLM(req.base_url, req.model, api_key=key, timeout=60)
+        try:
+            models = await llm.models()
+            if not req.model:
+                return {"ok": True, "models": models}
+            if req.model not in models:
+                return {
+                    "ok": False,
+                    "models": models,
+                    "error": f"{req.model} isn't available on this server.",
+                    "hint": f"ollama pull {req.model}" if ":11434" in req.base_url else None,
+                }
+            await llm.json([{"role": "user", "content": 'Reply with {"ok": true}.'}], PING_SCHEMA, "ping")
+            with session(db_path) as conn:
+                settings.save_mode(conn, req.base_url, req.model, llm.mode)
+            return {"ok": True, "models": models, "mode": llm.mode}
+        except LLMError as e:
+            return {"ok": False, "error": str(e)}
+        finally:
+            await llm.aclose()
 
     def update_media(mid: str, column: str, value: int):
         with session(db_path) as conn:

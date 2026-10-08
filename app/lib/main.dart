@@ -9,6 +9,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'glass.dart';
 import 'languages.dart';
 import 'overlay.dart';
+import 'settings_screen.dart';
 import 'sidecar.dart';
 import 'subtitles.dart';
 import 'theme.dart';
@@ -350,6 +351,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
     player.play();
   }
 
+  Future<void> openSettings() async {
+    player.pause();
+    try {
+      final sidecar = await widget.sidecar;
+      if (mounted) await showProviderSettings(context, sidecar);
+    } catch (e) {
+      debugPrint('settings: $e');
+    }
+  }
+
   void onWord(Cue cue, String word) {
     player.pause(); // ponytail: always pauses; the "pause on click" setting comes with settings (P1-10)
     setState(() {
@@ -463,6 +474,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   child: CtlButton(
                     label: 'Back to library',
                     child: Icon(Icons.chevron_left_rounded),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                GlassPanel(
+                  radius: 22,
+                  child: CtlButton(
+                    label: 'Settings',
+                    onPressed: openSettings,
+                    child: const Icon(Icons.tune_rounded, size: 20),
                   ),
                 ),
                 const SizedBox(width: 14),

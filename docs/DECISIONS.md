@@ -134,3 +134,12 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 - 429 and 5xx: retry after 1 s, 2 s and 4 s (so at most 4 requests), then `LLMError`. Other HTTP errors, timeouts and connection failures become `LLMError` at once, with a readable message.
 - An empty API key is sent as `Bearer none`, because Ollama ignores it but some proxies need a header.
 - Checked against the local Ollama: `llama3.1` answered a schema request in 0.7 s in `json_schema` mode. `qwen3.5:9b` (a thinking model) didn't answer within the 120 s timeout, so model choice matters for analysis speed.
+
+## 2026-10-08 · Provider settings (P1-10)
+
+- The sidecar owns settings and keys. Values are JSON in the `settings` table, with the spec's defaults filled in for anything not saved. `GET /settings` adds `api_key_set` and `remote`; it never returns the key. `PUT /settings` takes any subset, and an `api_key` field goes to the OS keychain (Python `keyring`: Secret Service on Linux, Keychain on macOS, Credential Manager on Windows) under service `learnflex`, one key per base URL, so switching presets keeps each provider's key. `""` deletes it.
+- `POST /llm/test {base_url, api_key?, model?}` calls `GET /models`. With a model, it also sends a tiny schema request, which finds the JSON mode that works (P1-9), and stores it as `llm_mode:<base_url>|<model>`. A model missing from an Ollama server (port 11434) returns `ollama pull <model>` as a hint, shown with a Copy button.
+- `settings.make_llm(conn, "analysis" | "chat")` builds the client from saved settings, key and stored mode; an empty chat model means the analysis model.
+- The dialog (gear button in the top bar) shows presets (they only fill in the base URL and clear the model choice), base URL, API key, and analysis and chat models listed by Test connection. Save stores everything, then checks each chosen model and stays open with the error if one fails.
+- Remote notice: whenever the base URL's host isn't this machine, the dialog says subtitle text and questions are sent to that host and video and audio never leave the computer (SPEC rule 8).
+- Not in the dialog yet: temperatures, context length, parallel requests and timeouts. They are stored settings with the spec's defaults and can get controls when someone needs them.

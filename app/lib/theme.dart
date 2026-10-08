@@ -21,6 +21,8 @@ abstract final class Tokens {
   static const arabic = TextStyle(fontFamily: 'NotoNaskhArabic');
 }
 
+const _menu = Color(0xFF16181F);
+
 ThemeData cinemaGlassTheme() {
   final base = ThemeData(
     brightness: Brightness.dark,
@@ -34,8 +36,9 @@ ThemeData cinemaGlassTheme() {
     ),
   );
   return base.copyWith(
-    // Menus get no backdrop blur, so the 62% glass fill would let the video show through.
-    popupMenuTheme: const PopupMenuThemeData(color: Color(0xFF16181F)),
+    // Menus and dropdowns get no backdrop blur, so the 62% glass fill would let the video show through.
+    popupMenuTheme: const PopupMenuThemeData(color: _menu),
+    canvasColor: _menu,
     textTheme: base.textTheme.apply(
       bodyColor: Tokens.text,
       displayColor: Tokens.text,
