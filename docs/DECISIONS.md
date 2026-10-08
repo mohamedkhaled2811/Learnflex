@@ -68,3 +68,10 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 - Frame step is mpv's `frame-step` command (it also pauses). Only forward stepping has a button.
 - Fullscreen is the native window fullscreen from media_kit_video (`defaultEnterNativeFullscreen`), so the whole Cinema Glass layout goes fullscreen with the video. The app tracks the state itself because there is no query for it.
 - The timeline seeks on tap and on drag release (not while dragging).
+
+## 2026-10-08 · Keyboard shortcuts (P1-2)
+
+- One `HardwareKeyboard` handler on the player screen, not `Shortcuts`/`Actions`. It sees keys before the focus tree, so a button that was just clicked can't take Space for itself.
+- It does nothing while a text field has focus (Escape leaves the field) or while a menu or dialog is open.
+- Done now: Space, ← / → (±5 s, repeat while held), A (pause, open the panel, focus the ask box), T (panel), F (fullscreen) and Escape (leave fullscreen). R, S, B, L, `[` and `]` act on subtitle cues, so they come with the overlay in P1-8.
+- Hiding the panel with T lets the control bar use the full width; a small chevron button at the top right brings the panel back.

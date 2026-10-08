@@ -1,5 +1,6 @@
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
@@ -64,18 +65,23 @@ class _PlayerScreenState extends State<PlayerScreen> {
   String? path;
   int tab = 0;
   bool fullscreen = false;
+  bool panelOpen = true;
   (Duration?, Duration?) loop = (null, null);
+  final askFocus = FocusNode();
 
   NativePlayer get mpv => player.platform as NativePlayer;
 
   @override
   void initState() {
     super.initState();
+    HardwareKeyboard.instance.addHandler(onKey);
     if (widget.initialPath != null) open(widget.initialPath!);
   }
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(onKey);
+    askFocus.dispose();
     player.dispose();
     super.dispose();
   }
@@ -115,6 +121,51 @@ class _PlayerScreenState extends State<PlayerScreen> {
     setState(() => loop = (a, b));
   }
 
+  void seekBy(Duration d) {
+    final to = player.state.position + d;
+    player.seek(to < Duration.zero ? Duration.zero : to);
+  }
+
+  void togglePanel() => setState(() => panelOpen = !panelOpen);
+
+  void ask() {
+    player.pause();
+    setState(() => panelOpen = true);
+    // The box only exists after the next build if the panel was hidden.
+    WidgetsBinding.instance.addPostFrameCallback((_) => askFocus.requestFocus());
+  }
+
+  /// Player shortcuts (SPEC › Keyboard shortcuts). Runs before the focus tree, so a
+  /// focused button can't swallow Space; stays out of the way while typing or in a menu.
+  // R, S, B, L, [ and ] come with the subtitle overlay (P1-8).
+  bool onKey(KeyEvent e) {
+    if (e is KeyUpEvent || !(ModalRoute.of(context)?.isCurrent ?? true)) {
+      return false;
+    }
+    final key = e.logicalKey;
+    // The focused node belongs to a Focus inside EditableText, hence the ancestor lookup.
+    final focused = FocusManager.instance.primaryFocus?.context;
+    if (focused?.findAncestorStateOfType<EditableTextState>() != null) {
+      if (key != LogicalKeyboardKey.escape) return false;
+      FocusManager.instance.primaryFocus!.unfocus();
+      return true;
+    }
+    final repeat = e is KeyRepeatEvent;
+    final VoidCallback? action = switch (key) {
+      LogicalKeyboardKey.arrowLeft => () => seekBy(const Duration(seconds: -5)),
+      LogicalKeyboardKey.arrowRight => () => seekBy(const Duration(seconds: 5)),
+      _ when repeat => null,
+      LogicalKeyboardKey.space => player.playOrPause,
+      LogicalKeyboardKey.keyA => ask,
+      LogicalKeyboardKey.keyT => togglePanel,
+      LogicalKeyboardKey.keyF => toggleFullscreen,
+      LogicalKeyboardKey.escape when fullscreen => toggleFullscreen,
+      _ => null,
+    };
+    action?.call();
+    return action != null;
+  }
+
   Future<void> pick() async {
     final file = await openFile(
       acceptedTypeGroups: const [
@@ -129,7 +180,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Widget build(BuildContext context) {
     const inset = Tokens.inset;
     // The control bar stops short of the panel so the panel's column stays clear.
-    const besidePanel = Tokens.panelWidth + inset + 44;
+    final besidePanel = panelOpen ? Tokens.panelWidth + inset + 44 : 28.0;
     return Scaffold(
       body: Stack(
         children: [
@@ -146,7 +197,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           Positioned(
             top: inset,
             left: 28,
-            right: besidePanel,
+            right: panelOpen ? besidePanel : inset + 44 + 14,
             child: Row(
               children: [
                 const GlassPanel(
@@ -184,48 +235,63 @@ class _PlayerScreenState extends State<PlayerScreen> {
               onFullscreen: toggleFullscreen,
             ),
           ),
-          Positioned(
-            top: inset,
-            right: inset,
-            bottom: inset,
-            width: Tokens.panelWidth,
-            child: GlassPanel(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      PillTabs(
-                        labels: const ['Feed', 'Cards', 'Chat'],
-                        selected: tab,
-                        onChanged: (i) => setState(() => tab = i),
-                      ),
-                      const Spacer(),
-                      const CtlButton(
-                        label: 'Hide panel',
-                        child: Icon(Icons.chevron_right_rounded),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Expanded(
-                    child: ListView(
+          if (!panelOpen)
+            Positioned(
+              top: inset,
+              right: inset,
+              child: GlassPanel(
+                radius: 22,
+                child: CtlButton(
+                  label: 'Show panel (T)',
+                  onPressed: togglePanel,
+                  child: const Icon(Icons.chevron_left_rounded),
+                ),
+              ),
+            ),
+          if (panelOpen)
+            Positioned(
+              top: inset,
+              right: inset,
+              bottom: inset,
+              width: Tokens.panelWidth,
+              child: GlassPanel(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: [
+                    Row(
                       children: [
-                        DemoJob(sidecar: widget.sidecar),
-                        const SizedBox(height: 12),
-                        const Text(
-                          'Word cards and answers will appear here.',
-                          style: TextStyle(color: Tokens.muted),
+                        PillTabs(
+                          labels: const ['Feed', 'Cards', 'Chat'],
+                          selected: tab,
+                          onChanged: (i) => setState(() => tab = i),
+                        ),
+                        const Spacer(),
+                        CtlButton(
+                          label: 'Hide panel (T)',
+                          onPressed: togglePanel,
+                          child: const Icon(Icons.chevron_right_rounded),
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(height: 14),
-                  const _AskBox(),
-                ],
+                    const SizedBox(height: 14),
+                    Expanded(
+                      child: ListView(
+                        children: [
+                          DemoJob(sidecar: widget.sidecar),
+                          const SizedBox(height: 12),
+                          const Text(
+                            'Word cards and answers will appear here.',
+                            style: TextStyle(color: Tokens.muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    _AskBox(focusNode: askFocus),
+                  ],
+                ),
               ),
             ),
-          ),
         ],
       ),
     );
@@ -296,7 +362,9 @@ class _DemoJobState extends State<DemoJob> {
 }
 
 class _AskBox extends StatelessWidget {
-  const _AskBox();
+  const _AskBox({required this.focusNode});
+
+  final FocusNode focusNode;
 
   @override
   Widget build(BuildContext context) {
@@ -306,10 +374,11 @@ class _AskBox extends StatelessWidget {
         color: Colors.white.withValues(alpha: .07),
         borderRadius: BorderRadius.circular(999),
       ),
-      child: const Row(
+      child: Row(
         children: [
           Expanded(
             child: TextField(
+              focusNode: focusNode,
               style: TextStyle(fontSize: 15, color: Colors.white),
               decoration: InputDecoration(
                 hintText: 'Ask anything about this scene',
