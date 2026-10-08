@@ -37,6 +37,22 @@ struct _VideoOutput {
 
 G_DEFINE_TYPE(VideoOutput, video_output, G_TYPE_OBJECT)
 
+GdkGLContext* video_output_release_gdk_gl_context() {
+  GdkGLContext* context = gdk_gl_context_get_current();
+  if (context != NULL) {
+    g_object_ref(context);
+    gdk_gl_context_clear_current();
+  }
+  return context;
+}
+
+void video_output_restore_gdk_gl_context(GdkGLContext* context) {
+  if (context != NULL) {
+    gdk_gl_context_make_current(context);
+    g_object_unref(context);
+  }
+}
+
 static void video_output_dispose(GObject* object) {
   VideoOutput* self = VIDEO_OUTPUT(object);
   self->destroyed = TRUE;
@@ -59,6 +75,7 @@ static void video_output_dispose(GObject* object) {
     
     // Free mpv_render_context with our own isolated EGL context
     if (self->render_context != NULL) {
+      GdkGLContext* gdk_context = video_output_release_gdk_gl_context();
       if (self->egl_context != EGL_NO_CONTEXT) {
         eglMakeCurrent(self->egl_display, EGL_NO_SURFACE, EGL_NO_SURFACE, self->egl_context);
       }
@@ -68,7 +85,10 @@ static void video_output_dispose(GObject* object) {
       // Restore Flutter's context
       if (flutter_context != EGL_NO_CONTEXT) {
         eglMakeCurrent(current_display, flutter_draw_surface, flutter_read_surface, flutter_context);
+      } else if (self->egl_context != EGL_NO_CONTEXT) {
+        eglMakeCurrent(self->egl_display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
       }
+      video_output_restore_gdk_gl_context(gdk_context);
     }
     
     // Clean up EGL resources
@@ -140,6 +160,7 @@ VideoOutput* video_output_new(FlTextureRegistrar* texture_registrar,
   // mpv_set_option_string(self->handle, "video-timing-offset", "0");
   gboolean hardware_acceleration_supported = FALSE;
   if (self->configuration.enable_hardware_acceleration) {
+    GdkGLContext* gdk_context = video_output_release_gdk_gl_context();
     // Get Flutter's current EGL display (DO NOT share context)
     EGLDisplay flutter_display = eglGetCurrentDisplay();
     EGLContext flutter_context = eglGetCurrentContext();
@@ -281,6 +302,7 @@ VideoOutput* video_output_new(FlTextureRegistrar* texture_registrar,
     } else {
       g_printerr("media_kit: VideoOutput: EGL display or context is invalid.\n");
     }
+    video_output_restore_gdk_gl_context(gdk_context);
   }
 #ifdef MPV_RENDER_API_TYPE_SW
   if (!hardware_acceleration_supported) {

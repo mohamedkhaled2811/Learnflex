@@ -69,9 +69,12 @@ static void texture_gl_dispose(GObject* object) {
   EGLContext current_context = eglGetCurrentContext();
   EGLSurface current_draw = eglGetCurrentSurface(EGL_DRAW);
   EGLSurface current_read = eglGetCurrentSurface(EGL_READ);
+  GdkGLContext* gdk_context = video_output_release_gdk_gl_context();
   
-  // Clean up Flutter's texture (in Flutter's context)
-  if (self->name != 0) {
+  // Clean up Flutter's texture (in Flutter's context). Learnflex patch: on the
+  // platform thread no EGL context is current, and the name would belong to
+  // whatever context is, so leave it (a small leak per closed video).
+  if (self->name != 0 && current_context != EGL_NO_CONTEXT) {
     glDeleteTextures(1, &self->name);
     self->name = 0;
   }
@@ -101,9 +104,14 @@ static void texture_gl_dispose(GObject* object) {
       }
       
       // Restore previous context
-      eglMakeCurrent(current_display, current_draw, current_read, current_context);
+      if (current_context != EGL_NO_CONTEXT) {
+        eglMakeCurrent(current_display, current_draw, current_read, current_context);
+      } else {
+        eglMakeCurrent(egl_display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+      }
     }
   }
+  video_output_restore_gdk_gl_context(gdk_context);
   
   self->current_width = 1;
   self->current_height = 1;

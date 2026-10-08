@@ -96,6 +96,12 @@ EGLDisplay video_output_get_egl_display(VideoOutput* self);
 
 EGLContext video_output_get_egl_context(VideoOutput* self);
 
+// Learnflex patch: on X11, GTK keeps its GLX context current on the platform
+// thread once the window has drawn, and NVIDIA then refuses to make an EGL
+// context current there (EGL_BAD_ACCESS). Release it around mpv's EGL work.
+GdkGLContext* video_output_release_gdk_gl_context();
+void video_output_restore_gdk_gl_context(GdkGLContext* context);
+
 EGLSurface video_output_get_egl_surface(VideoOutput* self);
 
 guint8* video_output_get_pixel_buffer(VideoOutput* self);
