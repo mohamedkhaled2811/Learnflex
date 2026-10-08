@@ -75,3 +75,10 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 - It does nothing while a text field has focus (Escape leaves the field) or while a menu or dialog is open.
 - Done now: Space, ← / → (±5 s, repeat while held), A (pause, open the panel, focus the ask box), T (panel), F (fullscreen) and Escape (leave fullscreen). R, S, B, L, `[` and `]` act on subtitle cues, so they come with the overlay in P1-8.
 - Hiding the panel with T lets the control bar use the full width; a small chevron button at the top right brings the panel back.
+
+## 2026-10-08 · Audio and subtitle tracks (P1-3)
+
+- One menu behind the subtitles button lists audio tracks and subtitle tracks with language tag, title, codec and channels (mono, stereo, 5.1, 7.1).
+- Audio switches in mpv (`setAudioTrack`). The check mark reads mpv's `aid` when the menu opens, because media_kit reports `auto` until a track is set by hand.
+- The subtitle choice is app state only: it picks the source for the app's own overlay (extracted by the sidecar in P1-7, drawn in P1-8). media_kit's subtitle view is turned off, so mpv's selected subtitle is never drawn. Image-based tracks (PGS, VobSub) are listed but disabled as "image-based, can't be read".
+- Test file: `test-media/two_audio.mkv` = the H.264 sample + a 440 Hz `eng` and an 880 Hz `ara` audio track + an `eng` SRT and an `ara` ASS track, made with ffmpeg's `sine` source.

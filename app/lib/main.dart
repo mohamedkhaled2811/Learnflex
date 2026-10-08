@@ -67,6 +67,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   bool fullscreen = false;
   bool panelOpen = true;
   (Duration?, Duration?) loop = (null, null);
+  SubtitleTrack subtitle = SubtitleTrack.no();
   final askFocus = FocusNode();
 
   NativePlayer get mpv => player.platform as NativePlayer;
@@ -89,7 +90,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void open(String path) {
     player.open(Media(path));
     setLoop(null, null); // mpv keeps ab-loop across files
-    setState(() => this.path = path);
+    setState(() {
+      this.path = path;
+      subtitle = SubtitleTrack.no();
+    });
   }
 
   Future<void> toggleFullscreen() async {
@@ -132,7 +136,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
     player.pause();
     setState(() => panelOpen = true);
     // The box only exists after the next build if the panel was hidden.
-    WidgetsBinding.instance.addPostFrameCallback((_) => askFocus.requestFocus());
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => askFocus.requestFocus(),
+    );
   }
 
   /// Player shortcuts (SPEC › Keyboard shortcuts). Runs before the focus tree, so a
@@ -186,7 +192,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
         children: [
           Positioned.fill(
             child: path != null
-                ? Video(controller: controller, controls: NoVideoControls)
+                ? Video(
+                    controller: controller,
+                    controls: NoVideoControls,
+                    // The app draws its own clickable subtitles (P1-8).
+                    subtitleViewConfiguration: const SubtitleViewConfiguration(
+                      visible: false,
+                    ),
+                  )
                 : Center(
                     child: FilledButton(
                       onPressed: pick,
@@ -233,6 +246,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
               onAbLoop: cycleLoop,
               onFrameStep: stepFrame,
               onFullscreen: toggleFullscreen,
+              subtitle: subtitle,
+              onSubtitle: (t) => setState(() => subtitle = t),
             ),
           ),
           if (!panelOpen)

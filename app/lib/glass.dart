@@ -147,6 +147,8 @@ class ControlBar extends StatelessWidget {
     required this.onAbLoop,
     required this.onFrameStep,
     required this.onFullscreen,
+    required this.subtitle,
+    required this.onSubtitle,
   });
 
   final Player player;
@@ -155,6 +157,8 @@ class ControlBar extends StatelessWidget {
   final VoidCallback onAbLoop;
   final VoidCallback onFrameStep;
   final VoidCallback onFullscreen;
+  final SubtitleTrack subtitle;
+  final ValueChanged<SubtitleTrack> onSubtitle;
 
   @override
   Widget build(BuildContext context) {
@@ -262,9 +266,10 @@ class ControlBar extends StatelessWidget {
                 label: 'Blur subtitles',
                 child: Icon(Icons.visibility_outlined, size: 20),
               ),
-              const CtlButton(
-                label: 'Subtitles',
-                child: Icon(Icons.subtitles_outlined, size: 20),
+              _TracksMenu(
+                player: player,
+                subtitle: subtitle,
+                onSubtitle: onSubtitle,
               ),
               CtlButton(
                 label: fullscreen ? 'Exit fullscreen' : 'Fullscreen',
@@ -281,6 +286,104 @@ class ControlBar extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// Audio and subtitle tracks in one menu. Audio switches in mpv; the subtitle
+/// choice only picks the source for the app's own overlay (mpv never draws them).
+class _TracksMenu extends StatelessWidget {
+  const _TracksMenu({
+    required this.player,
+    required this.subtitle,
+    required this.onSubtitle,
+  });
+
+  final Player player;
+  final SubtitleTrack subtitle;
+  final ValueChanged<SubtitleTrack> onSubtitle;
+
+  // mpv lists 'auto' and 'no' as tracks too.
+  static bool _real(dynamic t) => t.id != 'auto' && t.id != 'no';
+
+  static String _label(dynamic t) {
+    final int? n = t.channelscount;
+    final channels = switch (n) {
+      null => null,
+      1 => 'mono',
+      2 => 'stereo',
+      6 => '5.1',
+      8 => '7.1',
+      _ => '$n ch',
+    };
+    final parts = <String?>[t.language, t.title, t.codec, channels];
+    final text = parts.whereType<String>().where((p) => p.isNotEmpty);
+    return text.isEmpty ? 'Track ${t.id}' : text.join(' · ');
+  }
+
+  static PopupMenuEntry<Object> _header(String text) => PopupMenuItem(
+    enabled: false,
+    height: 32,
+    child: Text(text, style: const TextStyle(color: Tokens.muted)),
+  );
+
+  Future<void> _open(BuildContext context) async {
+    final box = context.findRenderObject()! as RenderBox;
+    final overlay =
+        Overlay.of(context).context.findRenderObject()! as RenderBox;
+    final position = RelativeRect.fromRect(
+      box.localToGlobal(Offset.zero, ancestor: overlay) & box.size,
+      Offset.zero & overlay.size,
+    );
+    // media_kit reports 'auto' until a track is set by hand; mpv's `aid` is the real one.
+    final playing = await (player.platform as NativePlayer).getProperty('aid');
+    if (!context.mounted) return;
+    final picked = await showMenu<Object>(
+      context: context,
+      position: position,
+      items: _items(playing),
+    );
+    if (picked is AudioTrack) player.setAudioTrack(picked);
+    if (picked is SubtitleTrack) onSubtitle(picked);
+  }
+
+  @override
+  Widget build(BuildContext context) => CtlButton(
+    label: 'Audio and subtitles',
+    onPressed: () => _open(context),
+    child: const Icon(Icons.subtitles_outlined, size: 20),
+  );
+
+  List<PopupMenuEntry<Object>> _items(String playing) {
+    final audio = player.state.tracks.audio.where(_real);
+    final subs = player.state.tracks.subtitle.where(_real);
+    return [
+      _header('Audio'),
+      if (audio.isEmpty) _header('No audio tracks'),
+      for (final t in audio)
+        CheckedPopupMenuItem(
+          value: t,
+          checked: t.id == playing,
+          child: Text(_label(t)),
+        ),
+      const PopupMenuDivider(),
+      _header('Subtitles'),
+      CheckedPopupMenuItem(
+        value: SubtitleTrack.no(),
+        checked: subtitle.id == 'no',
+        child: const Text('Off'),
+      ),
+      for (final t in subs)
+        CheckedPopupMenuItem(
+          value: t,
+          enabled: t.image != true,
+          checked: t.id == subtitle.id,
+          child: Text(
+            t.image == true
+                ? '${_label(t)} · image-based, can\'t be read'
+                : _label(t),
+          ),
+        ),
+    ];
   }
 }
 
