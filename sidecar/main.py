@@ -18,6 +18,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+import cards
 import settings
 from db import migrate, session
 from llm import LLM, LLMError
@@ -41,6 +42,12 @@ class LLMTest(BaseModel):
     base_url: str
     api_key: str | None = None  # None: use the key stored for this base URL
     model: str = ""
+
+
+class SingleCard(BaseModel):
+    source_id: int
+    cue_index: int
+    term: str
 
 
 PING_SCHEMA = {"type": "object", "required": ["ok"], "properties": {"ok": {"type": "boolean"}}}
@@ -207,6 +214,24 @@ def create_app(token: str, db_path: Path) -> FastAPI:
             return {"ok": True, "models": models, "mode": llm.mode}
         except LLMError as e:
             return {"ok": False, "error": str(e)}
+        finally:
+            await llm.aclose()
+
+    @app.post("/cards/single")
+    async def single_card(req: SingleCard):
+        """A card for one term in one line, made on demand when the learner clicks a word."""
+        with session(db_path) as conn:
+            try:
+                item = cards.item_for(conn, req.source_id, req.cue_index, req.term)
+                llm = settings.make_llm(conn, "analysis")
+            except KeyError as e:
+                raise HTTPException(404, str(e)) from None
+            except ValueError as e:  # no model chosen yet
+                raise HTTPException(409, str(e)) from None
+        try:
+            return await cards.single_card(llm, item)
+        except LLMError as e:
+            raise HTTPException(502, str(e)) from None
         finally:
             await llm.aclose()
 

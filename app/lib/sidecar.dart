@@ -37,9 +37,7 @@ class Sidecar {
       }
       final res = await req.close();
       final text = await res.transform(utf8.decoder).join();
-      if (res.statusCode != 200) {
-        throw HttpException('$method $path: ${res.statusCode} $text');
-      }
+      if (res.statusCode != 200) throw SidecarError.from(res.statusCode, text);
       return jsonDecode(text) as Map<String, dynamic>;
     } finally {
       client.close();
@@ -143,4 +141,23 @@ class Sidecar {
       'sidecar/main.py not found above ${Platform.resolvedExecutable}',
     );
   }
+}
+
+/// A non-200 from the sidecar; [message] is FastAPI's `detail` when there is one.
+class SidecarError implements Exception {
+  SidecarError(this.status, this.message);
+
+  factory SidecarError.from(int status, String body) {
+    try {
+      return SidecarError(status, '${(jsonDecode(body) as Map)['detail']}');
+    } on FormatException {
+      return SidecarError(status, body);
+    }
+  }
+
+  final int status;
+  final String message;
+
+  @override
+  String toString() => message;
 }

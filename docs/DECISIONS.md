@@ -143,3 +143,13 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 - The dialog (gear button in the top bar) shows presets (they only fill in the base URL and clear the model choice), base URL, API key, and analysis and chat models listed by Test connection. Save stores everything, then checks each chosen model and stays open with the error if one fails.
 - Remote notice: whenever the base URL's host isn't this machine, the dialog says subtitle text and questions are sent to that host and video and audio never leave the computer (SPEC rule 8).
 - Not in the dialog yet: temperatures, context length, parallel requests and timeouts. They are stored settings with the spec's defaults and can get controls when someone needs them.
+
+## 2026-10-08 · Single cards on demand (P1-11)
+
+- The card-pass prompt is `sidecar/prompts/card_pass.txt` and the schema is `shared/schemas/card_pass.schema.json`, as the spec asks (prompt version 1, `cards.PROMPT_VERSION`). The prompt text is the spec's, word for word ("a English tutor" included).
+- `POST /cards/single {source_id, cue_index, term}`: the sidecar reads the line and the lines before and after it from `cues`, sends one item with id `c<cue>-1`, and returns the card whose id matches (502 otherwise). `keep: false` is ignored, because the learner asked. No model chosen gives a 409 that points to Settings.
+- Learner until profiles exist (P3-1): target English, native Arabic, level B1 (`cards.DEFAULT_PROFILE`).
+- On-demand cards are cached in the app's memory per subtitle source, line and word, not in SQLite. The `cards` table needs an analysis row, and on-demand cards can join it when the analysis job exists (P2-4).
+- The card shows term, IPA, type/register/level tags (`word` and `neutral` hidden), the translation, meaning and explanation right to left in Noto Naskh Arabic, the example, the line with its time, and Replay line. Save, "I know this" and "Ask more" come with vocabulary (P3) and chat (P1-13).
+- Sidecar errors now reach the UI as FastAPI's `detail` text (`SidecarError`).
+- Measured: about 5 s for a card with `llama3.1` on the local Ollama.

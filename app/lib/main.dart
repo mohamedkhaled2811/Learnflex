@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import 'card_view.dart';
 import 'glass.dart';
 import 'languages.dart';
 import 'overlay.dart';
@@ -82,8 +83,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
   bool showNative = true;
   bool blur = false;
   Duration offset = Duration.zero;
-  ({Cue cue, String word})?
-  picked; // last clicked word; P1-11 turns it into a card
+  int? sourceId; // the loaded subtitle source; cards refer to its lines
+  ({Cue cue, String word})? picked; // last clicked word
+  Map<String, dynamic>? pickedCard;
+  String? pickedError;
+  final cardCache = <String, Map<String, dynamic>>{}; // '$sourceId:$cue:$word'
   StreamSubscription<Duration>? slowReplay;
   final askFocus = FocusNode();
   String? mediaId;
@@ -149,7 +153,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
       nativeSource = null;
       nativeCues = [];
       offset = Duration.zero;
+      sourceId = null;
       picked = null;
+      pickedCard = null;
       mediaId = null;
       resumeAt = null;
       playError = null;
@@ -185,13 +191,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
-  Future<List<Cue>> fetchCues(SubSource s) async {
+  Future<(int, List<Cue>)> fetchCues(SubSource s) async {
     final sidecar = await widget.sidecar;
     final res = await sidecar.send('POST', '/subtitles/load', {
       'media_id': mediaId,
       for (final k in ['kind', 'locator', 'codec', 'lang']) k: s[k],
     });
-    return [for (final c in res['cues'] as List) Cue.fromJson(c)];
+    return (
+      res['source_id'] as int,
+      [for (final c in res['cues'] as List) Cue.fromJson(c)],
+    );
   }
 
   Future<void> selectNative(SubSource? s) async {
@@ -202,7 +211,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     });
     if (s == null || mediaId == null) return;
     try {
-      final loaded = await fetchCues(s);
+      final (_, loaded) = await fetchCues(s);
       if (mounted && this.path == path && sameSource(nativeSource, s)) {
         setState(() => nativeCues = loaded);
       }
@@ -220,9 +229,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
     });
     if (s == null || mediaId == null) return;
     try {
-      final loaded = await fetchCues(s);
+      final (id, loaded) = await fetchCues(s);
       if (!mounted || this.path != path || !sameSource(source, s)) return;
       setState(() {
+        sourceId = id;
         cues = loaded;
         subtitleStatus = loaded.isEmpty
             ? 'No subtitle lines in this source'
@@ -361,12 +371,31 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
-  void onWord(Cue cue, String word) {
-    player.pause(); // ponytail: always pauses; the "pause on click" setting comes with settings (P1-10)
+  /// Shows the word's card, made on demand by the sidecar (cached per line and word).
+  Future<void> onWord(Cue cue, String word) async {
+    player.pause(); // ponytail: always pauses; a "pause on click" switch can join settings later
+    final id = sourceId;
+    final key = '$id:${cue.index}:${word.toLowerCase()}';
     setState(() {
       picked = (cue: cue, word: word);
+      pickedCard = cardCache[key];
+      pickedError = null;
       panelOpen = true;
     });
+    if (pickedCard != null || id == null) return;
+    bool stillPicked() => mounted && picked?.cue == cue && picked?.word == word;
+    try {
+      final sidecar = await widget.sidecar;
+      final card = await sidecar.send('POST', '/cards/single', {
+        'source_id': id,
+        'cue_index': cue.index,
+        'term': word,
+      });
+      cardCache[key] = card;
+      if (stillPicked()) setState(() => pickedCard = card);
+    } catch (e) {
+      if (stillPicked()) setState(() => pickedError = '$e');
+    }
   }
 
   void setLoop(Duration? a, Duration? b) {
@@ -632,7 +661,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       child: ListView(
                         children: [
                           if (picked case final p?) ...[
-                            _PickedWord(cue: p.cue, word: p.word),
+                            WordCard(
+                              cue: p.cue,
+                              word: p.word,
+                              card: pickedCard,
+                              error: pickedError,
+                              nativeRtl: isRtl(nativeLang),
+                              onReplay: () {
+                                player.seek(p.cue.start + offset);
+                                player.play();
+                              },
+                              onRetry: () => onWord(p.cue, p.word),
+                            ),
                             const SizedBox(height: 12),
                           ],
                           DemoJob(sidecar: widget.sidecar),
@@ -650,42 +690,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 ),
               ),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Placeholder for the word card (P1-11): what was clicked and where.
-class _PickedWord extends StatelessWidget {
-  const _PickedWord({required this.cue, required this.word});
-
-  final Cue cue;
-  final String word;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: .06),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Tokens.accentSoft.withValues(alpha: .5)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            word,
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Line ${cue.index + 1} · ${clock(cue.start)}',
-            style: const TextStyle(color: Tokens.muted),
-          ),
-          const SizedBox(height: 8),
-          Text(cue.text.replaceAll('\n', ' ')),
         ],
       ),
     );
