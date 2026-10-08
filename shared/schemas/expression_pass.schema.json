@@ -1,0 +1,18 @@
+{
+  "type": "object",
+  "required": ["items"],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["cue", "text", "type"],
+        "properties": {
+          "cue": {"type": "integer"},
+          "text": {"type": "string"},
+          "type": {"enum": ["phrasal_verb", "idiom", "slang", "expression"]}
+        }
+      }
+    }
+  }
+}

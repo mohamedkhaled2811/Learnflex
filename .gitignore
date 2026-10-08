@@ -20,3 +20,4 @@ sidecar/build/
 # Local data
 *.sqlite
 *.db
+.dev-data/

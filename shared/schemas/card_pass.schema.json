@@ -1,0 +1,27 @@
+{
+  "type": "object",
+  "required": ["items"],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "term", "lemma", "type", "translation", "meaning_in_context", "explanation", "register", "difficulty", "keep"],
+        "properties": {
+          "id": {"type": "string"},
+          "term": {"type": "string"},
+          "lemma": {"type": "string"},
+          "type": {"enum": ["word", "phrasal_verb", "idiom", "slang", "expression"]},
+          "translation": {"type": "string"},
+          "meaning_in_context": {"type": "string"},
+          "explanation": {"type": "string"},
+          "example": {"type": "string"},
+          "ipa": {"type": "string"},
+          "register": {"enum": ["neutral", "formal", "informal", "slang", "vulgar", "offensive", "dated", "regional"]},
+          "difficulty": {"enum": ["A1", "A2", "B1", "B2", "C1", "C2"]},
+          "keep": {"type": "boolean"}
+        }
+      }
+    }
+  }
+}
