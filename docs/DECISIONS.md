@@ -125,3 +125,12 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 - Clicking a word pauses and shows the word, its line number and time, and the line in the panel. That card is a placeholder until P1-11 generates real cards. Pausing on click is always on until settings exist.
 - Second line: an external file tagged with the native language (untagged files don't count), then an embedded track in it. Native is Arabic until profiles (P3-1). It's drawn in Noto Naskh Arabic, right to left, and can be changed under "Second line (L)" in the tracks menu.
 - Keys: R replays the line being heard (or the last one) from its start. S does the same at 0.75× and restores the previous speed when the line ends. B blurs the text until the pointer is over it. L hides or shows the second line. `[` / `]` shift by −/+100 ms (key repeat works), show the new value under the title, and save it per file (`PUT /media/{id}/offset`; `/media/open` returns `subtitle_offset_ms`).
+
+## 2026-10-08 · LLM client (P1-9)
+
+- `sidecar/llm.py`, one async client (`httpx2`, pydantic's maintained httpx successor, already used by the test client) for any OpenAI-compatible `/chat/completions`.
+- Structured output: start at `json_schema`; a 400 or 422 reply moves the client down to `json_object`, then plain text (schema in the prompt, first `{…}` taken from the reply, which skips prose and code fences). The client remembers the mode it reached, so the detected mode can be stored per base URL and model (P1-10).
+- Every reply is validated with jsonschema. An invalid reply goes back to the model as an assistant turn plus "Your previous output was invalid: <error>. Return only valid JSON.", up to 2 times; then `InvalidOutput`, which callers log and skip.
+- 429 and 5xx: retry after 1 s, 2 s and 4 s (so at most 4 requests), then `LLMError`. Other HTTP errors, timeouts and connection failures become `LLMError` at once, with a readable message.
+- An empty API key is sent as `Bearer none`, because Ollama ignores it but some proxies need a header.
+- Checked against the local Ollama: `llama3.1` answered a schema request in 0.7 s in `json_schema` mode. `qwen3.5:9b` (a thinking model) didn't answer within the 120 s timeout, so model choice matters for analysis speed.
