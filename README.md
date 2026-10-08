@@ -24,7 +24,7 @@ uv run python main.py --port 8765 --token dev --data-dir ../.dev-data
 curl -H "Authorization: Bearer dev" http://127.0.0.1:8765/health
 ```
 
-The app normally starts the sidecar itself with a free port and a random token; running it by hand is only for development.
+The app starts the sidecar itself (using `sidecar/.venv`, so run `uv sync` first) with a free port and a random token, and the sidecar exits when the app does. Running it by hand is only for development.
 
 ### App
 

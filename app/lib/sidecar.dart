@@ -1,0 +1,88 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
+
+/// The Python sidecar, started on a free local port with a random token.
+///
+/// We hold its stdin open; when this process exits or crashes the OS closes
+/// it and the sidecar (started with --watch-stdin) exits too.
+class Sidecar {
+  Sidecar._(this.process, this.port, this.token);
+
+  final Process process;
+  final int port;
+  final String token;
+
+  Uri uri(String path) => Uri.parse('http://127.0.0.1:$port$path');
+
+  Map<String, String> get headers => {'Authorization': 'Bearer $token'};
+
+  static Future<Sidecar> start() async {
+    // ponytail: port can be taken between close and the sidecar binding it; retry if it ever shows up.
+    final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    final port = socket.port;
+    await socket.close();
+
+    final rng = Random.secure();
+    final token = base64Url.encode(List.generate(32, (_) => rng.nextInt(256)));
+    final dataDir = (await getApplicationSupportDirectory()).path;
+
+    final (exe, args) = _command();
+    final process = await Process.start(exe, [
+      ...args,
+      // `=` form: the token can start with '-', which argparse would read as a flag.
+      '--port=$port', '--token=$token', '--data-dir=$dataDir', '--watch-stdin',
+    ]);
+    // Drain output, or the sidecar blocks once the pipe buffer fills.
+    process.stdout.transform(utf8.decoder).listen((s) => debugPrint('[sidecar] $s'));
+    process.stderr.transform(utf8.decoder).listen((s) => debugPrint('[sidecar] $s'));
+
+    final sidecar = Sidecar._(process, port, token);
+    await sidecar._waitForHealth(process.exitCode);
+    return sidecar;
+  }
+
+  Future<void> _waitForHealth(Future<int> exited) async {
+    var dead = false;
+    exited.then((_) => dead = true);
+    final client = HttpClient();
+    try {
+      for (var i = 0; i < 300 && !dead; i++) {
+        try {
+          final req = await client.getUrl(uri('/health'));
+          headers.forEach(req.headers.set);
+          final res = await req.close();
+          await res.drain<void>();
+          if (res.statusCode == 200) return;
+        } on SocketException {
+          // Not listening yet.
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+    } finally {
+      client.close();
+    }
+    process.kill();
+    throw StateError(dead ? 'Sidecar exited during startup' : 'Sidecar did not answer /health in 30 s');
+  }
+
+  /// Dev: the repo's sidecar venv, found by walking up from the executable.
+  // ponytail: dev layout only; switch to the PyInstaller binary next to the executable when packaging.
+  static (String, List<String>) _command() {
+    var dir = File(Platform.resolvedExecutable).parent;
+    while (dir.parent.path != dir.path) {
+      final main = File('${dir.path}/sidecar/main.py');
+      if (main.existsSync()) {
+        final python = Platform.isWindows
+            ? '${dir.path}/sidecar/.venv/Scripts/python.exe'
+            : '${dir.path}/sidecar/.venv/bin/python';
+        return (python, [main.path]);
+      }
+      dir = dir.parent;
+    }
+    throw StateError('sidecar/main.py not found above ${Platform.resolvedExecutable}');
+  }
+}

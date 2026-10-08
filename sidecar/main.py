@@ -1,7 +1,10 @@
 """Learnflex sidecar. The app starts it with a free port and a random token."""
 
 import argparse
+import os
 import secrets
+import sys
+import threading
 from pathlib import Path
 
 import uvicorn
@@ -26,12 +29,21 @@ def create_app(token: str) -> FastAPI:
     return app
 
 
+def exit_on_stdin_eof():
+    # The app keeps our stdin open; the OS closes it when the app exits or crashes.
+    sys.stdin.read()
+    os._exit(0)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, required=True)
     parser.add_argument("--token", required=True)
     parser.add_argument("--data-dir", type=Path, required=True)
+    parser.add_argument("--watch-stdin", action="store_true", help="exit when stdin closes (the app holds it open)")
     args = parser.parse_args()
+    if args.watch_stdin:
+        threading.Thread(target=exit_on_stdin_eof, daemon=True).start()
     migrate(args.data_dir / "learnflex.sqlite")
     uvicorn.run(create_app(args.token), host="127.0.0.1", port=args.port)
 

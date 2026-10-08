@@ -42,3 +42,10 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 
 - File picker is the official `file_selector` package with a "Video files" group and an "All files" group, so unknown extensions still open. A path passed on the command line opens directly (handy for testing).
 - Built with Flutter 3.47.6. **Known issue:** on Linux, Flutter renders with Impeller and media_kit logs `EGL display or context is invalid` and falls back to software video output (CPU copy of each frame). Fine for 720p H.264; check the 4K HEVC HDR row in P1-14 and, if it stutters, try running with Impeller disabled or a newer media_kit.
+
+## 2026-10-08 · Sidecar lifecycle (P0-4)
+
+- The app picks a free port by binding `127.0.0.1:0`, makes a 32-byte random token, and starts the sidecar with `--port= --token= --data-dir= --watch-stdin` (`=` form because a base64url token can start with `-`). It polls `/health` every 100 ms for up to 30 s.
+- **Stopping:** one mechanism for every exit path. The app holds the sidecar's stdin pipe open; with `--watch-stdin` the sidecar exits when it reads EOF. The OS closes the pipe whenever the app exits, including crashes and `kill -9`, so no shutdown hook is needed. Dev caveat: a Flutter hot restart keeps the old sidecar until the app quits.
+- Data dir is `path_provider`'s application support folder (`~/.local/share/com.learnflex.learnflex` on Linux).
+- In development the app finds `sidecar/main.py` by walking up from its executable and runs it with `sidecar/.venv`'s Python (not `uv run`, so the process the app holds is the sidecar itself). The packaged PyInstaller binary comes with release packaging.

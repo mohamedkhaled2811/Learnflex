@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import 'sidecar.dart';
+
 const videoExtensions = [
   'mkv', 'mp4', 'm4v', 'mov', 'avi', 'webm', 'ts', 'm2ts', 'mts', 'flv',
   'wmv', 'asf', 'mpg', 'mpeg', 'vob', 'ogv', '3gp',
@@ -11,6 +13,10 @@ const videoExtensions = [
 void main(List<String> args) {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
+  Sidecar.start().then(
+    (s) => debugPrint('Sidecar ready on port ${s.port}'),
+    onError: (Object e) => debugPrint('Sidecar failed: $e'),
+  );
   runApp(MaterialApp(
     debugShowCheckedModeBanner: false,
     theme: ThemeData.dark(),
