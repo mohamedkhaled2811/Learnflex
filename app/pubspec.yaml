@@ -7,9 +7,13 @@ environment:
   sdk: ^3.13.5
 
 dependencies:
+  equatable: ^3.0.0
   file_selector: ^1.1.0
   flutter:
     sdk: flutter
+  flutter_bloc: ^9.1.1
+  fpdart: ^1.2.0
+  get_it: ^9.3.0
   media_kit: ^1.2.6
   media_kit_libs_video: ^1.0.7
   media_kit_video: ^2.0.1
@@ -19,6 +23,8 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  bloc_test: ^10.0.0
+  mocktail: ^1.0.5
 
 flutter:
   uses-material-design: true
