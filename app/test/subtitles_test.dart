@@ -36,7 +36,10 @@ void main() {
       'off',
       'well-known',
     ]);
-    expect(t.map((x) => x.text).join(), "I can't believe—you pulled it off, well-known!");
+    expect(
+      t.map((x) => x.text).join(),
+      "I can't believe—you pulled it off, well-known!",
+    );
   });
 
   test('tokenize handles Arabic', () {

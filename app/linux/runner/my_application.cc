@@ -57,6 +57,10 @@ static void my_application_activate(GApplication* application) {
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(
       project, self->dart_entrypoint_arguments);
+  // media_kit can't share a GL context with Impeller ("EGL display or context is
+  // invalid") and falls back to copying every frame through the CPU; that path also
+  // trips a libmpv assertion on rotated video. The older Skia renderer avoids both.
+  fl_dart_project_set_enable_impeller(project, FALSE);
 
   FlView* view = fl_view_new(project);
   GdkRGBA background_color;

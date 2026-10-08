@@ -94,6 +94,10 @@ class _SubtitleOverlayState extends State<SubtitleOverlay> {
           for (final (l, line) in cue.text.split('\n').indexed)
             Wrap(
               alignment: WrapAlignment.center,
+              // Words are separate widgets, so an Arabic line must be laid out right to left here.
+              textDirection: isRtlText(line)
+                  ? TextDirection.rtl
+                  : TextDirection.ltr,
               children: [
                 for (final (i, t) in tokenize(line).indexed)
                   t.word

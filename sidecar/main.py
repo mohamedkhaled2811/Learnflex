@@ -111,12 +111,15 @@ def create_app(token: str, db_path: Path) -> FastAPI:
             title, position, offset = conn.execute(
                 "SELECT title, last_position_ms, subtitle_offset_ms FROM media WHERE id = ?", (mid,)
             ).fetchone()
+        streams = probe(path).get("streams", [])
         return {
             "media_id": mid,
             "title": title,
             "last_position_ms": position,
             "subtitle_offset_ms": offset,
-            "subtitle_sources": subtitle_sources(path, probe(path).get("streams", [])),
+            "subtitle_sources": subtitle_sources(path, streams),
+            # The app turns the picture itself; libmpv 0.34 crashes rotating on the CPU path.
+            "rotate": next((s["rotate"] for s in streams if s["type"] == "video"), 0),
         }
 
     @app.post("/subtitles/load")

@@ -52,6 +52,7 @@ def probe(path: Path) -> dict:
             "language": s.get("tags", {}).get("language"),
             "title": s.get("tags", {}).get("title"),
             "fps": _rate(s.get("avg_frame_rate")),
+            "rotate": _rotation(s),
         }
         for s in data.get("streams", [])
     ]
@@ -62,6 +63,17 @@ def probe(path: Path) -> dict:
         # ffprobe can read the streams and still report the file as damaged.
         "error": out.stderr.strip() or None,
     }
+
+
+def _rotation(stream: dict) -> int:
+    """Clockwise degrees to turn the picture for display, as mpv's `video-params/rotate`.
+    ffprobe 4 has a `rotate` tag (clockwise); newer ones only the display matrix (counter-clockwise)."""
+    if "rotate" in stream.get("tags", {}):
+        return int(stream["tags"]["rotate"]) % 360
+    for side in stream.get("side_data_list", []):
+        if "rotation" in side:
+            return int(-side["rotation"]) % 360
+    return 0
 
 
 def _rate(text: str | None) -> float | None:

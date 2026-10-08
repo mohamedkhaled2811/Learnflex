@@ -171,3 +171,24 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 - "Ask about this": shift+click picks words in the overlay (highlighted), a chip above the subtitles turns them into the question's subject (`Selected: <words> — in "<line>"`), shown as a removable "About:" chip over the ask box. A card's "Ask more" does the same for its term.
 - The ask box keeps focus after Enter, so follow-up questions don't trigger shortcuts.
 - The native-language text style is Outfit with Noto Naskh Arabic as the fallback, so Arabic uses Naskh and Latin words inside it stay in Outfit.
+
+## 2026-10-08 · Playback test matrix (P1-14)
+
+- `tools/make_test_media.sh` rebuilds the samples in `test-media/` (gitignored) with ffmpeg, so Windows and macOS can be checked with the same files. Row 1 is 4K HEVC 10-bit with HDR10 tags. PGS can't be produced with ffmpeg (there is no PGS encoder, and text can't become pictures), so row 1 has an ASS track only; image-based flagging is covered by `test_sources.py`.
+- Results, Linux release build (Ubuntu 22.04, system libmpv 0.34.1), checked on a virtual X display:
+
+| Row | File | Result |
+| --- | --- | --- |
+| 1 | MKV, HEVC 10-bit HDR 4K, DTS ×2, ASS | Plays; switching to the second DTS track works; ASS parsed with tags stripped. PGS: not testable here |
+| 2 | MP4, H.264, AAC, no subtitles | Plays. Offering speech recognition comes with P2-8 |
+| 3 | AVI, Xvid, MP3 | Plays |
+| 4 | WebM, VP9, Opus, external `.vtt` | Plays; VTT picked and loaded |
+| 5 | MKV, AV1, Opus | Plays |
+| 6 | MPEG-TS, MPEG-2, AC-3 | Plays |
+| 7 | MOV, HEVC, rotation tag | Plays upright, matching mpv's own rotation (after the fix below) |
+| 8 | SRT in Windows-1256 | Arabic decoded and shown in the right word order (after the fix below) |
+
+- Fix: rotated video crashed the app. libmpv 0.34's CPU output path (used when media_kit can't share a GL context, see P0-2) asserts in `mp_image_crop` on rotated frames. mpv now runs with `video-rotate=no`, and the app turns the `Video` widget with a `RotatedBox`, by the clockwise angle `/media/open` returns (`rotate`, read from ffprobe: the `rotate` tag on ffprobe 4, otherwise the negated display-matrix rotation).
+- Fix: the overlay lays out each line in its own direction, so a right-to-left subtitle line no longer comes out in reverse word order.
+- Impeller is turned off in the Linux runner (`fl_dart_project_set_enable_impeller(project, FALSE)`), so Flutter uses Skia, which media_kit's GL texture sharing is built for. On the virtual display EGL still isn't available (no GPU there), so whether the GPU path now works on a real Linux desktop, and whether 4K HDR plays smoothly, still has to be checked by eye on real hardware.
+- Not checked here: Windows and macOS builds, and smoothness on real hardware.

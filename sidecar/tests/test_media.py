@@ -57,3 +57,13 @@ def test_probe_of_garbage_returns_error(tmp_path):
     info = probe(f)
     assert info["streams"] == []
     assert info["error"]
+
+
+@needs_ffmpeg
+def test_probe_reports_clockwise_rotation_like_mpv(tmp_path):
+    plain, phone = tmp_path / "plain.mov", tmp_path / "phone.mov"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=d=1:s=64x32", str(plain)], check=True)
+    # A "rotate=90" tag written while remuxing is shown by mpv turned 270° clockwise.
+    subprocess.run(["ffmpeg", "-v", "error", "-i", str(plain), "-c", "copy", "-metadata:s:v:0", "rotate=90", str(phone)], check=True)
+    assert probe(plain)["streams"][0]["rotate"] == 0
+    assert probe(phone)["streams"][0]["rotate"] == 270

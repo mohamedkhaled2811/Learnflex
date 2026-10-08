@@ -98,6 +98,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   StreamSubscription<Duration>? slowReplay;
   final askFocus = FocusNode();
   String? mediaId;
+  int rotate =
+      0; // clockwise degrees from the file's rotation tag (phone videos)
   Duration? resumeAt; // saved position offered after opening, until answered
   late final Timer saver;
   late final StreamSubscription<bool> pauses;
@@ -113,6 +115,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void initState() {
     super.initState();
     HardwareKeyboard.instance.addHandler(onKey);
+    // The app turns rotated video itself (RotatedBox, angle from /media/open). libmpv
+    // 0.34's CPU output path asserts on rotated frames and kills the app (phone MOVs on Linux).
+    mpv.setProperty('video-rotate', 'no');
     Duration? lastPosition;
     saver = Timer.periodic(const Duration(seconds: 5), (_) {
       final s = player.state;
@@ -167,6 +172,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       askAbout = null;
       selectedWords.clear();
       mediaId = null;
+      rotate = 0;
       resumeAt = null;
       playError = null;
       probe = null;
@@ -187,6 +193,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         if (saved > const Duration(seconds: 5)) resumeAt = saved;
         sources = (media['subtitle_sources'] as List).cast<SubSource>();
         offset = Duration(milliseconds: media['subtitle_offset_ms'] as int);
+        rotate = media['rotate'] as int;
       });
       final pick = defaultSource(sources, targetLang);
       if (pick != null) selectSource(pick);
@@ -583,12 +590,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
         children: [
           Positioned.fill(
             child: path != null
-                ? Video(
-                    controller: controller,
-                    controls: NoVideoControls,
-                    // The app draws its own clickable subtitles (P1-8).
-                    subtitleViewConfiguration: const SubtitleViewConfiguration(
-                      visible: false,
+                ? RotatedBox(
+                    quarterTurns: rotate ~/ 90,
+                    child: Video(
+                      controller: controller,
+                      controls: NoVideoControls,
+                      // The app draws its own clickable subtitles (P1-8).
+                      subtitleViewConfiguration:
+                          const SubtitleViewConfiguration(visible: false),
                     ),
                   )
                 : Center(

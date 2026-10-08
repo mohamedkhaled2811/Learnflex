@@ -25,12 +25,6 @@ class ChatItem extends FeedItem {
   String? error;
 }
 
-/// True when the first letter is from a right-to-left script (Arabic, Hebrew, Persian…).
-bool isRtlText(String s) {
-  final first = RegExp(r'[A-Za-zÀ-ɏ֐-ࣿ]').firstMatch(s);
-  return first != null && first[0]!.codeUnitAt(0) >= 0x0590;
-}
-
 class ChatBubble extends StatelessWidget {
   const ChatBubble({super.key, required this.item});
 
