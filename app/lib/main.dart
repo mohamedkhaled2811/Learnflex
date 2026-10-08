@@ -7,6 +7,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import 'glass.dart';
+import 'languages.dart';
 import 'sidecar.dart';
 import 'theme.dart';
 
@@ -69,7 +70,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
   bool fullscreen = false;
   bool panelOpen = true;
   (Duration?, Duration?) loop = (null, null);
-  SubtitleTrack subtitle = SubtitleTrack.no();
+  List<SubSource> sources = [];
+  SubSource? source;
+  List<Map<String, dynamic>> cues = [];
+  String? subtitleStatus; // "Loading subtitles…", a count, or why it failed
   final askFocus = FocusNode();
   String? mediaId;
   Duration? resumeAt; // saved position offered after opening, until answered
@@ -126,7 +130,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
     setLoop(null, null); // mpv keeps ab-loop across files
     setState(() {
       this.path = path;
-      subtitle = SubtitleTrack.no();
+      sources = [];
+      source = null;
+      cues = [];
+      subtitleStatus = null;
       mediaId = null;
       resumeAt = null;
       playError = null;
@@ -146,10 +153,67 @@ class _PlayerScreenState extends State<PlayerScreen> {
       setState(() {
         mediaId = media['media_id'] as String;
         if (saved > const Duration(seconds: 5)) resumeAt = saved;
+        sources = (media['subtitle_sources'] as List).cast<SubSource>();
       });
+      final pick = defaultSource(sources, targetLang);
+      if (pick != null) selectSource(pick);
     } catch (e) {
       debugPrint('media/open failed: $e');
     }
+  }
+
+  Future<void> selectSource(SubSource? s) async {
+    final path = this.path, id = mediaId;
+    setState(() {
+      source = s;
+      cues = [];
+      subtitleStatus = s == null ? null : 'Loading subtitles…';
+    });
+    if (s == null || id == null) return;
+    try {
+      final sidecar = await widget.sidecar;
+      final res = await sidecar.send('POST', '/subtitles/load', {
+        'media_id': id,
+        for (final k in ['kind', 'locator', 'codec', 'lang']) k: s[k],
+      });
+      if (!mounted || this.path != path || !sameSource(source, s)) return;
+      final loaded = (res['cues'] as List).cast<Map<String, dynamic>>();
+      setState(() {
+        cues = loaded;
+        subtitleStatus = loaded.isEmpty
+            ? 'No subtitle lines in this source'
+            : '${loaded.length} subtitle lines';
+      });
+    } catch (e) {
+      if (mounted && sameSource(source, s)) {
+        setState(() => subtitleStatus = "Couldn't load subtitles: $e");
+      }
+    }
+  }
+
+  Future<void> loadSubtitleFile() async {
+    final file = await openFile(
+      acceptedTypeGroups: const [
+        XTypeGroup(
+          label: 'Subtitles',
+          extensions: ['srt', 'vtt', 'ass', 'ssa', 'sub'],
+        ),
+        XTypeGroup(label: 'All files'),
+      ],
+    );
+    if (file == null) return;
+    final s = <String, dynamic>{
+      'kind': 'external',
+      'locator': file.path,
+      'lang': null,
+      'codec': file.name.split('.').last.toLowerCase(),
+      'title': file.name,
+      'image': false,
+    };
+    if (!sources.any((x) => sameSource(x, s))) {
+      setState(() => sources = [...sources, s]);
+    }
+    selectSource(s);
   }
 
   Future<void> onPlayError(String text) async {
@@ -310,14 +374,26 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 ),
                 const SizedBox(width: 14),
                 Expanded(
-                  child: Text(
-                    path?.split(RegExp(r'[/\\]')).last ?? 'No file open',
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        path?.split(RegExp(r'[/\\]')).last ?? 'No file open',
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                      if (subtitleStatus != null)
+                        Text(
+                          subtitleStatus!,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Tokens.muted),
+                        ),
+                    ],
                   ),
                 ),
               ],
@@ -371,8 +447,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
               onAbLoop: cycleLoop,
               onFrameStep: stepFrame,
               onFullscreen: toggleFullscreen,
-              subtitle: subtitle,
-              onSubtitle: (t) => setState(() => subtitle = t),
+              sources: sources,
+              source: source,
+              onSource: selectSource,
+              onLoadFile: loadSubtitleFile,
             ),
           ),
           if (!panelOpen)

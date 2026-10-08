@@ -6,6 +6,9 @@ in start-time order. Speech-recognition cues add "words" later (P2-8).
 
 import html
 import re
+import shutil
+import subprocess
+from pathlib import Path
 
 import pysubs2
 from charset_normalizer import from_bytes
@@ -55,3 +58,19 @@ def parse(data: bytes, fps: float = 23.976) -> list[dict]:
 def for_analysis(text: str) -> str:
     """Cue text without sound descriptions, song lines and speaker labels."""
     return _tidy(SPEAKER.sub("", SONG.sub("", SOUND.sub("", text))))
+
+
+def extract(video: Path, index: int, codec: str) -> bytes:
+    """One embedded text track through ffmpeg. ASS stays ASS; every other text codec becomes SRT."""
+    exe = shutil.which("ffmpeg")
+    if exe is None:
+        raise RuntimeError("ffmpeg not found")
+    fmt = "ass" if codec in ("ass", "ssa") else "srt"
+    # ponytail: runs in the request and reads the whole file (seconds on a big MKV); move to a job if it hurts.
+    out = subprocess.run(
+        [exe, "-v", "error", "-i", str(video), "-map", f"0:{index}", "-c:s", fmt, "-f", fmt, "pipe:1"],
+        capture_output=True, timeout=600,
+    )
+    if out.returncode != 0:
+        raise RuntimeError(out.stderr.decode(errors="replace").strip() or "ffmpeg failed")
+    return out.stdout

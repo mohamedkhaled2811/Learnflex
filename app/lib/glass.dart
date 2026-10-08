@@ -147,8 +147,10 @@ class ControlBar extends StatelessWidget {
     required this.onAbLoop,
     required this.onFrameStep,
     required this.onFullscreen,
-    required this.subtitle,
-    required this.onSubtitle,
+    required this.sources,
+    required this.source,
+    required this.onSource,
+    required this.onLoadFile,
   });
 
   final Player player;
@@ -157,8 +159,10 @@ class ControlBar extends StatelessWidget {
   final VoidCallback onAbLoop;
   final VoidCallback onFrameStep;
   final VoidCallback onFullscreen;
-  final SubtitleTrack subtitle;
-  final ValueChanged<SubtitleTrack> onSubtitle;
+  final List<SubSource> sources;
+  final SubSource? source;
+  final ValueChanged<SubSource?> onSource;
+  final VoidCallback onLoadFile;
 
   @override
   Widget build(BuildContext context) {
@@ -268,8 +272,10 @@ class ControlBar extends StatelessWidget {
               ),
               _TracksMenu(
                 player: player,
-                subtitle: subtitle,
-                onSubtitle: onSubtitle,
+                sources: sources,
+                source: source,
+                onSource: onSource,
+                onLoadFile: onLoadFile,
               ),
               CtlButton(
                 label: fullscreen ? 'Exit fullscreen' : 'Fullscreen',
@@ -289,18 +295,34 @@ class ControlBar extends StatelessWidget {
   }
 }
 
-/// Audio and subtitle tracks in one menu. Audio switches in mpv; the subtitle
-/// choice only picks the source for the app's own overlay (mpv never draws them).
+/// A subtitle source from the sidecar: {kind, locator, lang, codec, title, image}.
+typedef SubSource = Map<String, dynamic>;
+
+bool sameSource(SubSource? a, SubSource? b) =>
+    a?['kind'] == b?['kind'] && a?['locator'] == b?['locator'];
+
+/// Audio tracks (switched in mpv) and subtitle sources (found by the sidecar, drawn
+/// by the app's own overlay) in one menu.
 class _TracksMenu extends StatelessWidget {
   const _TracksMenu({
     required this.player,
-    required this.subtitle,
-    required this.onSubtitle,
+    required this.sources,
+    required this.source,
+    required this.onSource,
+    required this.onLoadFile,
   });
 
   final Player player;
-  final SubtitleTrack subtitle;
-  final ValueChanged<SubtitleTrack> onSubtitle;
+  final List<SubSource> sources;
+  final SubSource? source;
+  final ValueChanged<SubSource?> onSource;
+  final VoidCallback onLoadFile;
+
+  static String _sourceLabel(SubSource s) => [
+    s['lang'],
+    s['title'],
+    s['codec'],
+  ].whereType<String>().where((p) => p.isNotEmpty).join(' · ');
 
   // mpv lists 'auto' and 'no' as tracks too.
   static bool _real(dynamic t) => t.id != 'auto' && t.id != 'no';
@@ -342,8 +364,16 @@ class _TracksMenu extends StatelessWidget {
       position: position,
       items: _items(playing),
     );
-    if (picked is AudioTrack) player.setAudioTrack(picked);
-    if (picked is SubtitleTrack) onSubtitle(picked);
+    switch (picked) {
+      case AudioTrack t:
+        player.setAudioTrack(t);
+      case 'off':
+        onSource(null);
+      case 'file':
+        onLoadFile();
+      case SubSource s:
+        onSource(s);
+    }
   }
 
   @override
@@ -355,7 +385,6 @@ class _TracksMenu extends StatelessWidget {
 
   List<PopupMenuEntry<Object>> _items(String playing) {
     final audio = player.state.tracks.audio.where(_real);
-    final subs = player.state.tracks.subtitle.where(_real);
     return [
       _header('Audio'),
       if (audio.isEmpty) _header('No audio tracks'),
@@ -368,21 +397,22 @@ class _TracksMenu extends StatelessWidget {
       const PopupMenuDivider(),
       _header('Subtitles'),
       CheckedPopupMenuItem(
-        value: SubtitleTrack.no(),
-        checked: subtitle.id == 'no',
+        value: 'off',
+        checked: source == null,
         child: const Text('Off'),
       ),
-      for (final t in subs)
+      for (final s in sources)
         CheckedPopupMenuItem(
-          value: t,
-          enabled: t.image != true,
-          checked: t.id == subtitle.id,
+          value: s,
+          enabled: s['image'] != true,
+          checked: sameSource(s, source),
           child: Text(
-            t.image == true
-                ? '${_label(t)} · image-based, can\'t be read'
-                : _label(t),
+            s['image'] == true
+                ? '${_sourceLabel(s)} · image-based, can\'t be read'
+                : _sourceLabel(s),
           ),
         ),
+      const PopupMenuItem(value: 'file', child: Text('Load subtitle file…')),
     ];
   }
 }

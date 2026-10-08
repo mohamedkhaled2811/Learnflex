@@ -105,3 +105,14 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 - `text` = pysubs2's `plaintext` (ASS tags gone, `\N` → newline), then leftover HTML tags removed, HTML entities unescaped, spaces collapsed, blank lines dropped. `raw_text` = the event text as pysubs2 holds it (SRT/VTT formatting already converted to ASS tags).
 - Skipped: ASS `Comment:` lines and vector drawings (`\p1`). Empty cues dropped; sorted by start then end; numbered from 0.
 - `for_analysis(text)` removes `[…]` and `(…)` sound descriptions, everything from ♪/♫ to the end of the line, and uppercase speaker labels (`JOHN:`, `- MARY:`). Parentheses are included because SDH subtitles use both. Display uses the full `text`.
+
+## 2026-10-08 · Subtitle sources (P1-7)
+
+- `POST /media/open` also returns `subtitle_sources`: files next to the video whose name is `<video stem>.<anything>.{srt,vtt,ass,ssa,sub}` (the middle part's first piece is the language, so `Movie.en.forced.srt` → `en`), then the embedded subtitle streams from ffprobe. A source is `{kind, locator, lang, codec, title, image}`; `locator` is the file path or the stream index.
+- `image` is true for codecs ffmpeg can't turn into text (PGS, VobSub, DVB) and for a `.sub` that has a matching `.idx` (VobSub, not MicroDVD). The menu shows those disabled as "image-based, can't be read"; speech recognition (P2-8) is the fallback.
+- `POST /subtitles/load {media_id, kind, locator, codec, lang}` → `{source_id, cues}`. Embedded tracks are extracted with ffmpeg: ASS/SSA stay ASS, every other text codec is converted to SRT, then parsed by `subtitles.parse`. MicroDVD files get the video's frame rate from ffprobe.
+- Cues are stored in `subtitle_sources` + `cues`. A repeat load reads them back: embedded sources match on media id + stream index, external files on the SHA-256 of their bytes. An edited external file gets a new source row and the old one is kept, because analyses may point at it.
+- Extraction runs inside the request and reads the whole file, which can take several seconds on a large MKV. The app shows "Loading subtitles…" meanwhile. Move it to a job with progress if that becomes annoying.
+- App: the default source is an external file in the target language or with no language, then an embedded text track in the target language. The target is English until profiles exist (P3-1). MKV's 3-letter tags are mapped to 2-letter codes for the comparison (`languages.dart`). The menu also has "Load subtitle file…". Cues stay in memory for the overlay (P1-8).
+- Known: media_kit clears its track list when a file reaches the end, so the audio section says "No audio tracks" until you seek back.
+- Test files: `test-media/vp9_opus.webm` (VP9 + Opus, 10 s) with `vp9_opus.vtt` next to it.

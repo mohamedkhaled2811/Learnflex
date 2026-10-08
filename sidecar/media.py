@@ -8,6 +8,10 @@ from pathlib import Path
 
 CHUNK = 4 * 1024 * 1024
 
+# Subtitle codecs ffmpeg can turn into text. Anything else (PGS, VobSub, DVB) is a picture.
+TEXT_SUBS = {"subrip", "ass", "ssa", "webvtt", "mov_text", "microdvd", "text", "subviewer", "realtext", "sami"}
+SUB_EXTS = {".srt", ".vtt", ".ass", ".ssa", ".sub"}
+
 
 def media_id(path: Path) -> str:
     """SHA-256 of the size (decimal) plus the first and last 4 MB."""
@@ -46,6 +50,8 @@ def probe(path: Path) -> dict:
             "pix_fmt": s.get("pix_fmt"),
             "channels": s.get("channels"),
             "language": s.get("tags", {}).get("language"),
+            "title": s.get("tags", {}).get("title"),
+            "fps": _rate(s.get("avg_frame_rate")),
         }
         for s in data.get("streams", [])
     ]
@@ -56,3 +62,41 @@ def probe(path: Path) -> dict:
         # ffprobe can read the streams and still report the file as damaged.
         "error": out.stderr.strip() or None,
     }
+
+
+def _rate(text: str | None) -> float | None:
+    """ffprobe's '24000/1001' as a number; None for '0/0' or missing."""
+    try:
+        num, den = (text or "").split("/")
+        return float(num) / float(den) if float(den) else None
+    except ValueError:
+        return None
+
+
+def subtitle_sources(video: Path, streams: list[dict]) -> list[dict]:
+    """External files next to the video (Movie.srt, Movie.en.srt), then embedded subtitle streams."""
+    found = []
+    for f in sorted(video.parent.iterdir()):
+        if f.suffix.lower() not in SUB_EXTS or not f.name.startswith(video.stem + "."):
+            continue
+        middle = f.name[len(video.stem) + 1 : -len(f.suffix)]  # "", "en", "en.forced"
+        found.append({
+            "kind": "external",
+            "locator": str(f),
+            "lang": middle.split(".")[0] or None,
+            "codec": f.suffix[1:].lower(),
+            "title": f.name,
+            # A .sub next to a .idx is VobSub (pictures), not MicroDVD text.
+            "image": f.suffix.lower() == ".sub" and f.with_suffix(".idx").exists(),
+        })
+    for s in streams:
+        if s["type"] == "subtitle":
+            found.append({
+                "kind": "embedded",
+                "locator": str(s["index"]),
+                "lang": s["language"],
+                "codec": s["codec"],
+                "title": s["title"],
+                "image": s["codec"] not in TEXT_SUBS,
+            })
+    return found

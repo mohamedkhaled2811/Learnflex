@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import hashlib
 import json
 import os
 import secrets
@@ -13,10 +14,13 @@ from pathlib import Path
 import uvicorn
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import StreamingResponse
+from typing import Literal
+
 from pydantic import BaseModel
 
 from db import migrate, session
-from media import media_id, probe
+from media import media_id, probe, subtitle_sources
+from subtitles import extract, parse
 
 
 class OpenRequest(BaseModel):
@@ -25,6 +29,14 @@ class OpenRequest(BaseModel):
 
 class Position(BaseModel):
     position_ms: int
+
+
+class LoadSubtitles(BaseModel):
+    media_id: str
+    kind: Literal["external", "embedded"]
+    locator: str  # file path, or the stream index for embedded tracks
+    codec: str
+    lang: str | None = None
 
 
 def create_app(token: str, db_path: Path) -> FastAPI:
@@ -68,7 +80,64 @@ def create_app(token: str, db_path: Path) -> FastAPI:
             title, position = conn.execute(
                 "SELECT title, last_position_ms FROM media WHERE id = ?", (mid,)
             ).fetchone()
-        return {"media_id": mid, "title": title, "last_position_ms": position}
+        return {
+            "media_id": mid,
+            "title": title,
+            "last_position_ms": position,
+            "subtitle_sources": subtitle_sources(path, probe(path).get("streams", [])),
+        }
+
+    @app.post("/subtitles/load")
+    def load_subtitles(req: LoadSubtitles):
+        """Parse one source into cues and store them; a source already stored is read back instead."""
+        with session(db_path) as conn:
+            row = conn.execute("SELECT path FROM media WHERE id = ?", (req.media_id,)).fetchone()
+        if row is None:
+            raise HTTPException(404, "Unknown media id")
+        video = Path(row[0])
+        if req.kind == "external":
+            sub = Path(req.locator)
+            if not sub.is_file():
+                raise HTTPException(404, f"No such file: {sub}")
+            data = sub.read_bytes()
+            content_hash = hashlib.sha256(data).hexdigest()
+        else:
+            data = None
+            content_hash = f"{req.media_id}:{req.locator}"  # an embedded track changes only with the file
+
+        with session(db_path) as conn:
+            hit = conn.execute(
+                "SELECT id FROM subtitle_sources WHERE media_id = ? AND kind = ? AND locator = ? AND content_hash = ?",
+                (req.media_id, req.kind, req.locator, content_hash),
+            ).fetchone()
+            if hit:
+                rows = conn.execute(
+                    "SELECT idx, start_ms, end_ms, text, raw_text FROM cues WHERE source_id = ? ORDER BY idx", hit
+                ).fetchall()
+                keys = ("index", "start_ms", "end_ms", "text", "raw_text")
+                return {"source_id": hit[0], "cues": [dict(zip(keys, r)) for r in rows]}
+
+        try:
+            if data is None:
+                data = extract(video, int(req.locator), req.codec)
+            fps = None
+            if req.codec in ("sub", "microdvd"):  # frame-based: needs the video's frame rate
+                fps = next((s["fps"] for s in probe(video).get("streams", []) if s["type"] == "video" and s["fps"]), None)
+            cues = parse(data, **({"fps": fps} if fps else {}))
+        except (RuntimeError, ValueError) as e:
+            raise HTTPException(422, f"Can't read these subtitles: {e}") from None
+
+        # ponytail: an edited external file gets a new source row; the old one stays for analyses that point at it.
+        with session(db_path) as conn:
+            source_id = conn.execute(
+                "INSERT INTO subtitle_sources (media_id, kind, lang, locator, content_hash) VALUES (?, ?, ?, ?, ?)",
+                (req.media_id, req.kind, req.lang, req.locator, content_hash),
+            ).lastrowid
+            conn.executemany(
+                "INSERT INTO cues (source_id, idx, start_ms, end_ms, text, raw_text) VALUES (?, ?, ?, ?, ?, ?)",
+                [(source_id, c["index"], c["start_ms"], c["end_ms"], c["text"], c["raw_text"]) for c in cues],
+            )
+        return {"source_id": source_id, "cues": cues}
 
     @app.post("/media/probe")
     def probe_media(req: OpenRequest):
