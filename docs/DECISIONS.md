@@ -97,3 +97,11 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 - The app shows "Can't play this file" on the first error media_kit reports for the open file (mpv log lines at error level from the loader, demuxer and decoders), with the probe result under it. "Keep watching" hides it for the rest of that file, because some errors are a single bad frame, not a dead file.
 - A file that only makes mpv warn (for example a truncated MKV) would sit at 0:00 forever. The 5 s position-save timer doubles as a watchdog: playing, not buffering, not finished, and the position hasn't moved since the last tick → the same error screen with "Playback is stuck at mm:ss".
 - Test files: `test-media/broken_header.mp4` (first 4 KB zeroed; mpv can't load it, ffprobe reports "moov atom not found") and `test-media/broken_truncated.mkv` (the first 30 KB of `two_audio.mkv`; ffprobe still lists all five streams).
+
+## 2026-10-08 · Subtitle parsing (P1-6)
+
+- `sidecar/subtitles.py`: `parse(bytes, fps=23.976)` → cues `{index, start_ms, end_ms, text, raw_text}`. `fps` only matters for frame-based formats (MicroDVD); P1-7 passes the video's frame rate.
+- Encoding: try UTF-8 (BOM or not) first, because charset detection can misread short UTF-8 files; only if that fails, ask charset-normalizer.
+- `text` = pysubs2's `plaintext` (ASS tags gone, `\N` → newline), then leftover HTML tags removed, HTML entities unescaped, spaces collapsed, blank lines dropped. `raw_text` = the event text as pysubs2 holds it (SRT/VTT formatting already converted to ASS tags).
+- Skipped: ASS `Comment:` lines and vector drawings (`\p1`). Empty cues dropped; sorted by start then end; numbered from 0.
+- `for_analysis(text)` removes `[…]` and `(…)` sound descriptions, everything from ♪/♫ to the end of the line, and uppercase speaker labels (`JOHN:`, `- MARY:`). Parentheses are included because SDH subtitles use both. Display uses the full `text`.
