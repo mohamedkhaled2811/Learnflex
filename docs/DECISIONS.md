@@ -37,3 +37,8 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 
 - Numbered SQL files in `sidecar/migrations/` (`001_initial.sql` is the spec's schema verbatim), applied in number order. The current version is `PRAGMA user_version`; each file runs in one transaction with the version bump, so a failed migration leaves the database at the previous version.
 - The app passes `--data-dir`; the database is `<data-dir>/learnflex.sqlite`, created and migrated before the server starts.
+
+## 2026-10-08 · Bare player (P0-2)
+
+- File picker is the official `file_selector` package with a "Video files" group and an "All files" group, so unknown extensions still open. A path passed on the command line opens directly (handy for testing).
+- Built with Flutter 3.47.6. **Known issue:** on Linux, Flutter renders with Impeller and media_kit logs `EGL display or context is invalid` and falls back to software video output (CPU copy of each frame). Fine for 720p H.264; check the 4K HEVC HDR row in P1-14 and, if it stutters, try running with Impeller disabled or a newer media_kit.
