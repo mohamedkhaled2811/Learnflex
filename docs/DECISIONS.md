@@ -60,3 +60,11 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 - Fonts are bundled as assets (`app/assets/fonts/`, the variable TTFs from google/fonts with their OFL licenses), not fetched with `google_fonts`, so the app stays offline. Flutter applies `FontWeight` to the variable `wght` axis, so one file per family is enough.
 - Tokens live in `app/lib/theme.dart` (`Tokens`), widgets in `app/lib/glass.dart`: `GlassPanel` (BackdropFilter blur 22 + 62% fill + 9% border), `PillTabs`, `CtlButton` (44 px round), `ControlBar` with a painted timeline. Values come from the Glass artboard on the design canvas.
 - The screen is static: control buttons have no actions yet (P1-1), the timeline shows a fixed position (P2-6 adds markers), and the panel only switches tabs. The control bar ends 44 px left of the panel, as in the design.
+
+## 2026-10-08 · Player controls (P1-1)
+
+- Speed uses mpv's `speed` property through `Player.setRate`; mpv's `audio-pitch-correction` is on by default, so pitch stays natural. The menu offers 0.5× to 2× in 0.25 steps.
+- A-B loop uses mpv's `ab-loop-a` / `ab-loop-b` properties. One button cycles set A → set B → clear, like mpv's `l` key; if B is set before A in time, the two are swapped. Opening a file clears the loop, because mpv keeps it across files.
+- Frame step is mpv's `frame-step` command (it also pauses). Only forward stepping has a button.
+- Fullscreen is the native window fullscreen from media_kit_video (`defaultEnterNativeFullscreen`), so the whole Cinema Glass layout goes fullscreen with the video. The app tracks the state itself because there is no query for it.
+- The timeline seeks on tap and on drag release (not while dragging).

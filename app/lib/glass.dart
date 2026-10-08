@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:media_kit/media_kit.dart';
 
 import 'theme.dart';
 
@@ -123,34 +124,73 @@ class CtlButton extends StatelessWidget {
   }
 }
 
-/// Floating control bar: timeline on top, transport and toggles below.
-class ControlBar extends StatelessWidget {
-  const ControlBar({super.key, required this.progress, required this.time});
+const speeds = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
 
-  final double progress;
-  final String time;
+String _rate(double r) => '${r == r.roundToDouble() ? r.toInt() : r}×';
+
+String clock(Duration d) {
+  final s = d.inSeconds;
+  String two(int n) => n.toString().padLeft(2, '0');
+  return s >= 3600
+      ? '${s ~/ 3600}:${two(s ~/ 60 % 60)}:${two(s % 60)}'
+      : '${two(s ~/ 60)}:${two(s % 60)}';
+}
+
+/// Floating control bar: timeline on top, transport and toggles below.
+/// Reads playback state straight from [player]; loop and fullscreen live in the screen.
+class ControlBar extends StatelessWidget {
+  const ControlBar({
+    super.key,
+    required this.player,
+    required this.loop,
+    required this.fullscreen,
+    required this.onAbLoop,
+    required this.onFrameStep,
+    required this.onFullscreen,
+  });
+
+  final Player player;
+  final (Duration?, Duration?) loop;
+  final bool fullscreen;
+  final VoidCallback onAbLoop;
+  final VoidCallback onFrameStep;
+  final VoidCallback onFullscreen;
 
   @override
   Widget build(BuildContext context) {
+    final s = player.stream;
+    final (a, b) = loop;
+    const muted = TextStyle(
+      fontSize: 14,
+      color: Tokens.muted,
+      fontFeatures: [FontFeature.tabularFigures()],
+    );
     return GlassPanel(
       radius: 22,
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 10),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          SizedBox(
-            height: 18,
-            child: CustomPaint(
-              painter: _TimelinePainter(progress),
-              size: Size.infinite,
-            ),
+          StreamBuilder(
+            stream: s.position,
+            builder: (_, _) => _Timeline(player: player, loop: loop),
           ),
           const SizedBox(height: 2),
           Row(
             children: [
-              const CtlButton(
-                label: 'Play',
-                child: Icon(Icons.play_arrow_rounded, size: 26),
+              StreamBuilder(
+                stream: s.playing,
+                builder: (_, _) {
+                  final playing = player.state.playing;
+                  return CtlButton(
+                    label: playing ? 'Pause' : 'Play',
+                    onPressed: player.playOrPause,
+                    child: Icon(
+                      playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                      size: 26,
+                    ),
+                  );
+                },
               ),
               const CtlButton(
                 label: 'Replay line',
@@ -163,16 +203,61 @@ class ControlBar extends StatelessWidget {
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                 ),
               ),
+              CtlButton(
+                label: 'Next frame',
+                onPressed: onFrameStep,
+                child: const Icon(Icons.skip_next_rounded, size: 22),
+              ),
+              CtlButton(
+                label: a == null
+                    ? 'Set loop start'
+                    : b == null
+                    ? 'Set loop end'
+                    : 'Clear loop',
+                onPressed: onAbLoop,
+                background: a == null ? null : Tokens.accent,
+                child: Text(
+                  b != null ? 'A-B' : (a != null ? 'A-' : 'A-B'),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
               const SizedBox(width: 6),
-              Text(
-                time,
-                style: const TextStyle(
-                  fontSize: 14,
-                  color: Tokens.muted,
-                  fontFeatures: [FontFeature.tabularFigures()],
+              StreamBuilder(
+                stream: s.position,
+                builder: (_, _) => Text(
+                  '${clock(player.state.position)} / ${clock(player.state.duration)}',
+                  style: muted,
                 ),
               ),
               const Spacer(),
+              StreamBuilder(
+                stream: s.rate,
+                builder: (_, _) => PopupMenuButton<double>(
+                  tooltip: 'Speed',
+                  initialValue: player.state.rate,
+                  onSelected: player.setRate,
+                  itemBuilder: (_) => [
+                    for (final r in speeds)
+                      PopupMenuItem(value: r, child: Text(_rate(r))),
+                  ],
+                  child: SizedBox(
+                    height: 44,
+                    child: Center(
+                      child: Text(
+                        _rate(player.state.rate),
+                        style: muted.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              StreamBuilder(
+                stream: s.volume,
+                builder: (_, _) => _Volume(player: player),
+              ),
               const CtlButton(
                 label: 'Blur subtitles',
                 child: Icon(Icons.visibility_outlined, size: 20),
@@ -181,9 +266,15 @@ class ControlBar extends StatelessWidget {
                 label: 'Subtitles',
                 child: Icon(Icons.subtitles_outlined, size: 20),
               ),
-              const CtlButton(
-                label: 'Fullscreen',
-                child: Icon(Icons.fullscreen_rounded, size: 22),
+              CtlButton(
+                label: fullscreen ? 'Exit fullscreen' : 'Fullscreen',
+                onPressed: onFullscreen,
+                child: Icon(
+                  fullscreen
+                      ? Icons.fullscreen_exit_rounded
+                      : Icons.fullscreen_rounded,
+                  size: 22,
+                ),
               ),
             ],
           ),
@@ -193,14 +284,130 @@ class ControlBar extends StatelessWidget {
   }
 }
 
+/// Mute button plus a short slider. media_kit volume runs 0–100.
+class _Volume extends StatelessWidget {
+  const _Volume({required this.player});
+
+  final Player player;
+
+  @override
+  Widget build(BuildContext context) {
+    final volume = player.state.volume;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        CtlButton(
+          label: volume == 0 ? 'Unmute' : 'Mute',
+          onPressed: () => player.setVolume(volume == 0 ? 100 : 0),
+          child: Icon(
+            volume == 0 ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+            size: 20,
+          ),
+        ),
+        SizedBox(
+          width: 80,
+          child: SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              trackHeight: 3,
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+              overlayShape: SliderComponentShape.noOverlay,
+              activeTrackColor: Tokens.text,
+              inactiveTrackColor: Colors.white.withValues(alpha: .16),
+              thumbColor: Colors.white,
+            ),
+            child: Slider(
+              value: volume.clamp(0, 100),
+              max: 100,
+              onChanged: player.setVolume,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Seek bar: tap to jump, drag to scrub (seeks on release).
+class _Timeline extends StatefulWidget {
+  const _Timeline({required this.player, required this.loop});
+
+  final Player player;
+  final (Duration?, Duration?) loop;
+
+  @override
+  State<_Timeline> createState() => _TimelineState();
+}
+
+class _TimelineState extends State<_Timeline> {
+  double? drag;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = widget.player.state;
+    final total = state.duration.inMilliseconds;
+    double? at(Duration? d) => d == null || total == 0
+        ? null
+        : (d.inMilliseconds / total).clamp(0.0, 1.0);
+    return LayoutBuilder(
+      builder: (context, c) {
+        double frac(Offset p) => (p.dx / c.maxWidth).clamp(0.0, 1.0);
+        void seek(double f) => widget.player.seek(state.duration * f);
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapUp: (d) => seek(frac(d.localPosition)),
+          onHorizontalDragStart: (d) =>
+              setState(() => drag = frac(d.localPosition)),
+          onHorizontalDragUpdate: (d) =>
+              setState(() => drag = frac(d.localPosition)),
+          onHorizontalDragEnd: (_) {
+            if (drag != null) seek(drag!);
+            setState(() => drag = null);
+          },
+          child: SizedBox(
+            height: 18,
+            width: double.infinity,
+            child: CustomPaint(
+              painter: _TimelinePainter(
+                drag ?? at(state.position) ?? 0,
+                at(widget.loop.$1),
+                at(widget.loop.$2),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _TimelinePainter extends CustomPainter {
-  _TimelinePainter(this.progress);
+  _TimelinePainter(this.progress, this.loopA, this.loopB);
 
   final double progress;
+  final double? loopA;
+  final double? loopB;
 
   @override
   void paint(Canvas canvas, Size size) {
     final y = size.height / 2;
+    if (loopA != null && loopB != null) {
+      canvas.drawRect(
+        Rect.fromLTRB(size.width * loopA!, y - 4, size.width * loopB!, y + 4),
+        Paint()..color = Tokens.expression.withValues(alpha: .35),
+      );
+    }
+    for (final f in [loopA, loopB]) {
+      if (f != null) {
+        canvas.drawRect(
+          Rect.fromCenter(
+            center: Offset(size.width * f, y),
+            width: 2,
+            height: 14,
+          ),
+          Paint()..color = Tokens.expression,
+        );
+      }
+    }
     final track = RRect.fromLTRBR(
       0,
       y - 2,
@@ -228,5 +435,6 @@ class _TimelinePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_TimelinePainter old) => old.progress != progress;
+  bool shouldRepaint(_TimelinePainter old) =>
+      old.progress != progress || old.loopA != loopA || old.loopB != loopB;
 }

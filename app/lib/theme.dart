@@ -34,6 +34,8 @@ ThemeData cinemaGlassTheme() {
     ),
   );
   return base.copyWith(
+    // Menus get no backdrop blur, so the 62% glass fill would let the video show through.
+    popupMenuTheme: const PopupMenuThemeData(color: Color(0xFF16181F)),
     textTheme: base.textTheme.apply(
       bodyColor: Tokens.text,
       displayColor: Tokens.text,

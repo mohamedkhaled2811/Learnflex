@@ -63,6 +63,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
   late final controller = VideoController(player);
   String? path;
   int tab = 0;
+  bool fullscreen = false;
+  (Duration?, Duration?) loop = (null, null);
+
+  NativePlayer get mpv => player.platform as NativePlayer;
 
   @override
   void initState() {
@@ -78,7 +82,37 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void open(String path) {
     player.open(Media(path));
+    setLoop(null, null); // mpv keeps ab-loop across files
     setState(() => this.path = path);
+  }
+
+  Future<void> toggleFullscreen() async {
+    await (fullscreen
+        ? defaultExitNativeFullscreen()
+        : defaultEnterNativeFullscreen());
+    setState(() => fullscreen = !fullscreen);
+  }
+
+  void stepFrame() => mpv.command(['frame-step']);
+
+  /// First press sets A, second sets B, third clears (same as mpv's `l`).
+  void cycleLoop() {
+    final pos = player.state.position;
+    final (a, b) = loop;
+    if (a == null) {
+      setLoop(pos, null);
+    } else if (b == null) {
+      pos < a ? setLoop(pos, a) : setLoop(a, pos);
+    } else {
+      setLoop(null, null);
+    }
+  }
+
+  void setLoop(Duration? a, Duration? b) {
+    String secs(Duration? d) => d == null ? 'no' : '${d.inMicroseconds / 1e6}';
+    mpv.setProperty('ab-loop-a', secs(a));
+    mpv.setProperty('ab-loop-b', secs(b));
+    setState(() => loop = (a, b));
   }
 
   Future<void> pick() async {
@@ -137,11 +171,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
               ],
             ),
           ),
-          const Positioned(
+          Positioned(
             left: 28,
             right: besidePanel,
             bottom: 28,
-            child: ControlBar(progress: 0.27, time: '00:30:34 / 1:52:10'),
+            child: ControlBar(
+              player: player,
+              loop: loop,
+              fullscreen: fullscreen,
+              onAbLoop: cycleLoop,
+              onFrameStep: stepFrame,
+              onFullscreen: toggleFullscreen,
+            ),
           ),
           Positioned(
             top: inset,
