@@ -32,3 +32,8 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 - The token travels as `Authorization: Bearer <token>` and is checked on every route, `/health` included (the app already has the token when it polls). Compared with `secrets.compare_digest`.
 - The sidecar is flat modules (`sidecar/main.py`, …) managed with uv, not an installable package. PyInstaller points at `main.py`.
 - Python pinned to 3.12 via `.python-version`; `requires-python >= 3.11` as the spec says.
+
+## 2026-10-08 · Migrations
+
+- Numbered SQL files in `sidecar/migrations/` (`001_initial.sql` is the spec's schema verbatim), applied in number order. The current version is `PRAGMA user_version`; each file runs in one transaction with the version bump, so a failed migration leaves the database at the previous version.
+- The app passes `--data-dir`; the database is `<data-dir>/learnflex.sqlite`, created and migrated before the server starts.

@@ -2,9 +2,12 @@
 
 import argparse
 import secrets
+from pathlib import Path
 
 import uvicorn
 from fastapi import Depends, FastAPI, Header, HTTPException
+
+from db import migrate
 
 
 def create_app(token: str) -> FastAPI:
@@ -27,7 +30,9 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, required=True)
     parser.add_argument("--token", required=True)
+    parser.add_argument("--data-dir", type=Path, required=True)
     args = parser.parse_args()
+    migrate(args.data_dir / "learnflex.sqlite")
     uvicorn.run(create_app(args.token), host="127.0.0.1", port=args.port)
 
 
