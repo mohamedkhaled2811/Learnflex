@@ -20,6 +20,28 @@ class Sidecar {
 
   Map<String, String> get headers => {'Authorization': 'Bearer $token'};
 
+  /// Server-Sent Events from [path], one decoded JSON object per `data:` line.
+  // ponytail: single-line `data:` only; the sidecar always sends one JSON line per event.
+  Stream<Map<String, dynamic>> events(String path) async* {
+    final client = HttpClient();
+    try {
+      final req = await client.getUrl(uri(path));
+      headers.forEach(req.headers.set);
+      final res = await req.close();
+      if (res.statusCode != 200) {
+        throw HttpException('GET $path: ${res.statusCode}');
+      }
+      final lines = res.transform(utf8.decoder).transform(const LineSplitter());
+      await for (final line in lines) {
+        if (line.startsWith('data:')) {
+          yield jsonDecode(line.substring(5)) as Map<String, dynamic>;
+        }
+      }
+    } finally {
+      client.close(force: true);
+    }
+  }
+
   static Future<Sidecar> start() async {
     // ponytail: port can be taken between close and the sidecar binding it; retry if it ever shows up.
     final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
@@ -37,8 +59,12 @@ class Sidecar {
       '--port=$port', '--token=$token', '--data-dir=$dataDir', '--watch-stdin',
     ]);
     // Drain output, or the sidecar blocks once the pipe buffer fills.
-    process.stdout.transform(utf8.decoder).listen((s) => debugPrint('[sidecar] $s'));
-    process.stderr.transform(utf8.decoder).listen((s) => debugPrint('[sidecar] $s'));
+    process.stdout
+        .transform(utf8.decoder)
+        .listen((s) => debugPrint('[sidecar] $s'));
+    process.stderr
+        .transform(utf8.decoder)
+        .listen((s) => debugPrint('[sidecar] $s'));
 
     final sidecar = Sidecar._(process, port, token);
     await sidecar._waitForHealth(process.exitCode);
@@ -66,7 +92,11 @@ class Sidecar {
       client.close();
     }
     process.kill();
-    throw StateError(dead ? 'Sidecar exited during startup' : 'Sidecar did not answer /health in 30 s');
+    throw StateError(
+      dead
+          ? 'Sidecar exited during startup'
+          : 'Sidecar did not answer /health in 30 s',
+    );
   }
 
   /// Dev: the repo's sidecar venv, found by walking up from the executable.
@@ -83,6 +113,8 @@ class Sidecar {
       }
       dir = dir.parent;
     }
-    throw StateError('sidecar/main.py not found above ${Platform.resolvedExecutable}');
+    throw StateError(
+      'sidecar/main.py not found above ${Platform.resolvedExecutable}',
+    );
   }
 }

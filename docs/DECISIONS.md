@@ -49,3 +49,8 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 - **Stopping:** one mechanism for every exit path. The app holds the sidecar's stdin pipe open; with `--watch-stdin` the sidecar exits when it reads EOF. The OS closes the pipe whenever the app exits, including crashes and `kill -9`, so no shutdown hook is needed. Dev caveat: a Flutter hot restart keeps the old sidecar until the app quits.
 - Data dir is `path_provider`'s application support folder (`~/.local/share/com.learnflex.learnflex` on Linux).
 - In development the app finds `sidecar/main.py` by walking up from its executable and runs it with `sidecar/.venv`'s Python (not `uv run`, so the process the app holds is the sidecar itself). The packaged PyInstaller binary comes with release packaging.
+
+## 2026-10-08 · Progress events (P0-6)
+
+- SSE, not WebSocket: one-way server-to-app is all jobs and chat need. The sidecar sends `StreamingResponse` with `text/event-stream`, one JSON object per `data:` line; the app reads them with `Sidecar.events(path)` on plain `dart:io` `HttpClient` (no extra package).
+- `GET /demo/progress` and the "Run demo job" card are Phase 0 scaffolding only; remove them when the analysis job (P2-4) has real progress events.

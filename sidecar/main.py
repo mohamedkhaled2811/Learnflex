@@ -1,6 +1,8 @@
 """Learnflex sidecar. The app starts it with a free port and a random token."""
 
 import argparse
+import asyncio
+import json
 import os
 import secrets
 import sys
@@ -9,6 +11,7 @@ from pathlib import Path
 
 import uvicorn
 from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.responses import StreamingResponse
 
 from db import migrate
 
@@ -25,6 +28,18 @@ def create_app(token: str) -> FastAPI:
     @app.get("/health")
     def health():
         return {"status": "ok"}
+
+    @app.get("/demo/progress")
+    async def demo_progress(seconds: float = 10, steps: int = 20):
+        """Fake job that reports progress over SSE; proves the event path end to end."""
+
+        async def events():
+            for i in range(steps + 1):
+                yield f"data: {json.dumps({'progress': i / steps})}\n\n"
+                if i < steps:
+                    await asyncio.sleep(seconds / steps)
+
+        return StreamingResponse(events(), media_type="text/event-stream")
 
     return app
 
