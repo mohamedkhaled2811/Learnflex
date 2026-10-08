@@ -5,6 +5,7 @@ version lives in `PRAGMA user_version`, so each file runs exactly once.
 """
 
 import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
 
 MIGRATIONS = Path(__file__).parent / "migrations"
@@ -14,6 +15,17 @@ def connect(path: Path) -> sqlite3.Connection:
     conn = sqlite3.connect(path)
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
+
+
+@contextmanager
+def session(path: Path):
+    """A connection that commits on success, rolls back on error, and always closes."""
+    conn = connect(path)
+    try:
+        with conn:
+            yield conn
+    finally:
+        conn.close()
 
 
 def migrate(path: Path, migrations: Path = MIGRATIONS) -> int:

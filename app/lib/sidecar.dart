@@ -20,6 +20,32 @@ class Sidecar {
 
   Map<String, String> get headers => {'Authorization': 'Bearer $token'};
 
+  /// A JSON request; returns the decoded JSON object, throws on any non-200.
+  Future<Map<String, dynamic>> send(
+    String method,
+    String path, [
+    Object? body,
+  ]) async {
+    final client = HttpClient();
+    try {
+      final req = await client.openUrl(method, uri(path));
+      headers.forEach(req.headers.set);
+      if (body != null) {
+        req.headers.contentType =
+            ContentType.json; // utf-8, for non-ASCII paths
+        req.write(jsonEncode(body));
+      }
+      final res = await req.close();
+      final text = await res.transform(utf8.decoder).join();
+      if (res.statusCode != 200) {
+        throw HttpException('$method $path: ${res.statusCode} $text');
+      }
+      return jsonDecode(text) as Map<String, dynamic>;
+    } finally {
+      client.close();
+    }
+  }
+
   /// Server-Sent Events from [path], one decoded JSON object per `data:` line.
   // ponytail: single-line `data:` only; the sidecar always sends one JSON line per event.
   Stream<Map<String, dynamic>> events(String path) async* {

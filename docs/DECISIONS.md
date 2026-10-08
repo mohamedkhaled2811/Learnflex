@@ -82,3 +82,11 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 - Audio switches in mpv (`setAudioTrack`). The check mark reads mpv's `aid` when the menu opens, because media_kit reports `auto` until a track is set by hand.
 - The subtitle choice is app state only: it picks the source for the app's own overlay (extracted by the sidecar in P1-7, drawn in P1-8). media_kit's subtitle view is turned off, so mpv's selected subtitle is never drawn. Image-based tracks (PGS, VobSub) are listed but disabled as "image-based, can't be read".
 - Test file: `test-media/two_audio.mkv` = the H.264 sample + a 440 Hz `eng` and an 880 Hz `ara` audio track + an `eng` SRT and an `ara` ASS track, made with ffmpeg's `sine` source.
+
+## 2026-10-08 · Resume position (P1-4)
+
+- `media_id` = SHA-256 over the file size as a decimal string, then the first 4 MB, then the last 4 MB (`sidecar/media.py`). Files under 8 MB are hashed in overlapping pieces, which is still stable.
+- `POST /media/open {path}` hashes the file, upserts the `media` row (a renamed or moved file keeps its row; only `path` changes) and returns `media_id`, `title` and `last_position_ms`. `PUT /media/{id}/position {position_ms}` saves it.
+- The app saves every 5 s while playing, on every pause, before opening another file and on dispose. A position within 10 s of the end saves as 0, so a finished film starts over.
+- If the saved position is over 5 s the app shows "Resume from mm:ss?" with Resume and ×. Saving is held off until it's answered, so an unanswered offer can't overwrite the saved spot. Playback never waits for the sidecar.
+- Sidecar routes open a short-lived SQLite connection per request through `db.session()` (commit or roll back, then close).

@@ -7,16 +7,27 @@ import os
 import secrets
 import sys
 import threading
+import time
 from pathlib import Path
 
 import uvicorn
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
 
-from db import migrate
+from db import migrate, session
+from media import media_id
 
 
-def create_app(token: str) -> FastAPI:
+class OpenRequest(BaseModel):
+    path: str
+
+
+class Position(BaseModel):
+    position_ms: int
+
+
+def create_app(token: str, db_path: Path) -> FastAPI:
     expected = f"Bearer {token}".encode()
 
     def check_token(authorization: str = Header("")):
@@ -41,6 +52,34 @@ def create_app(token: str) -> FastAPI:
 
         return StreamingResponse(events(), media_type="text/event-stream")
 
+    @app.post("/media/open")
+    def open_media(req: OpenRequest):
+        path = Path(req.path)
+        if not path.is_file():
+            raise HTTPException(404, f"No such file: {path}")
+        mid = media_id(path)
+        with session(db_path) as conn:
+            # Same content under a new name: keep the row, update the path.
+            conn.execute(
+                "INSERT INTO media (id, path, title, created_at) VALUES (?, ?, ?, ?)"
+                " ON CONFLICT(id) DO UPDATE SET path = excluded.path",
+                (mid, str(path), path.stem, int(time.time() * 1000)),
+            )
+            title, position = conn.execute(
+                "SELECT title, last_position_ms FROM media WHERE id = ?", (mid,)
+            ).fetchone()
+        return {"media_id": mid, "title": title, "last_position_ms": position}
+
+    @app.put("/media/{mid}/position")
+    def save_position(mid: str, body: Position):
+        with session(db_path) as conn:
+            updated = conn.execute(
+                "UPDATE media SET last_position_ms = ? WHERE id = ?", (body.position_ms, mid)
+            ).rowcount
+        if not updated:
+            raise HTTPException(404, "Unknown media id")
+        return {"ok": True}
+
     return app
 
 
@@ -59,8 +98,9 @@ def main():
     args = parser.parse_args()
     if args.watch_stdin:
         threading.Thread(target=exit_on_stdin_eof, daemon=True).start()
-    migrate(args.data_dir / "learnflex.sqlite")
-    uvicorn.run(create_app(args.token), host="127.0.0.1", port=args.port)
+    db_path = args.data_dir / "learnflex.sqlite"
+    migrate(db_path)
+    uvicorn.run(create_app(args.token, db_path), host="127.0.0.1", port=args.port)
 
 
 if __name__ == "__main__":

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -69,6 +71,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
   (Duration?, Duration?) loop = (null, null);
   SubtitleTrack subtitle = SubtitleTrack.no();
   final askFocus = FocusNode();
+  String? mediaId;
+  Duration? resumeAt; // saved position offered after opening, until answered
+  late final Timer saver;
+  late final StreamSubscription<bool> pauses;
 
   NativePlayer get mpv => player.platform as NativePlayer;
 
@@ -76,24 +82,72 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void initState() {
     super.initState();
     HardwareKeyboard.instance.addHandler(onKey);
+    saver = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (player.state.playing) savePosition();
+    });
+    pauses = player.stream.playing.listen((playing) {
+      if (!playing) savePosition();
+    });
     if (widget.initialPath != null) open(widget.initialPath!);
   }
 
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(onKey);
+    saver.cancel();
+    pauses.cancel();
+    savePosition();
     askFocus.dispose();
     player.dispose();
     super.dispose();
   }
 
   void open(String path) {
+    savePosition();
     player.open(Media(path));
     setLoop(null, null); // mpv keeps ab-loop across files
     setState(() {
       this.path = path;
       subtitle = SubtitleTrack.no();
+      mediaId = null;
+      resumeAt = null;
     });
+    register(path);
+  }
+
+  /// Tells the sidecar about the file and offers its saved position. Playback never waits for this.
+  Future<void> register(String path) async {
+    try {
+      final sidecar = await widget.sidecar;
+      final media = await sidecar.send('POST', '/media/open', {'path': path});
+      if (!mounted || this.path != path) return;
+      final saved = Duration(milliseconds: media['last_position_ms'] as int);
+      setState(() {
+        mediaId = media['media_id'] as String;
+        if (saved > const Duration(seconds: 5)) resumeAt = saved;
+      });
+    } catch (e) {
+      debugPrint('media/open failed: $e');
+    }
+  }
+
+  void savePosition() {
+    final id = mediaId;
+    final s = player.state;
+    // Not before the user answered the resume offer, or we'd overwrite the saved spot.
+    if (id == null || resumeAt != null || s.duration == Duration.zero) return;
+    final finished = s.duration - s.position < const Duration(seconds: 10);
+    final ms = finished ? 0 : s.position.inMilliseconds;
+    widget.sidecar
+        .then<void>(
+          (c) => c.send('PUT', '/media/$id/position', {'position_ms': ms}),
+        )
+        .catchError((Object e) => debugPrint('save position failed: $e'));
+  }
+
+  void answerResume(bool resume) {
+    if (resume) player.seek(resumeAt!);
+    setState(() => resumeAt = null);
   }
 
   Future<void> toggleFullscreen() async {
@@ -235,6 +289,31 @@ class _PlayerScreenState extends State<PlayerScreen> {
               ],
             ),
           ),
+          if (resumeAt != null)
+            Positioned(
+              left: 28,
+              bottom: 140,
+              child: GlassPanel(
+                radius: 22,
+                padding: const EdgeInsets.fromLTRB(18, 4, 4, 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('Resume from ${clock(resumeAt!)}?'),
+                    const SizedBox(width: 8),
+                    TextButton(
+                      onPressed: () => answerResume(true),
+                      child: const Text('Resume'),
+                    ),
+                    CtlButton(
+                      label: 'Start over',
+                      onPressed: () => answerResume(false),
+                      child: const Icon(Icons.close_rounded, size: 18),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           Positioned(
             left: 28,
             right: besidePanel,
