@@ -26,3 +26,9 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 | `expression` | `#F0B232` | expression markers and tags |
 
 **Type:** Outfit for the interface, Noto Naskh Arabic for native-language text.
+
+## 2026-10-08 · Sidecar auth and layout
+
+- The token travels as `Authorization: Bearer <token>` and is checked on every route, `/health` included (the app already has the token when it polls). Compared with `secrets.compare_digest`.
+- The sidecar is flat modules (`sidecar/main.py`, …) managed with uv, not an installable package. PyInstaller points at `main.py`.
+- Python pinned to 3.12 via `.python-version`; `requires-python >= 3.11` as the spec says.
