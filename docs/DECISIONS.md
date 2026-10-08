@@ -54,3 +54,9 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 
 - SSE, not WebSocket: one-way server-to-app is all jobs and chat need. The sidecar sends `StreamingResponse` with `text/event-stream`, one JSON object per `data:` line; the app reads them with `Sidecar.events(path)` on plain `dart:io` `HttpClient` (no extra package).
 - `GET /demo/progress` and the "Run demo job" card are Phase 0 scaffolding only; remove them when the analysis job (P2-4) has real progress events.
+
+## 2026-10-08 · Cinema Glass widgets (P0-7)
+
+- Fonts are bundled as assets (`app/assets/fonts/`, the variable TTFs from google/fonts with their OFL licenses), not fetched with `google_fonts`, so the app stays offline. Flutter applies `FontWeight` to the variable `wght` axis, so one file per family is enough.
+- Tokens live in `app/lib/theme.dart` (`Tokens`), widgets in `app/lib/glass.dart`: `GlassPanel` (BackdropFilter blur 22 + 62% fill + 9% border), `PillTabs`, `CtlButton` (44 px round), `ControlBar` with a painted timeline. Values come from the Glass artboard on the design canvas.
+- The screen is static: control buttons have no actions yet (P1-1), the timeline shows a fixed position (P2-6 adds markers), and the panel only switches tabs. The control bar ends 44 px left of the panel, as in the design.

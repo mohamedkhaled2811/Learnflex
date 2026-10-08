@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import 'glass.dart';
 import 'sidecar.dart';
+import 'theme.dart';
 
 const videoExtensions = [
   'mkv',
@@ -36,7 +38,7 @@ void main(List<String> args) {
   runApp(
     MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ThemeData.dark(),
+      theme: cinemaGlassTheme(),
       home: PlayerScreen(
         sidecar: sidecar,
         initialPath: args.isEmpty ? null : args.first,
@@ -59,7 +61,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   // hwdec=auto is media_kit's default; the app draws its own subtitles later.
   late final player = Player();
   late final controller = VideoController(player);
-  bool opened = false;
+  String? path;
+  int tab = 0;
 
   @override
   void initState() {
@@ -75,7 +78,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void open(String path) {
     player.open(Media(path));
-    setState(() => opened = true);
+    setState(() => this.path = path);
   }
 
   Future<void> pick() async {
@@ -90,22 +93,97 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    const inset = Tokens.inset;
+    // The control bar stops short of the panel so the panel's column stays clear.
+    const besidePanel = Tokens.panelWidth + inset + 44;
     return Scaffold(
-      backgroundColor: Colors.black,
       body: Stack(
         children: [
-          opened
-              ? Video(controller: controller, controls: NoVideoControls)
-              : Center(
-                  child: FilledButton(
-                    onPressed: pick,
-                    child: const Text('Open video'),
+          Positioned.fill(
+            child: path != null
+                ? Video(controller: controller, controls: NoVideoControls)
+                : Center(
+                    child: FilledButton(
+                      onPressed: pick,
+                      child: const Text('Open video'),
+                    ),
+                  ),
+          ),
+          Positioned(
+            top: inset,
+            left: 28,
+            right: besidePanel,
+            child: Row(
+              children: [
+                const GlassPanel(
+                  radius: 22,
+                  child: CtlButton(
+                    label: 'Back to library',
+                    child: Icon(Icons.chevron_left_rounded),
                   ),
                 ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Text(
+                    path?.split(RegExp(r'[/\\]')).last ?? 'No file open',
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Positioned(
+            left: 28,
+            right: besidePanel,
+            bottom: 28,
+            child: ControlBar(progress: 0.27, time: '00:30:34 / 1:52:10'),
+          ),
           Positioned(
-            top: 16,
-            right: 16,
-            child: DemoJob(sidecar: widget.sidecar),
+            top: inset,
+            right: inset,
+            bottom: inset,
+            width: Tokens.panelWidth,
+            child: GlassPanel(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      PillTabs(
+                        labels: const ['Feed', 'Cards', 'Chat'],
+                        selected: tab,
+                        onChanged: (i) => setState(() => tab = i),
+                      ),
+                      const Spacer(),
+                      const CtlButton(
+                        label: 'Hide panel',
+                        child: Icon(Icons.chevron_right_rounded),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Expanded(
+                    child: ListView(
+                      children: [
+                        DemoJob(sidecar: widget.sidecar),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Word cards and answers will appear here.',
+                          style: TextStyle(color: Tokens.muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  const _AskBox(),
+                ],
+              ),
+            ),
           ),
         ],
       ),
@@ -145,29 +223,70 @@ class _DemoJobState extends State<DemoJob> {
   @override
   Widget build(BuildContext context) {
     final running = progress != null && progress! < 1 && error == null;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: SizedBox(
-          width: 220,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              OutlinedButton(
-                onPressed: running ? null : run,
-                child: const Text('Run demo job'),
-              ),
-              if (progress != null) ...[
-                const SizedBox(height: 8),
-                LinearProgressIndicator(value: progress),
-                Text('${(progress! * 100).round()}%', textAlign: TextAlign.end),
-              ],
-              if (error != null)
-                Text(error!, style: const TextStyle(color: Colors.redAccent)),
-            ],
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: .06),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          OutlinedButton(
+            onPressed: running ? null : run,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Tokens.text,
+              side: const BorderSide(color: Tokens.muted),
+            ),
+            child: const Text('Run demo job'),
           ),
-        ),
+          if (progress != null) ...[
+            const SizedBox(height: 8),
+            LinearProgressIndicator(value: progress),
+            Text('${(progress! * 100).round()}%', textAlign: TextAlign.end),
+          ],
+          if (error != null)
+            Text(error!, style: const TextStyle(color: Colors.redAccent)),
+        ],
+      ),
+    );
+  }
+}
+
+class _AskBox extends StatelessWidget {
+  const _AskBox();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 4, 4, 4),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: .07),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: const Row(
+        children: [
+          Expanded(
+            child: TextField(
+              style: TextStyle(fontSize: 15, color: Colors.white),
+              decoration: InputDecoration(
+                hintText: 'Ask anything about this scene',
+                hintStyle: TextStyle(color: Tokens.muted),
+                border: InputBorder.none,
+              ),
+            ),
+          ),
+          CtlButton(
+            label: 'Send',
+            background: Tokens.accent,
+            child: Icon(
+              Icons.arrow_forward_rounded,
+              size: 18,
+              color: Colors.white,
+            ),
+          ),
+        ],
       ),
     );
   }
