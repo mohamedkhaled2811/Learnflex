@@ -38,4 +38,13 @@ void main() {
     expect(pick!['image'], isFalse);
     expect(defaultSource([src('embedded', 'eng', image: true)], 'en'), isNull);
   });
+
+  test('speech-recognition subtitles are the last resort', () {
+    final whisper = src('whisper', 'en');
+    expect(
+      defaultSource([whisper, src('embedded', 'eng')], 'en')!['kind'],
+      'embedded',
+    );
+    expect(defaultSource([src('embedded', 'ara'), whisper], 'en'), whisper);
+  });
 }

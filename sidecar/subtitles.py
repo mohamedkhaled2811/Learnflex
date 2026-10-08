@@ -55,9 +55,16 @@ def parse(data: bytes, fps: float = 23.976) -> list[dict]:
     return cues
 
 
+def blank_non_dialogue(text: str) -> str:
+    """Sound descriptions, song lines and speaker labels turned into spaces, so offsets still match `text`."""
+    for pattern in (SOUND, SONG, SPEAKER):
+        text = pattern.sub(lambda m: " " * len(m.group()), text)
+    return text
+
+
 def for_analysis(text: str) -> str:
     """Cue text without sound descriptions, song lines and speaker labels."""
-    return _tidy(SPEAKER.sub("", SONG.sub("", SOUND.sub("", text))))
+    return _tidy(blank_non_dialogue(text))
 
 
 def extract(video: Path, index: int, codec: str) -> bytes:

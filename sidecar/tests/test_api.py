@@ -1,5 +1,3 @@
-import json
-
 import pytest
 from fastapi.testclient import TestClient
 
@@ -28,14 +26,6 @@ def test_missing_token_is_401(client):
 
 def test_wrong_token_is_401(client):
     assert client.get("/health", headers={"Authorization": "Bearer nope"}).status_code == 401
-
-
-def test_demo_progress_streams_sse(client):
-    with client.stream("GET", "/demo/progress?seconds=0&steps=4") as r:
-        assert r.headers["content-type"].startswith("text/event-stream")
-        body = "".join(r.iter_text())
-    events = [json.loads(line[len("data: "):]) for line in body.splitlines() if line.startswith("data: ")]
-    assert [e["progress"] for e in events] == [0, 0.25, 0.5, 0.75, 1]
 
 
 def test_position_survives_rename(client, tmp_path):

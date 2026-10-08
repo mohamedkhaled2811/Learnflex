@@ -6,7 +6,7 @@ from db import migrate
 
 TABLES = {
     "profiles", "media", "subtitle_sources", "cues", "analyses", "cards",
-    "card_occurrences", "word_status", "vocabulary", "chat_messages", "settings",
+    "card_occurrences", "word_status", "vocabulary", "chat_messages", "settings", "analysis_steps",
 }
 
 
@@ -17,14 +17,14 @@ def tables(path):
 
 def test_new_database_gets_full_schema(tmp_path):
     db = tmp_path / "data" / "learnflex.sqlite"
-    assert migrate(db) == 1
+    assert migrate(db) == 2
     assert tables(db) == TABLES
 
 
 def test_migrate_twice_is_a_no_op(tmp_path):
     db = tmp_path / "learnflex.sqlite"
     migrate(db)
-    assert migrate(db) == 1
+    assert migrate(db) == 2
 
 
 def test_migrations_run_in_number_order(tmp_path):
