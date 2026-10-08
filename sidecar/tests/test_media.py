@@ -1,4 +1,9 @@
-from media import CHUNK, media_id
+import shutil
+import subprocess
+
+import pytest
+
+from media import CHUNK, media_id, probe
 
 
 def test_same_content_same_id_under_any_name(tmp_path):
@@ -27,3 +32,28 @@ def test_middle_of_large_file_is_not_read(tmp_path):
     data[CHUNK + 10] = 1
     f.write_bytes(data)
     assert media_id(f) == before
+
+
+needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg and ffprobe")
+
+
+@needs_ffmpeg
+def test_probe_lists_container_and_streams(tmp_path):
+    f = tmp_path / "tone.mkv"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=d=1", "-metadata:s:a:0", "language=ara", str(f)],
+        check=True,
+    )
+    info = probe(f)
+    assert info["container"] == "Matroska / WebM"
+    assert {"type": "audio", "language": "ara", "channels": 1}.items() <= info["streams"][0].items()
+    assert info["error"] is None
+
+
+@needs_ffmpeg
+def test_probe_of_garbage_returns_error(tmp_path):
+    f = tmp_path / "broken.mp4"
+    f.write_bytes(b"\0" * 10_000)
+    info = probe(f)
+    assert info["streams"] == []
+    assert info["error"]

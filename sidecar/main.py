@@ -16,7 +16,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from db import migrate, session
-from media import media_id
+from media import media_id, probe
 
 
 class OpenRequest(BaseModel):
@@ -69,6 +69,13 @@ def create_app(token: str, db_path: Path) -> FastAPI:
                 "SELECT title, last_position_ms FROM media WHERE id = ?", (mid,)
             ).fetchone()
         return {"media_id": mid, "title": title, "last_position_ms": position}
+
+    @app.post("/media/probe")
+    def probe_media(req: OpenRequest):
+        path = Path(req.path)
+        if not path.is_file():
+            raise HTTPException(404, f"No such file: {path}")
+        return probe(path)
 
     @app.put("/media/{mid}/position")
     def save_position(mid: str, body: Position):

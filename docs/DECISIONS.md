@@ -90,3 +90,10 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 - The app saves every 5 s while playing, on every pause, before opening another file and on dispose. A position within 10 s of the end saves as 0, so a finished film starts over.
 - If the saved position is over 5 s the app shows "Resume from mm:ss?" with Resume and ×. Saving is held off until it's answered, so an unanswered offer can't overwrite the saved spot. Playback never waits for the sidecar.
 - Sidecar routes open a short-lived SQLite connection per request through `db.session()` (commit or roll back, then close).
+
+## 2026-10-08 · Playback error screen (P1-5)
+
+- `POST /media/probe {path}` runs ffprobe (from `PATH` in development) and returns the container name, duration, a short list of streams (type, codec, profile, size, pixel format, channels, language) and ffprobe's own error text. It never raises: a missing ffprobe, a timeout and an unreadable file all come back as `error`.
+- The app shows "Can't play this file" on the first error media_kit reports for the open file (mpv log lines at error level from the loader, demuxer and decoders), with the probe result under it. "Keep watching" hides it for the rest of that file, because some errors are a single bad frame, not a dead file.
+- A file that only makes mpv warn (for example a truncated MKV) would sit at 0:00 forever. The 5 s position-save timer doubles as a watchdog: playing, not buffering, not finished, and the position hasn't moved since the last tick → the same error screen with "Playback is stuck at mm:ss".
+- Test files: `test-media/broken_header.mp4` (first 4 KB zeroed; mpv can't load it, ffprobe reports "moov atom not found") and `test-media/broken_truncated.mkv` (the first 30 KB of `two_audio.mkv`; ffprobe still lists all five streams).

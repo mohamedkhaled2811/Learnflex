@@ -75,6 +75,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Duration? resumeAt; // saved position offered after opening, until answered
   late final Timer saver;
   late final StreamSubscription<bool> pauses;
+  late final StreamSubscription<String> errors;
+  // First libmpv error for the open file, with ffprobe's view of it. Shown once per file.
+  String? playError;
+  Map<String, dynamic>? probe;
+  bool errorDismissed = false;
 
   NativePlayer get mpv => player.platform as NativePlayer;
 
@@ -82,12 +87,24 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void initState() {
     super.initState();
     HardwareKeyboard.instance.addHandler(onKey);
+    Duration? lastPosition;
     saver = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (player.state.playing) savePosition();
+      final s = player.state;
+      if (!s.playing) return;
+      savePosition();
+      // Some damaged files (e.g. truncated) only make mpv warn, then sit at one spot forever.
+      if (s.position == lastPosition && !s.buffering && !s.completed) {
+        onPlayError(
+          'Playback is stuck at ${clock(s.position)}. '
+          'The file may be damaged or incomplete.',
+        );
+      }
+      lastPosition = s.position;
     });
     pauses = player.stream.playing.listen((playing) {
       if (!playing) savePosition();
     });
+    errors = player.stream.error.listen(onPlayError);
     if (widget.initialPath != null) open(widget.initialPath!);
   }
 
@@ -96,6 +113,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     HardwareKeyboard.instance.removeHandler(onKey);
     saver.cancel();
     pauses.cancel();
+    errors.cancel();
     savePosition();
     askFocus.dispose();
     player.dispose();
@@ -111,6 +129,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
       subtitle = SubtitleTrack.no();
       mediaId = null;
       resumeAt = null;
+      playError = null;
+      probe = null;
+      errorDismissed = false;
     });
     register(path);
   }
@@ -128,6 +149,19 @@ class _PlayerScreenState extends State<PlayerScreen> {
       });
     } catch (e) {
       debugPrint('media/open failed: $e');
+    }
+  }
+
+  Future<void> onPlayError(String text) async {
+    final path = this.path;
+    if (path == null || playError != null || errorDismissed) return;
+    setState(() => playError = text);
+    try {
+      final sidecar = await widget.sidecar;
+      final info = await sidecar.send('POST', '/media/probe', {'path': path});
+      if (mounted && this.path == path) setState(() => probe = info);
+    } catch (e) {
+      if (mounted && this.path == path) setState(() => probe = {'error': '$e'});
     }
   }
 
@@ -314,6 +348,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 ),
               ),
             ),
+          if (playError != null && !errorDismissed)
+            Positioned.fill(
+              right: besidePanel,
+              child: Center(
+                child: PlaybackError(
+                  message: playError!,
+                  probe: probe,
+                  onOpenOther: pick,
+                  onDismiss: () => setState(() => errorDismissed = true),
+                ),
+              ),
+            ),
           Positioned(
             left: 28,
             right: besidePanel,
@@ -387,6 +433,90 @@ class _PlayerScreenState extends State<PlayerScreen> {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// libmpv's error plus what ffprobe can tell about the file (container, codecs, sizes).
+class PlaybackError extends StatelessWidget {
+  const PlaybackError({
+    super.key,
+    required this.message,
+    required this.probe,
+    required this.onOpenOther,
+    required this.onDismiss,
+  });
+
+  final String message;
+  final Map<String, dynamic>? probe;
+  final VoidCallback onOpenOther;
+  final VoidCallback onDismiss;
+
+  static String _stream(Map<String, dynamic> s) {
+    final w = s['width'], h = s['height'], ch = s['channels'];
+    return [
+      '#${s['index']} ${s['type']}',
+      [s['codec'], if (s['profile'] != null) '(${s['profile']})'].join(' '),
+      if (w != null && h != null) '$w×$h',
+      s['pix_fmt'],
+      if (ch != null) '$ch ch',
+      s['language'],
+    ].whereType<String>().join(' · ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const muted = TextStyle(color: Tokens.muted);
+    final p = probe;
+    final streams = (p?['streams'] as List?)?.cast<Map<String, dynamic>>();
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 560),
+      child: GlassPanel(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              "Can't play this file",
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 6),
+            Text(message, style: muted),
+            const SizedBox(height: 16),
+            if (p == null)
+              const Text('Reading the file…', style: muted)
+            else ...[
+              if (p['container'] != null) Text('Container: ${p['container']}'),
+              for (final s in streams ?? const []) Text(_stream(s)),
+              if (p['error'] != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'ffprobe: ${p['error']}',
+                  style: muted,
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ],
+            const SizedBox(height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: onDismiss,
+                  child: const Text('Keep watching'),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  onPressed: onOpenOther,
+                  child: const Text('Open another file'),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
