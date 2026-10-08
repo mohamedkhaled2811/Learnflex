@@ -1,0 +1,28 @@
+# Decisions
+
+Choices made where the spec is silent. Newest last.
+
+## 2026-10-08 · UI direction: "Cinema Glass" (design option D)
+
+Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLenfHMqDtSwcNYjoNw).
+
+- Video fills the whole window. The side panel and the controls float over it as frosted-glass panels (blur, about 62% dark fill, 1 px white border at 9%).
+- Side panel: about 420 px wide, 26 px corner radius, inset 24 px. A pill switch at the top picks **Feed** (cards and chat in one stream, which is the spec's default), **Cards** or **Chat**. It collapses with `T`.
+- Controls: a floating pill-shaped bar at the bottom left of the panel, with the timeline, play, replay, 0.75× replay, blur, subtitles and fullscreen buttons.
+- Fullscreen needs no separate drawer layout because the panel already floats.
+- The video area keeps the panel's width clear for subtitles, so they are never covered.
+
+**Colors**
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `bg` | `#050608` | window background behind the video |
+| `glass` | `rgba(22,24,32,.62)` + blur 22 | panels, control bar |
+| `text` | `#E6E8EF` | body text |
+| `muted` | `#A3A8B8` | secondary text, timestamps |
+| `accent` | `#5865F2` | active tab, send button, highlighted subtitle word |
+| `accentSoft` | `#8C95FF` | word markers, card outline |
+| `progress` | `#66C0F4` | played part of the timeline, Arabic translation (`#9FD8FF`) |
+| `expression` | `#F0B232` | expression markers and tags |
+
+**Type:** Outfit for the interface, Noto Naskh Arabic for native-language text.

@@ -1,0 +1,22 @@
+# IDE
+.idea/
+.vscode/
+
+# Test media (large, see docs/SPEC.md › acceptance test matrix)
+test-media/
+
+# Flutter
+app/build/
+app/.dart_tool/
+app/.flutter-plugins*
+
+# Python sidecar
+sidecar/.venv/
+__pycache__/
+*.pyc
+sidecar/dist/
+sidecar/build/
+
+# Local data
+*.sqlite
+*.db
