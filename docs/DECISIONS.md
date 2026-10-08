@@ -41,7 +41,7 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 ## 2026-10-08 · Bare player (P0-2)
 
 - File picker is the official `file_selector` package with a "Video files" group and an "All files" group, so unknown extensions still open. A path passed on the command line opens directly (handy for testing).
-- Built with Flutter 3.47.6. **Known issue:** on Linux, Flutter renders with Impeller and media_kit logs `EGL display or context is invalid` and falls back to software video output (CPU copy of each frame). Fine for 720p H.264; check the 4K HEVC HDR row in P1-14 and, if it stutters, try running with Impeller disabled or a newer media_kit.
+- Built with Flutter 3.47.6. **Known issue:** on Linux, Flutter renders with Impeller and media_kit logs `EGL display or context is invalid` and falls back to software video output (CPU copy of each frame). Fixed after P1-14, see "GPU video on Linux" below.
 
 ## 2026-10-08 · Sidecar lifecycle (P0-4)
 
@@ -192,3 +192,10 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 - Fix: the overlay lays out each line in its own direction, so a right-to-left subtitle line no longer comes out in reverse word order.
 - Impeller is turned off in the Linux runner (`fl_dart_project_set_enable_impeller(project, FALSE)`), so Flutter uses Skia, which media_kit's GL texture sharing is built for. On the virtual display EGL still isn't available (no GPU there), so whether the GPU path now works on a real Linux desktop, and whether 4K HDR plays smoothly, still has to be checked by eye on real hardware.
 - Not checked here: Windows and macOS builds, and smoothness on real hardware.
+
+## GPU video on Linux
+
+- Cause of the ~20 fps playback on a real X11 desktop (NVIDIA): Flutter 3.47 keeps its EGL context current only on the raster thread, but media_kit_video 2.0.1 creates its video output on the platform thread and reads `eglGetCurrentContext()` there. It finds nothing, logs `EGL display or context is invalid` and copies every frame through the CPU. Upstream main (checked 2026-10-08) has the same check.
+- `media_kit_video` is vendored in `app/third_party/media_kit_video` (pinned by `dependency_overrides`). The patch in `linux/video_output.cc`: when no context is current on X11, get the display with `eglGetDisplay` on GDK's X display (the same `EGLDisplay` Flutter uses) and pick an RGBA8 GLES2 config for mpv's own context. Frames still reach Flutter through the existing EGLImage hand-off. Wayland is unchanged.
+- Checked on an RTX 4060 Ti under X11: the log says `H/W rendering with isolated EGL context` and the 4K HEVC 10-bit row plays with the GPU's decoder in use.
+- Drop the vendored copy when a media_kit_video release handles this.

@@ -30,3 +30,8 @@ flutter:
     - family: NotoNaskhArabic
       fonts:
         - asset: assets/fonts/NotoNaskhArabic-Variable.ttf
+
+dependency_overrides:
+  # Vendored for the X11/GLX hardware rendering patch (see docs/DECISIONS.md).
+  media_kit_video:
+    path: third_party/media_kit_video
