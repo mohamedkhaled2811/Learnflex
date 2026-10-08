@@ -6,3 +6,6 @@ analyzer:
     - windows/**
     - macos/**
     - linux/**
+    # Vendored package (the X11/GLX patch, see docs/DECISIONS.md). Upstream code we do
+    # not edit, so its lints are not ours to fix.
+    - third_party/**
