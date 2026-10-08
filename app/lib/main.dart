@@ -8,7 +8,9 @@ import 'package:media_kit_video/media_kit_video.dart';
 
 import 'glass.dart';
 import 'languages.dart';
+import 'overlay.dart';
 import 'sidecar.dart';
+import 'subtitles.dart';
 import 'theme.dart';
 
 const videoExtensions = [
@@ -72,8 +74,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
   (Duration?, Duration?) loop = (null, null);
   List<SubSource> sources = [];
   SubSource? source;
-  List<Map<String, dynamic>> cues = [];
+  List<Cue> cues = [];
   String? subtitleStatus; // "Loading subtitles…", a count, or why it failed
+  SubSource? nativeSource; // optional second line in the native language
+  List<Cue> nativeCues = [];
+  bool showNative = true;
+  bool blur = false;
+  Duration offset = Duration.zero;
+  ({Cue cue, String word})?
+  picked; // last clicked word; P1-11 turns it into a card
+  StreamSubscription<Duration>? slowReplay;
   final askFocus = FocusNode();
   String? mediaId;
   Duration? resumeAt; // saved position offered after opening, until answered
@@ -118,6 +128,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     saver.cancel();
     pauses.cancel();
     errors.cancel();
+    slowReplay?.cancel();
     savePosition();
     askFocus.dispose();
     player.dispose();
@@ -134,6 +145,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
       source = null;
       cues = [];
       subtitleStatus = null;
+      nativeSource = null;
+      nativeCues = [];
+      offset = Duration.zero;
+      picked = null;
       mediaId = null;
       resumeAt = null;
       playError = null;
@@ -154,30 +169,58 @@ class _PlayerScreenState extends State<PlayerScreen> {
         mediaId = media['media_id'] as String;
         if (saved > const Duration(seconds: 5)) resumeAt = saved;
         sources = (media['subtitle_sources'] as List).cast<SubSource>();
+        offset = Duration(milliseconds: media['subtitle_offset_ms'] as int);
       });
       final pick = defaultSource(sources, targetLang);
       if (pick != null) selectSource(pick);
+      final second = defaultSource(
+        sources.where((x) => !sameSource(x, pick)).toList(),
+        nativeLang,
+        untaggedCounts: false,
+      );
+      if (second != null) selectNative(second);
     } catch (e) {
       debugPrint('media/open failed: $e');
     }
   }
 
+  Future<List<Cue>> fetchCues(SubSource s) async {
+    final sidecar = await widget.sidecar;
+    final res = await sidecar.send('POST', '/subtitles/load', {
+      'media_id': mediaId,
+      for (final k in ['kind', 'locator', 'codec', 'lang']) k: s[k],
+    });
+    return [for (final c in res['cues'] as List) Cue.fromJson(c)];
+  }
+
+  Future<void> selectNative(SubSource? s) async {
+    final path = this.path;
+    setState(() {
+      nativeSource = s;
+      nativeCues = [];
+    });
+    if (s == null || mediaId == null) return;
+    try {
+      final loaded = await fetchCues(s);
+      if (mounted && this.path == path && sameSource(nativeSource, s)) {
+        setState(() => nativeCues = loaded);
+      }
+    } catch (e) {
+      debugPrint('native subtitles failed: $e');
+    }
+  }
+
   Future<void> selectSource(SubSource? s) async {
-    final path = this.path, id = mediaId;
+    final path = this.path;
     setState(() {
       source = s;
       cues = [];
       subtitleStatus = s == null ? null : 'Loading subtitles…';
     });
-    if (s == null || id == null) return;
+    if (s == null || mediaId == null) return;
     try {
-      final sidecar = await widget.sidecar;
-      final res = await sidecar.send('POST', '/subtitles/load', {
-        'media_id': id,
-        for (final k in ['kind', 'locator', 'codec', 'lang']) k: s[k],
-      });
+      final loaded = await fetchCues(s);
       if (!mounted || this.path != path || !sameSource(source, s)) return;
-      final loaded = (res['cues'] as List).cast<Map<String, dynamic>>();
       setState(() {
         cues = loaded;
         subtitleStatus = loaded.isEmpty
@@ -270,6 +313,51 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
+  void shiftSubtitles(int ms) {
+    setState(() {
+      offset += Duration(milliseconds: ms);
+      final v = offset.inMilliseconds;
+      subtitleStatus = 'Subtitle offset ${v > 0 ? '+' : ''}$v ms';
+    });
+    final id = mediaId;
+    if (id == null) return;
+    widget.sidecar
+        .then<void>(
+          (c) => c.send('PUT', '/media/$id/offset', {
+            'offset_ms': offset.inMilliseconds,
+          }),
+        )
+        .catchError((Object e) => debugPrint('save offset failed: $e'));
+  }
+
+  /// R / S: back to the start of the line being heard (or the last one), optionally at 0.75×.
+  void replayLine({bool slow = false}) {
+    final i = lastStarted(cues, player.state.position - offset);
+    if (i < 0) return;
+    final cue = cues[i];
+    slowReplay?.cancel();
+    if (slow) {
+      final rate = player.state.rate == .75 ? 1.0 : player.state.rate;
+      player.setRate(.75);
+      slowReplay = player.stream.position.listen((p) {
+        if (p >= cue.end + offset) {
+          player.setRate(rate);
+          slowReplay?.cancel();
+        }
+      });
+    }
+    player.seek(cue.start + offset);
+    player.play();
+  }
+
+  void onWord(Cue cue, String word) {
+    player.pause(); // ponytail: always pauses; the "pause on click" setting comes with settings (P1-10)
+    setState(() {
+      picked = (cue: cue, word: word);
+      panelOpen = true;
+    });
+  }
+
   void setLoop(Duration? a, Duration? b) {
     String secs(Duration? d) => d == null ? 'no' : '${d.inMicroseconds / 1e6}';
     mpv.setProperty('ab-loop-a', secs(a));
@@ -295,7 +383,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// Player shortcuts (SPEC › Keyboard shortcuts). Runs before the focus tree, so a
   /// focused button can't swallow Space; stays out of the way while typing or in a menu.
-  // R, S, B, L, [ and ] come with the subtitle overlay (P1-8).
   bool onKey(KeyEvent e) {
     if (e is KeyUpEvent || !(ModalRoute.of(context)?.isCurrent ?? true)) {
       return false;
@@ -312,11 +399,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final VoidCallback? action = switch (key) {
       LogicalKeyboardKey.arrowLeft => () => seekBy(const Duration(seconds: -5)),
       LogicalKeyboardKey.arrowRight => () => seekBy(const Duration(seconds: 5)),
+      LogicalKeyboardKey.bracketLeft => () => shiftSubtitles(-100),
+      LogicalKeyboardKey.bracketRight => () => shiftSubtitles(100),
       _ when repeat => null,
       LogicalKeyboardKey.space => player.playOrPause,
       LogicalKeyboardKey.keyA => ask,
       LogicalKeyboardKey.keyT => togglePanel,
       LogicalKeyboardKey.keyF => toggleFullscreen,
+      LogicalKeyboardKey.keyR => replayLine,
+      LogicalKeyboardKey.keyS => () => replayLine(slow: true),
+      LogicalKeyboardKey.keyB => () => setState(() => blur = !blur),
+      LogicalKeyboardKey.keyL => () => setState(() => showNative = !showNative),
       LogicalKeyboardKey.escape when fullscreen => toggleFullscreen,
       _ => null,
     };
@@ -402,7 +495,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           if (resumeAt != null)
             Positioned(
               left: 28,
-              bottom: 140,
+              top: 100,
               child: GlassPanel(
                 radius: 22,
                 padding: const EdgeInsets.fromLTRB(18, 4, 4, 4),
@@ -436,6 +529,23 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 ),
               ),
             ),
+          // Beside the panel, above the control bar: never covered.
+          Positioned(
+            left: 28,
+            right: besidePanel,
+            bottom: 140,
+            child: Center(
+              child: SubtitleOverlay(
+                player: player,
+                cues: cues,
+                native: showNative ? nativeCues : const [],
+                nativeRtl: isRtl(nativeLang),
+                offset: offset,
+                blur: blur,
+                onWord: onWord,
+              ),
+            ),
+          ),
           Positioned(
             left: 28,
             right: besidePanel,
@@ -451,6 +561,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
               source: source,
               onSource: selectSource,
               onLoadFile: loadSubtitleFile,
+              nativeSource: nativeSource,
+              onNative: selectNative,
+              blur: blur,
+              onBlur: () => setState(() => blur = !blur),
+              onReplay: replayLine,
+              onReplaySlow: () => replayLine(slow: true),
             ),
           ),
           if (!panelOpen)
@@ -495,6 +611,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     Expanded(
                       child: ListView(
                         children: [
+                          if (picked case final p?) ...[
+                            _PickedWord(cue: p.cue, word: p.word),
+                            const SizedBox(height: 12),
+                          ],
                           DemoJob(sidecar: widget.sidecar),
                           const SizedBox(height: 12),
                           const Text(
@@ -510,6 +630,42 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 ),
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Placeholder for the word card (P1-11): what was clicked and where.
+class _PickedWord extends StatelessWidget {
+  const _PickedWord({required this.cue, required this.word});
+
+  final Cue cue;
+  final String word;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: .06),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Tokens.accentSoft.withValues(alpha: .5)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            word,
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Line ${cue.index + 1} · ${clock(cue.start)}',
+            style: const TextStyle(color: Tokens.muted),
+          ),
+          const SizedBox(height: 8),
+          Text(cue.text.replaceAll('\n', ' ')),
         ],
       ),
     );

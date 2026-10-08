@@ -31,6 +31,10 @@ class Position(BaseModel):
     position_ms: int
 
 
+class Offset(BaseModel):
+    offset_ms: int
+
+
 class LoadSubtitles(BaseModel):
     media_id: str
     kind: Literal["external", "embedded"]
@@ -77,13 +81,14 @@ def create_app(token: str, db_path: Path) -> FastAPI:
                 " ON CONFLICT(id) DO UPDATE SET path = excluded.path",
                 (mid, str(path), path.stem, int(time.time() * 1000)),
             )
-            title, position = conn.execute(
-                "SELECT title, last_position_ms FROM media WHERE id = ?", (mid,)
+            title, position, offset = conn.execute(
+                "SELECT title, last_position_ms, subtitle_offset_ms FROM media WHERE id = ?", (mid,)
             ).fetchone()
         return {
             "media_id": mid,
             "title": title,
             "last_position_ms": position,
+            "subtitle_offset_ms": offset,
             "subtitle_sources": subtitle_sources(path, probe(path).get("streams", [])),
         }
 
@@ -146,15 +151,21 @@ def create_app(token: str, db_path: Path) -> FastAPI:
             raise HTTPException(404, f"No such file: {path}")
         return probe(path)
 
-    @app.put("/media/{mid}/position")
-    def save_position(mid: str, body: Position):
+    def update_media(mid: str, column: str, value: int):
         with session(db_path) as conn:
-            updated = conn.execute(
-                "UPDATE media SET last_position_ms = ? WHERE id = ?", (body.position_ms, mid)
-            ).rowcount
+            updated = conn.execute(f"UPDATE media SET {column} = ? WHERE id = ?", (value, mid)).rowcount
         if not updated:
             raise HTTPException(404, "Unknown media id")
         return {"ok": True}
+
+    @app.put("/media/{mid}/position")
+    def save_position(mid: str, body: Position):
+        return update_media(mid, "last_position_ms", body.position_ms)
+
+    @app.put("/media/{mid}/offset")
+    def save_offset(mid: str, body: Offset):
+        """Subtitle sync offset; cue times themselves are never rewritten."""
+        return update_media(mid, "subtitle_offset_ms", body.offset_ms)
 
     return app
 

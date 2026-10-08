@@ -116,3 +116,12 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 - App: the default source is an external file in the target language or with no language, then an embedded text track in the target language. The target is English until profiles exist (P3-1). MKV's 3-letter tags are mapped to 2-letter codes for the comparison (`languages.dart`). The menu also has "Load subtitle file…". Cues stay in memory for the overlay (P1-8).
 - Known: media_kit clears its track list when a file reaches the end, so the audio section says "No audio tracks" until you seek back.
 - Test files: `test-media/vp9_opus.webm` (VP9 + Opus, 10 s) with `vp9_opus.vtt` next to it.
+
+## 2026-10-08 · Subtitle overlay (P1-8)
+
+- `SubtitleOverlay` (`app/lib/overlay.dart`) draws the lines on screen at playback time − offset (`activeAt`, a binary search that also catches overlapping ASS lines). It listens to the position itself and rebuilds only when the set of lines on screen changes.
+- Words come from `tokenize` (letters, marks and digits, with `'`, `’` and `-` inside a word, so "can't" and "well-known" stay whole). Each word is its own widget with a hover colour and a click handler; the text between words isn't clickable.
+- It sits beside the panel and above the control bar, so it is never covered. The resume prompt moved under the title to stay out of its way.
+- Clicking a word pauses and shows the word, its line number and time, and the line in the panel. That card is a placeholder until P1-11 generates real cards. Pausing on click is always on until settings exist.
+- Second line: an external file tagged with the native language (untagged files don't count), then an embedded track in it. Native is Arabic until profiles (P3-1). It's drawn in Noto Naskh Arabic, right to left, and can be changed under "Second line (L)" in the tracks menu.
+- Keys: R replays the line being heard (or the last one) from its start. S does the same at 0.75× and restores the previous speed when the line ends. B blurs the text until the pointer is over it. L hides or shows the second line. `[` / `]` shift by −/+100 ms (key repeat works), show the new value under the title, and save it per file (`PUT /media/{id}/offset`; `/media/open` returns `subtitle_offset_ms`).

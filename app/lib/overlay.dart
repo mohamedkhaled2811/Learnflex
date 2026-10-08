@@ -1,0 +1,174 @@
+import 'dart:async';
+import 'dart:ui';
+
+import 'package:flutter/material.dart';
+import 'package:media_kit/media_kit.dart';
+
+import 'subtitles.dart';
+import 'theme.dart';
+
+/// The subtitle line(s) on screen, drawn by the app so every word is clickable.
+/// Rebuilds only when the set of lines on screen changes, not on every position tick.
+class SubtitleOverlay extends StatefulWidget {
+  const SubtitleOverlay({
+    super.key,
+    required this.player,
+    required this.cues,
+    required this.native,
+    required this.nativeRtl,
+    required this.offset,
+    required this.blur,
+    required this.onWord,
+  });
+
+  final Player player;
+  final List<Cue> cues;
+
+  /// Second line in the native language; empty when off or missing.
+  final List<Cue> native;
+  final bool nativeRtl;
+
+  /// Shown at cue time + offset; the cue times themselves never change.
+  final Duration offset;
+
+  /// Listening practice: text stays blurred until the pointer is over it.
+  final bool blur;
+  final void Function(Cue cue, String word) onWord;
+
+  @override
+  State<SubtitleOverlay> createState() => _SubtitleOverlayState();
+}
+
+class _SubtitleOverlayState extends State<SubtitleOverlay> {
+  late final StreamSubscription<Duration> ticks;
+  List<Cue> shown = [];
+  List<Cue> shownNative = [];
+  bool hover = false;
+
+  @override
+  void initState() {
+    super.initState();
+    ticks = widget.player.stream.position.listen(update);
+    update(widget.player.state.position);
+  }
+
+  @override
+  void didUpdateWidget(SubtitleOverlay old) {
+    super.didUpdateWidget(old);
+    update(widget.player.state.position);
+  }
+
+  @override
+  void dispose() {
+    ticks.cancel();
+    super.dispose();
+  }
+
+  static bool _same(List<Cue> a, List<Cue> b) =>
+      a.length == b.length &&
+      Iterable.generate(a.length).every((i) => identical(a[i], b[i]));
+
+  void update(Duration position) {
+    final t = position - widget.offset;
+    final now = activeAt(widget.cues, t);
+    final nat = activeAt(widget.native, t);
+    if (!_same(now, shown) || !_same(nat, shownNative)) {
+      setState(() {
+        shown = now;
+        shownNative = nat;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (shown.isEmpty && shownNative.isEmpty) return const SizedBox.shrink();
+    Widget text = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final cue in shown)
+          for (final line in cue.text.split('\n'))
+            Wrap(
+              alignment: WrapAlignment.center,
+              children: [
+                for (final t in tokenize(line))
+                  t.word
+                      ? _Word(t.text, () => widget.onWord(cue, t.text))
+                      : Text(t.text, style: _main),
+              ],
+            ),
+        for (final cue in shownNative)
+          Text(
+            cue.text,
+            textAlign: TextAlign.center,
+            textDirection: widget.nativeRtl
+                ? TextDirection.rtl
+                : TextDirection.ltr,
+            style: _native,
+          ),
+      ],
+    );
+    if (widget.blur && !hover) {
+      text = ImageFiltered(
+        imageFilter: ImageFilter.blur(sigmaX: 9, sigmaY: 9),
+        child: text,
+      );
+    }
+    return MouseRegion(
+      onEnter: (_) => setState(() => hover = true),
+      onExit: (_) => setState(() => hover = false),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: .45),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+          child: text,
+        ),
+      ),
+    );
+  }
+}
+
+const _main = TextStyle(
+  fontSize: 30,
+  height: 1.3,
+  fontWeight: FontWeight.w500,
+  color: Colors.white,
+  shadows: [Shadow(blurRadius: 6)],
+);
+
+final _native = Tokens.arabic.copyWith(
+  fontSize: 23,
+  height: 1.4,
+  color: Tokens.translation,
+);
+
+class _Word extends StatefulWidget {
+  const _Word(this.text, this.onTap);
+
+  final String text;
+  final VoidCallback onTap;
+
+  @override
+  State<_Word> createState() => _WordState();
+}
+
+class _WordState extends State<_Word> {
+  bool hover = false;
+
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+    cursor: SystemMouseCursors.click,
+    onEnter: (_) => setState(() => hover = true),
+    onExit: (_) => setState(() => hover = false),
+    child: GestureDetector(
+      onTap: widget.onTap,
+      child: Text(
+        widget.text,
+        style: hover ? _main.copyWith(color: Tokens.accentSoft) : _main,
+      ),
+    ),
+  );
+}

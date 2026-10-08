@@ -59,3 +59,12 @@ def test_open_missing_file_is_404(client, tmp_path):
 
 def test_position_for_unknown_media_is_404(client):
     assert client.put("/media/abc/position", json={"position_ms": 1}).status_code == 404
+
+
+def test_subtitle_offset_is_saved_per_file(client, tmp_path):
+    movie = tmp_path / "Movie.mkv"
+    movie.write_bytes(b"x" * 1000)
+    media = client.post("/media/open", json={"path": str(movie)}).json()
+    assert media["subtitle_offset_ms"] == 0
+    assert client.put(f"/media/{media['media_id']}/offset", json={"offset_ms": -300}).status_code == 200
+    assert client.post("/media/open", json={"path": str(movie)}).json()["subtitle_offset_ms"] == -300

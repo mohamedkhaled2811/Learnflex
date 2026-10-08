@@ -151,6 +151,12 @@ class ControlBar extends StatelessWidget {
     required this.source,
     required this.onSource,
     required this.onLoadFile,
+    required this.nativeSource,
+    required this.onNative,
+    required this.blur,
+    required this.onBlur,
+    required this.onReplay,
+    required this.onReplaySlow,
   });
 
   final Player player;
@@ -163,6 +169,12 @@ class ControlBar extends StatelessWidget {
   final SubSource? source;
   final ValueChanged<SubSource?> onSource;
   final VoidCallback onLoadFile;
+  final SubSource? nativeSource;
+  final ValueChanged<SubSource?> onNative;
+  final bool blur;
+  final VoidCallback onBlur;
+  final VoidCallback onReplay;
+  final VoidCallback onReplaySlow;
 
   @override
   Widget build(BuildContext context) {
@@ -200,13 +212,15 @@ class ControlBar extends StatelessWidget {
                   );
                 },
               ),
-              const CtlButton(
-                label: 'Replay line',
-                child: Icon(Icons.replay_rounded, size: 22),
+              CtlButton(
+                label: 'Replay line (R)',
+                onPressed: onReplay,
+                child: const Icon(Icons.replay_rounded, size: 22),
               ),
-              const CtlButton(
-                label: 'Replay line at 0.75×',
-                child: Text(
+              CtlButton(
+                label: 'Replay line at 0.75× (S)',
+                onPressed: onReplaySlow,
+                child: const Text(
                   '.75×',
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                 ),
@@ -266,9 +280,16 @@ class ControlBar extends StatelessWidget {
                 stream: s.volume,
                 builder: (_, _) => _Volume(player: player),
               ),
-              const CtlButton(
-                label: 'Blur subtitles',
-                child: Icon(Icons.visibility_outlined, size: 20),
+              CtlButton(
+                label: blur ? 'Show subtitles (B)' : 'Blur subtitles (B)',
+                onPressed: onBlur,
+                background: blur ? Tokens.accent : null,
+                child: Icon(
+                  blur
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  size: 20,
+                ),
               ),
               _TracksMenu(
                 player: player,
@@ -276,6 +297,8 @@ class ControlBar extends StatelessWidget {
                 source: source,
                 onSource: onSource,
                 onLoadFile: onLoadFile,
+                nativeSource: nativeSource,
+                onNative: onNative,
               ),
               CtlButton(
                 label: fullscreen ? 'Exit fullscreen' : 'Fullscreen',
@@ -310,6 +333,8 @@ class _TracksMenu extends StatelessWidget {
     required this.source,
     required this.onSource,
     required this.onLoadFile,
+    required this.nativeSource,
+    required this.onNative,
   });
 
   final Player player;
@@ -317,6 +342,8 @@ class _TracksMenu extends StatelessWidget {
   final SubSource? source;
   final ValueChanged<SubSource?> onSource;
   final VoidCallback onLoadFile;
+  final SubSource? nativeSource;
+  final ValueChanged<SubSource?> onNative;
 
   static String _sourceLabel(SubSource s) => [
     s['lang'],
@@ -369,6 +396,8 @@ class _TracksMenu extends StatelessWidget {
         player.setAudioTrack(t);
       case 'off':
         onSource(null);
+      case ('native', final SubSource? s):
+        onNative(s);
       case 'file':
         onLoadFile();
       case SubSource s:
@@ -413,6 +442,19 @@ class _TracksMenu extends StatelessWidget {
           ),
         ),
       const PopupMenuItem(value: 'file', child: Text('Load subtitle file…')),
+      const PopupMenuDivider(),
+      _header('Second line (L)'),
+      CheckedPopupMenuItem(
+        value: ('native', null),
+        checked: nativeSource == null,
+        child: const Text('Off'),
+      ),
+      for (final s in sources.where((s) => s['image'] != true))
+        CheckedPopupMenuItem(
+          value: ('native', s),
+          checked: sameSource(s, nativeSource),
+          child: Text(_sourceLabel(s)),
+        ),
     ];
   }
 }

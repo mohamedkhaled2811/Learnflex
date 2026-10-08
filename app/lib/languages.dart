@@ -1,6 +1,10 @@
 /// Target language until profiles exist.
 // ponytail: fixed to English; the profile's target language replaces it in P3-1.
 const targetLang = 'en';
+const nativeLang = 'ar';
+
+/// Right-to-left scripts, for the native-language line.
+bool isRtl(String lang) => const {'ar', 'fa', 'he', 'ur'}.contains(lang);
 
 // ISO 639-2 codes (what MKV tags use) for the ISO 639-1 codes the app uses.
 const _threeToTwo = {
@@ -38,16 +42,19 @@ String? normalizeLang(String? tag) {
 }
 
 /// SPEC › Subtitle pipeline order: an external file in the target language (or with
-/// no language in its name), then an embedded text track in the target language.
+/// no language in its name, when [untaggedCounts]), then an embedded text track in it.
 Map<String, dynamic>? defaultSource(
   List<Map<String, dynamic>> sources,
-  String target,
-) {
+  String target, {
+  bool untaggedCounts = true,
+}) {
   bool fits(Map<String, dynamic> s, {required bool untaggedOk}) =>
       s['image'] != true &&
       (normalizeLang(s['lang']) == target || (untaggedOk && s['lang'] == null));
   for (final s in sources) {
-    if (s['kind'] == 'external' && fits(s, untaggedOk: true)) return s;
+    if (s['kind'] == 'external' && fits(s, untaggedOk: untaggedCounts)) {
+      return s;
+    }
   }
   for (final s in sources) {
     if (s['kind'] == 'embedded' && fits(s, untaggedOk: false)) return s;
