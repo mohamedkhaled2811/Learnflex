@@ -38,7 +38,7 @@ final class StartupFailure extends Failure {
   const StartupFailure({required super.message});
 }
 
-/// A stored thing could not be read or written (no producer yet).
+/// A stored thing could not be read or written.
 final class CacheFailure extends Failure {
   const CacheFailure({required super.message});
 }
@@ -48,7 +48,7 @@ final class ValidationFailure extends Failure {
   const ValidationFailure({required super.message});
 }
 
-/// Work was cancelled before it finished. No producer yet.
+/// Work was cancelled before it finished.
 final class CancelledFailure extends Failure {
   const CancelledFailure({required super.message});
 }
