@@ -193,6 +193,15 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 - Impeller is turned off in the Linux runner (`fl_dart_project_set_enable_impeller(project, FALSE)`), so Flutter uses Skia, which media_kit's GL texture sharing is built for. On the virtual display EGL still isn't available (no GPU there), so whether the GPU path now works on a real Linux desktop, and whether 4K HDR plays smoothly, still has to be checked by eye on real hardware.
 - Not checked here: Windows and macOS builds, and smoothness on real hardware.
 
+## Failure vocabulary and error mapping
+
+- `ServerFailure` vs `NetworkFailure` is split by **"did the sidecar answer?"**, not by status class. Every non-2xx reply is a `ServerFailure` and keeps its code in `ServerFailure.status`, including 401 and 5xx; only a socket, DNS or timeout problem is a `NetworkFailure`. A 401 is an authentication failure to fix, a 500 is a bug to report, and neither is "the machine is offline" — lumping them into one network bucket is what made a 401 and a 500 indistinguishable at the UI.
+- `StartupFailure` covers everything that stops the sidecar from ever answering: it exited during startup, `/health` never returned, `sidecar/main.py` is missing, or `Process.start` itself failed. `ValidationFailure` is a payload that is not the JSON the app expects. `CacheFailure` and `CancelledFailure` have no producer yet; they are in the sealed set for the repository and job issues to use.
+- An unmapped error becomes a `NetworkFailure` carrying `error.toString()`, so nothing is swallowed and the type name survives.
+- `toFailure` is idempotent: an input that is already a `Failure` passes through unchanged, so a boundary can map defensively without collapsing a `ServerFailure` into a `NetworkFailure`.
+- Equatable for value equality, with `ServerFailure` overriding `props` to include `status` — otherwise two failures with the same message but different status codes compare equal.
+- The contract's `Failure` snippet does not compile as written: `const ServerFailure({required this.status, required super.message})` cannot bind a named super parameter to a positional super constructor. All six constructors take a **named** `{required message}` for consistency instead.
+
 ## GPU video on Linux
 
 - Cause of the ~20 fps playback on a real X11 desktop (NVIDIA): Flutter 3.47 keeps its EGL context current only on the raster thread, but media_kit_video 2.0.1 creates its video output on the platform thread and reads `eglGetCurrentContext()` there. It finds nothing, logs `EGL display or context is invalid` and copies every frame through the CPU. Upstream main (checked 2026-10-08) has the same check.
