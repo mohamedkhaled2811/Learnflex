@@ -12,7 +12,8 @@ import 'glass.dart';
 import 'languages.dart';
 import 'overlay.dart';
 import 'settings_screen.dart';
-import 'sidecar.dart';
+import 'core/sidecar/sidecar_client.dart';
+import 'core/sidecar/sidecar_launcher.dart';
 import 'subtitles.dart';
 import 'theme.dart';
 
@@ -39,27 +40,62 @@ const videoExtensions = [
 void main(List<String> args) {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
-  final sidecar = Sidecar.start();
-  sidecar.then(
-    (s) => debugPrint('Sidecar ready on port ${s.port}'),
-    onError: (Object e) => debugPrint('Sidecar failed: $e'),
+  runApp(LearnflexApp(initialPath: args.isEmpty ? null : args.first));
+}
+
+class LearnflexApp extends StatefulWidget {
+  const LearnflexApp({super.key, this.initialPath});
+
+  final String? initialPath;
+
+  @override
+  State<LearnflexApp> createState() => _LearnflexAppState();
+}
+
+class _LearnflexAppState extends State<LearnflexApp> {
+  late final Future<SidecarLauncher> _sidecarLauncher = _startSidecar();
+  late final Future<SidecarClient> _sidecar = _sidecarLauncher.then(
+    (launcher) => launcher.client,
   );
-  runApp(
-    MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: cinemaGlassTheme(),
-      home: PlayerScreen(
-        sidecar: sidecar,
-        initialPath: args.isEmpty ? null : args.first,
+
+  Future<SidecarLauncher> _startSidecar() {
+    final sidecar = SidecarLauncher.start();
+    unawaited(
+      sidecar.then<void>(
+        (launcher) => debugPrint('Sidecar ready on port ${launcher.port}'),
+        onError: (Object error) => debugPrint('Sidecar failed: $error'),
       ),
-    ),
+    );
+    return sidecar;
+  }
+
+  @override
+  void dispose() {
+    unawaited(_disposeSidecar());
+    super.dispose();
+  }
+
+  Future<void> _disposeSidecar() async {
+    try {
+      final launcher = await _sidecarLauncher;
+      await launcher.stop();
+    } catch (_) {
+      // Startup failures are already reported by [_startSidecar].
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    debugShowCheckedModeBanner: false,
+    theme: cinemaGlassTheme(),
+    home: PlayerScreen(sidecar: _sidecar, initialPath: widget.initialPath),
   );
 }
 
 class PlayerScreen extends StatefulWidget {
   const PlayerScreen({super.key, required this.sidecar, this.initialPath});
 
-  final Future<Sidecar> sidecar;
+  final Future<SidecarClient> sidecar;
   final String? initialPath;
 
   @override
@@ -964,7 +1000,7 @@ class PlaybackError extends StatelessWidget {
 class DemoJob extends StatefulWidget {
   const DemoJob({super.key, required this.sidecar});
 
-  final Future<Sidecar> sidecar;
+  final Future<SidecarClient> sidecar;
 
   @override
   State<DemoJob> createState() => _DemoJobState();
