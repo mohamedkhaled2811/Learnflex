@@ -52,7 +52,7 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 
 ## 2026-10-08 · Progress events (P0-6)
 
-- SSE, not WebSocket: one-way server-to-app is all jobs and chat need. The sidecar sends `StreamingResponse` with `text/event-stream`, one JSON object per `data:` line; the app reads them with `Sidecar.events(path)` on plain `dart:io` `HttpClient` (no extra package).
+- SSE, not WebSocket: one-way server-to-app is all jobs and chat need. The sidecar sends `StreamingResponse` with `text/event-stream`, one JSON object per `data:` line; the app reads them with `SidecarClient.events(path)` on plain `dart:io` `HttpClient` (no extra package).
 - `GET /demo/progress` and the "Run demo job" card are Phase 0 scaffolding only; remove them when the analysis job (P2-4) has real progress events.
 
 ## 2026-10-08 · Cinema Glass widgets (P0-7)
@@ -151,7 +151,7 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 - Learner until profiles exist (P3-1): target English, native Arabic, level B1 (`cards.DEFAULT_PROFILE`).
 - On-demand cards are cached in the app's memory per subtitle source, line and word, not in SQLite. The `cards` table needs an analysis row, and on-demand cards can join it when the analysis job exists (P2-4).
 - The card shows term, IPA, type/register/level tags (`word` and `neutral` hidden), the translation, meaning and explanation right to left in Noto Naskh Arabic, the example, the line with its time, and Replay line. Save, "I know this" and "Ask more" come with vocabulary (P3) and chat (P1-13).
-- Sidecar errors now reach the UI as FastAPI's `detail` text (`SidecarError`).
+- Sidecar errors now reach the UI as FastAPI's `detail` text (`SidecarException`).
 - Measured: about 5 s for a card with `llama3.1` on the local Ollama.
 
 ## 2026-10-08 · Chat context (P1-12)
@@ -197,10 +197,15 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 
 - `ServerFailure` vs `NetworkFailure` is split by **"did the sidecar answer?"**, not by status class. Every non-2xx reply is a `ServerFailure` and keeps its code in `ServerFailure.status`, including 401 and 5xx; only a socket, DNS or timeout problem is a `NetworkFailure`. A 401 is an authentication failure to fix, a 500 is a bug to report, and neither is "the machine is offline" — lumping them into one network bucket is what made a 401 and a 500 indistinguishable at the UI.
 - `StartupFailure` covers everything that stops the sidecar from ever answering: it exited during startup, `/health` never returned, `sidecar/main.py` is missing, or `Process.start` itself failed. `ValidationFailure` is a payload that is not the JSON the app expects. `CacheFailure` and `CancelledFailure` have no producer yet; they are in the sealed set for the repository and job issues to use.
-- An unmapped error becomes a `NetworkFailure` carrying `error.toString()`, so nothing is swallowed and the type name survives.
+- `toFailure` maps only errors with a reliable general classification; an unmapped error returns `null` so the caller can report it with its stack trace instead of disguising it as a network problem.
 - `toFailure` is idempotent: an input that is already a `Failure` passes through unchanged, so a boundary can map defensively without collapsing a `ServerFailure` into a `NetworkFailure`.
 - Equatable for value equality, with `ServerFailure` overriding `props` to include `status` — otherwise two failures with the same message but different status codes compare equal.
 - The contract's `Failure` snippet does not compile as written: `const ServerFailure({required this.status, required super.message})` cannot bind a named super parameter to a positional super constructor. All six constructors take a **named** `{required message}` for consistency instead.
+
+## Sidecar launcher and client
+
+- `SidecarLauncher` owns the process, port and token for the app lifetime. The app shares one lightweight `SidecarClient` built from that launcher; the client does not own process state or a reusable `HttpClient`.
+- Each `send`, `events` and health-check operation creates and closes its own `HttpClient`. Reusing a client connection pool and its disposal policy are deferred to ARCH-005.
 
 ## GPU video on Linux
 

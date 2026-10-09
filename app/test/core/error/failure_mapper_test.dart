@@ -4,33 +4,31 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:learnflex/core/error/failure.dart';
 import 'package:learnflex/core/error/failure_mapper.dart';
-import 'package:learnflex/sidecar.dart' show SidecarError;
+import 'package:learnflex/core/sidecar/error/sidecar_startup_exception.dart';
+import 'package:learnflex/core/sidecar/sidecar_exception.dart';
 
 void main() {
   group('toFailure', () {
-    test(
-      'maps a non-200 from the sidecar to ServerFailure and keeps the status',
-      () {
-        final failure = toFailure(SidecarError(503, 'boom'));
-
-        expect(failure, isA<ServerFailure>());
-        expect((failure as ServerFailure).status, 503);
-        expect(failure.message, 'boom');
-      },
-    );
-
-    test('maps a 404 to ServerFailure with its status', () {
-      final failure = toFailure(SidecarError(404, 'not found'));
+    test('maps a non-200 sidecar response and keeps the status', () {
+      final failure = toFailure(const SidecarException(503, 'boom'));
 
       expect(failure, isA<ServerFailure>());
-      expect((failure as ServerFailure).status, 404);
+      expect((failure as ServerFailure).status, 503);
+      expect(failure.message, 'boom');
+    });
+
+    test('maps a sidecar startup exception to StartupFailure', () {
+      final failure = toFailure(const SidecarStartupException('did not start'));
+
+      expect(failure, isA<StartupFailure>());
+      expect(failure?.message, 'did not start');
     });
 
     test('maps a refused socket to NetworkFailure', () {
       final failure = toFailure(const SocketException('connection refused'));
 
       expect(failure, isA<NetworkFailure>());
-      expect(failure.message, 'connection refused');
+      expect(failure?.message, 'connection refused');
     });
 
     test('maps a timeout with no message to NetworkFailure', () {
@@ -41,25 +39,23 @@ void main() {
       final failure = toFailure(const FormatException('bad json'));
 
       expect(failure, isA<ValidationFailure>());
-      expect(failure.message, 'bad json');
+      expect(failure?.message, 'bad json');
     });
 
-    test('maps a dead sidecar at startup to StartupFailure', () {
+    test('leaves a StateError unclassified without startup context', () {
       final failure = toFailure(StateError('Sidecar exited during startup'));
 
-      expect(failure, isA<StartupFailure>());
-      expect(failure.message, 'Sidecar exited during startup');
+      expect(failure, isNull);
     });
 
-    test('maps a missing interpreter to StartupFailure', () {
-      expect(toFailure(ProcessException('python', [])), isA<StartupFailure>());
+    test('leaves a process error unclassified without startup context', () {
+      expect(toFailure(ProcessException('python', [])), isNull);
     });
 
-    test('maps an unmapped error to NetworkFailure, never throws', () {
+    test('maps an unmapped error to null', () {
       final failure = toFailure(ArgumentError('x'));
 
-      expect(failure, isA<NetworkFailure>());
-      expect(failure.message, contains('Invalid argument'));
+      expect(failure, isNull);
     });
 
     test('passes an existing Failure through untouched', () {

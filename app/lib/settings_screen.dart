@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'core/sidecar/sidecar_client.dart';
 import 'glass.dart';
-import 'sidecar.dart';
 import 'theme.dart';
 
 /// A preset only fills in the base URL (SPEC › LLM provider layer).
@@ -20,7 +20,7 @@ bool isRemote(String baseUrl) {
   return !{'localhost', '127.0.0.1', '::1', '0.0.0.0'}.contains(host);
 }
 
-Future<void> showProviderSettings(BuildContext context, Sidecar sidecar) =>
+Future<void> showProviderSettings(BuildContext context, SidecarClient sidecar) =>
     showDialog(
       context: context,
       barrierColor: Colors.black54,
@@ -33,7 +33,7 @@ Future<void> showProviderSettings(BuildContext context, Sidecar sidecar) =>
 class ProviderSettings extends StatefulWidget {
   const ProviderSettings({super.key, required this.sidecar});
 
-  final Sidecar sidecar;
+  final SidecarClient sidecar;
 
   @override
   State<ProviderSettings> createState() => _ProviderSettingsState();
