@@ -134,10 +134,14 @@ class Sidecar {
     );
   }
 
+  /// Packaged: the PyInstaller build next to the executable (tools/build_sidecar.sh).
   /// Dev: the repo's sidecar venv, found by walking up from the executable.
-  // ponytail: dev layout only; switch to the PyInstaller binary next to the executable when packaging.
   static (String, List<String>) _command() {
     var dir = File(Platform.resolvedExecutable).parent;
+    final frozen = File(
+      '${dir.path}/learnflex-sidecar/learnflex-sidecar${Platform.isWindows ? '.exe' : ''}',
+    );
+    if (frozen.existsSync()) return (frozen.path, []);
     while (dir.parent.path != dir.path) {
       final main = File('${dir.path}/sidecar/main.py');
       if (main.existsSync()) {

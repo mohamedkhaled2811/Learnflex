@@ -16,6 +16,8 @@ __pycache__/
 *.pyc
 sidecar/dist/
 sidecar/build/
+sidecar/.venv-build/
+sidecar/*.spec
 
 # Local data
 *.sqlite
