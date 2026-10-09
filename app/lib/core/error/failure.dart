@@ -1,7 +1,6 @@
 import 'package:equatable/equatable.dart';
 
-/// An error the app can act on, mapped from whatever was thrown (docs/DECISIONS.md).
-/// Sealed, so the set closes here and every boundary can switch over all of it.
+/// A known failure the app can act on.
 sealed class Failure extends Equatable {
   const Failure({required this.message});
 
@@ -14,9 +13,7 @@ sealed class Failure extends Equatable {
   List<Object?> get props => [message];
 }
 
-/// The sidecar answered with a non-2xx. [status] is that code: 401, 404, 409, 422,
-/// 5xx… What it means is the caller's business, so it is kept rather than folded
-/// into one generic failure.
+/// The sidecar answered with a non-2xx; [status] is that code.
 final class ServerFailure extends Failure {
   const ServerFailure({required this.status, required super.message});
 
@@ -26,8 +23,8 @@ final class ServerFailure extends Failure {
   List<Object?> get props => [status, message];
 }
 
-/// The sidecar never answered: nothing listening, DNS failed, the connection
-/// died, or the request timed out. No status, because there was no reply.
+/// The sidecar never answered: nothing listening, DNS failed, or the request
+/// timed out. No status, because there was no reply.
 final class NetworkFailure extends Failure {
   const NetworkFailure({required super.message});
 }
