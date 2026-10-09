@@ -6,13 +6,17 @@ import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import 'analysis.dart';
 import 'card_view.dart';
 import 'feed.dart';
 import 'glass.dart';
 import 'languages.dart';
+import 'markers.dart';
 import 'overlay.dart';
+import 'prewatch.dart';
 import 'settings_screen.dart';
 import 'sidecar.dart';
+import 'speech.dart';
 import 'subtitles.dart';
 import 'theme.dart';
 
@@ -108,6 +112,19 @@ class _PlayerScreenState extends State<PlayerScreen> {
   String? playError;
   Map<String, dynamic>? probe;
   bool errorDismissed = false;
+  Analysis?
+  analysis; // the pre-watch analysis of the loaded target-language source
+  bool prewatch = false; // the pre-watch screen is up (after a file opens, until Start watching)
+  // Settings: pause when a line with an unknown word starts; speech-recognition model size.
+  bool pauseOnUnknown = false;
+  String whisperModel = 'small';
+  Speech? speech; // speech-recognition subtitles for the open file
+  int lastCue =
+      -1; // the line playback was last in, to notice entering a new one
+  final postedCards =
+      <int>{}; // analysis cards already in the feed as full cards
+  final postedOccurrences = <String>{}; // '$cardId:$cueIndex' already posted
+  late final StreamSubscription<Duration> cueWatch;
 
   NativePlayer get mpv => player.platform as NativePlayer;
 
@@ -136,6 +153,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
       if (!playing) savePosition();
     });
     errors = player.stream.error.listen(onPlayError);
+    cueWatch = player.stream.position.listen(onPosition);
+    widget.sidecar
+        .then((s) => s.send('GET', '/settings'))
+        .then((s) {
+          if (mounted) {
+            setState(() {
+              pauseOnUnknown = s['pause_on_unknown'] == true;
+              whisperModel = s['whisper_model'] as String;
+            });
+          }
+        })
+        .catchError((Object e) => debugPrint('settings: $e'));
     if (widget.initialPath != null) open(widget.initialPath!);
   }
 
@@ -145,7 +174,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
     saver.cancel();
     pauses.cancel();
     errors.cancel();
+    cueWatch.cancel();
     slowReplay?.cancel();
+    analysis?.close();
+    speech?.cancel();
+    speech?.dispose();
     savePosition();
     askFocus.dispose();
     feedScroll.dispose();
@@ -156,10 +189,19 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void open(String path) {
     savePosition();
-    player.open(Media(path));
+    analysis?.close();
+    speech?.cancel();
+    speech?.dispose();
+    player.open(Media(path), play: false); // the pre-watch screen comes first
     setLoop(null, null); // mpv keeps ab-loop across files
     setState(() {
       this.path = path;
+      analysis = null;
+      speech = null;
+      prewatch = true;
+      lastCue = -1;
+      postedCards.clear();
+      postedOccurrences.clear();
       sources = [];
       source = null;
       cues = [];
@@ -190,6 +232,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
       final saved = Duration(milliseconds: media['last_position_ms'] as int);
       setState(() {
         mediaId = media['media_id'] as String;
+        speech = Speech(sidecar, mediaId!, onSpeechDone)
+          ..addListener(onSpeechProgress);
         if (saved > const Duration(seconds: 5)) resumeAt = saved;
         sources = (media['subtitle_sources'] as List).cast<SubSource>();
         offset = Duration(milliseconds: media['subtitle_offset_ms'] as int);
@@ -239,7 +283,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   Future<void> selectSource(SubSource? s) async {
     final path = this.path;
+    analysis?.close();
     setState(() {
+      analysis = null;
       source = s;
       cues = [];
       subtitleStatus = s == null ? null : 'Loading subtitles…';
@@ -255,11 +301,122 @@ class _PlayerScreenState extends State<PlayerScreen> {
             ? 'No subtitle lines in this source'
             : '${loaded.length} subtitle lines';
       });
+      if (loaded.isNotEmpty) startAnalysis(id);
     } catch (e) {
       if (mounted && sameSource(source, s)) {
         setState(() => subtitleStatus = "Couldn't load subtitles: $e");
       }
     }
+  }
+
+  Future<void> startAnalysis(int sourceId) async {
+    final a = Analysis(await widget.sidecar, sourceId);
+    if (!mounted || this.sourceId != sourceId) return a.close();
+    a.addListener(() {
+      if (mounted) setState(() {});
+    });
+    setState(() => analysis = a);
+    a.start();
+  }
+
+  /// A marker at every occurrence of every card whose word isn't known, at player time.
+  List<Marker> get markers {
+    final a = analysis;
+    if (a == null) return const [];
+    return [
+      for (final c in a.cards)
+        if (!a.isKnown(c['lemma'] as String))
+          for (final o in c['occurrences'] as List)
+            (
+              at: Duration(milliseconds: o['start_ms'] as int) + offset,
+              term: c['term'] as String,
+              expression: c['type'] != 'word',
+            ),
+    ];
+  }
+
+  /// Notices playback entering a line and posts the cards of its unknown words.
+  void onPosition(Duration p) {
+    final t = p - offset;
+    final i = lastStarted(cues, t);
+    if (i == lastCue) return;
+    lastCue = i;
+    if (i >= 0 && !prewatch && t < cues[i].end) reachLine(cues[i]);
+  }
+
+  /// First time a card's word is heard: the full card. Later occurrences: a "seen again" chip.
+  /// Each occurrence is posted once, so seeking back over a scene doesn't repeat it.
+  void reachLine(Cue cue) {
+    final a = analysis;
+    if (a == null) return;
+    final here = [
+      for (final c in a.cards)
+        if (!a.isKnown(c['lemma'] as String) &&
+            (c['occurrences'] as List).any((o) => o['cue_idx'] == cue.index))
+          c,
+    ];
+    if (here.isEmpty) return;
+    if (pauseOnUnknown && player.state.playing) player.pause();
+    final fresh = here
+        .where((c) => postedOccurrences.add('${c['id']}:${cue.index}'))
+        .toList();
+    if (fresh.isEmpty) return;
+    changeFeed(() {
+      for (final c in fresh) {
+        feed.add(
+          postedCards.add(c['id'] as int)
+              ? CardItem(cue, c['term'] as String, card: c)
+              : SeenItem(cue, c['term'] as String),
+        );
+      }
+    });
+  }
+
+  /// New speech-recognition subtitles: list them and load them (which starts the analysis).
+  void onSpeechDone(SubSource s) {
+    if (!sources.any((x) => sameSource(x, s))) {
+      setState(() => sources = [...sources, s]);
+    }
+    selectSource(s);
+  }
+
+  void onSpeechProgress() {
+    final s = speech;
+    if (!mounted || s == null) return;
+    setState(() {
+      if (s.running) subtitleStatus = s.label;
+      if (s.error != null) subtitleStatus = 'Speech recognition: ${s.error}';
+    });
+  }
+
+  void setWhisperModel(String size) {
+    setState(() => whisperModel = size);
+    widget.sidecar
+        .then<void>((s) => s.send('PUT', '/settings', {'whisper_model': size}))
+        .catchError((Object e) => debugPrint('save setting failed: $e'));
+  }
+
+  void togglePauseOnUnknown() {
+    setState(() => pauseOnUnknown = !pauseOnUnknown);
+    widget.sidecar
+        .then<void>(
+          (s) =>
+              s.send('PUT', '/settings', {'pause_on_unknown': pauseOnUnknown}),
+        )
+        .catchError((Object e) => debugPrint('save setting failed: $e'));
+  }
+
+  void replayCue(Cue cue) {
+    player.seek(cue.start + offset);
+    player.play();
+  }
+
+  void answerQuiz(Map<String, dynamic> card, bool known) =>
+      analysis?.setStatus(card['lemma'] as String, known ? 'known' : 'unknown');
+
+  void startWatching() {
+    setState(() => prewatch = false);
+    player.play();
   }
 
   Future<void> loadSubtitleFile() async {
@@ -549,6 +706,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
       return true;
     }
     final repeat = e is KeyRepeatEvent;
+    if (prewatch) {
+      final next = analysis?.unanswered.firstOrNull;
+      final known = switch (key) {
+        LogicalKeyboardKey.keyK || LogicalKeyboardKey.arrowRight => true,
+        LogicalKeyboardKey.keyD || LogicalKeyboardKey.arrowLeft => false,
+        _ => null,
+      };
+      if (known == null || next == null || repeat) return false;
+      answerQuiz(next, known);
+      return true;
+    }
     final VoidCallback? action = switch (key) {
       LogicalKeyboardKey.arrowLeft => () => seekBy(const Duration(seconds: -5)),
       LogicalKeyboardKey.arrowRight => () => seekBy(const Duration(seconds: 5)),
@@ -681,6 +849,25 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 ),
               ),
             ),
+          if (prewatch && path != null)
+            Positioned.fill(
+              left: 28,
+              right: besidePanel,
+              child: Center(
+                child: SingleChildScrollView(
+                  child: PreWatch(
+                    analysis: analysis,
+                    cues: cues,
+                    onAnswer: answerQuiz,
+                    onStart: startWatching,
+                    onSettings: openSettings,
+                    speech: speech,
+                    whisperModel: whisperModel,
+                    onWhisperModel: setWhisperModel,
+                  ),
+                ),
+              ),
+            ),
           if (playError != null && !errorDismissed)
             Positioned.fill(
               right: besidePanel,
@@ -727,16 +914,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       ),
                     ),
                   ),
-                SubtitleOverlay(
-                  player: player,
-                  cues: cues,
-                  native: showNative ? nativeCues : const [],
-                  nativeRtl: isRtl(nativeLang),
-                  offset: offset,
-                  blur: blur,
-                  selected: selectedWords.keys.toSet(),
-                  onWord: onWord,
-                ),
+                if (!prewatch) // the pre-watch panel would sit on top of the lines
+                  SubtitleOverlay(
+                    player: player,
+                    cues: cues,
+                    native: showNative ? nativeCues : const [],
+                    nativeRtl: isRtl(nativeLang),
+                    offset: offset,
+                    blur: blur,
+                    selected: selectedWords.keys.toSet(),
+                    onWord: onWord,
+                  ),
               ],
             ),
           ),
@@ -755,12 +943,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
               source: source,
               onSource: selectSource,
               onLoadFile: loadSubtitleFile,
+              onSpeech: speech == null || speech!.running
+                  ? null
+                  : () => speech!.start(),
               nativeSource: nativeSource,
               onNative: selectNative,
               blur: blur,
               onBlur: () => setState(() => blur = !blur),
               onReplay: replayLine,
               onReplaySlow: () => replayLine(slow: true),
+              markers: markers,
+              pauseOnUnknown: pauseOnUnknown,
+              onPauseOnUnknown: togglePauseOnUnknown,
             ),
           ),
           if (!panelOpen)
@@ -805,10 +999,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     Expanded(
                       child: feed.isEmpty
                           ? ListView(
-                              children: [
-                                DemoJob(sidecar: widget.sidecar),
-                                const SizedBox(height: 12),
-                                const Text(
+                              children: const [
+                                Text(
                                   'Click a word in the subtitles for its card, '
                                   'or ask anything below. Shift+click picks several words.',
                                   style: TextStyle(color: Tokens.muted),
@@ -820,7 +1012,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                               children: [
                                 for (final item in feed)
                                   if (tab == 0 ||
-                                      (tab == 1) == (item is CardItem))
+                                      (tab == 1) == (item is! ChatItem))
                                     Padding(
                                       padding: const EdgeInsets.only(
                                         bottom: 12,
@@ -832,12 +1024,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                           card: item.card,
                                           error: item.error,
                                           nativeRtl: isRtl(nativeLang),
-                                          onReplay: () {
-                                            player.seek(
-                                              item.cue.start + offset,
-                                            );
-                                            player.play();
-                                          },
+                                          onReplay: () => replayCue(item.cue),
+                                          onKnown: item.card?['lemma'] is String
+                                              ? () => analysis?.setStatus(
+                                                  item.card!['lemma'] as String,
+                                                  'known',
+                                                )
+                                              : null,
                                           onRetry: () => loadCard(
                                             item,
                                             sourceId!,
@@ -850,6 +1043,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                             );
                                             ask();
                                           },
+                                        ),
+                                        SeenItem() => SeenChip(
+                                          item: item,
+                                          onReplay: () => replayCue(item.cue),
                                         ),
                                         ChatItem() => ChatBubble(item: item),
                                       },
@@ -955,69 +1152,6 @@ class PlaybackError extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// Phase 0 check that sidecar progress events reach the UI. Goes away with the real jobs.
-class DemoJob extends StatefulWidget {
-  const DemoJob({super.key, required this.sidecar});
-
-  final Future<Sidecar> sidecar;
-
-  @override
-  State<DemoJob> createState() => _DemoJobState();
-}
-
-class _DemoJobState extends State<DemoJob> {
-  double? progress;
-  String? error;
-
-  Future<void> run() async {
-    setState(() {
-      progress = 0;
-      error = null;
-    });
-    try {
-      final sidecar = await widget.sidecar;
-      await for (final e in sidecar.events('/demo/progress')) {
-        setState(() => progress = (e['progress'] as num).toDouble());
-      }
-    } catch (e) {
-      setState(() => error = '$e');
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final running = progress != null && progress! < 1 && error == null;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: .06),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          OutlinedButton(
-            onPressed: running ? null : run,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: Tokens.text,
-              side: const BorderSide(color: Tokens.muted),
-            ),
-            child: const Text('Run demo job'),
-          ),
-          if (progress != null) ...[
-            const SizedBox(height: 8),
-            LinearProgressIndicator(value: progress),
-            Text('${(progress! * 100).round()}%', textAlign: TextAlign.end),
-          ],
-          if (error != null)
-            Text(error!, style: const TextStyle(color: Colors.redAccent)),
-        ],
       ),
     );
   }

@@ -1,4 +1,4 @@
-# Build plan
+`# Build plan
 
 Tasks taken from the build phases in [SPEC.md](SPEC.md), in build order. A task is one reviewable change: one branch, one PR.
 Finish each phase end to end before starting the next. UI follows [DECISIONS.md](DECISIONS.md) (Cinema Glass).

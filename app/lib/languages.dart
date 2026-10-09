@@ -42,7 +42,8 @@ String? normalizeLang(String? tag) {
 }
 
 /// SPEC › Subtitle pipeline order: an external file in the target language (or with
-/// no language in its name, when [untaggedCounts]), then an embedded text track in it.
+/// no language in its name, when [untaggedCounts]), then an embedded text track in it,
+/// then subtitles made earlier by speech recognition.
 Map<String, dynamic>? defaultSource(
   List<Map<String, dynamic>> sources,
   String target, {
@@ -56,8 +57,10 @@ Map<String, dynamic>? defaultSource(
       return s;
     }
   }
-  for (final s in sources) {
-    if (s['kind'] == 'embedded' && fits(s, untaggedOk: false)) return s;
+  for (final kind in ['embedded', 'whisper']) {
+    for (final s in sources) {
+      if (s['kind'] == kind && fits(s, untaggedOk: false)) return s;
+    }
   }
   return null;
 }

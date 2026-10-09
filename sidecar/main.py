@@ -18,10 +18,13 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+import analysis
 import cards
 import chat
 import settings
+import transcribe
 from db import migrate, session
+from jobs import Job, stream as jobs_stream
 from llm import LLM, LLMError
 from media import media_id, probe, subtitle_sources
 from subtitles import extract, parse
@@ -53,6 +56,19 @@ class Ask(BaseModel):
     selection: str | None = None
 
 
+class Transcribe(BaseModel):
+    media_id: str
+
+
+class WordStatus(BaseModel):
+    lemma: str
+    status: Literal["unknown", "learning", "known"]
+
+
+class StartAnalysis(BaseModel):
+    source_id: int
+
+
 class SingleCard(BaseModel):
     source_id: int
     cue_index: int
@@ -64,8 +80,8 @@ PING_SCHEMA = {"type": "object", "required": ["ok"], "properties": {"ok": {"type
 
 class LoadSubtitles(BaseModel):
     media_id: str
-    kind: Literal["external", "embedded"]
-    locator: str  # file path, or the stream index for embedded tracks
+    kind: Literal["external", "embedded", "whisper"]
+    locator: str  # file path, the stream index for embedded tracks, or the model size for whisper
     codec: str
     lang: str | None = None
 
@@ -83,17 +99,109 @@ def create_app(token: str, db_path: Path) -> FastAPI:
     def health():
         return {"status": "ok"}
 
-    @app.get("/demo/progress")
-    async def demo_progress(seconds: float = 10, steps: int = 20):
-        """Fake job that reports progress over SSE; proves the event path end to end."""
+    jobs: dict[int, Job] = {}
 
-        async def events():
-            for i in range(steps + 1):
-                yield f"data: {json.dumps({'progress': i / steps})}\n\n"
-                if i < steps:
-                    await asyncio.sleep(seconds / steps)
+    @app.post("/analysis/start")
+    async def start_analysis(req: StartAnalysis):
+        """Start the analysis for a loaded subtitle source, or pick up where an earlier run stopped."""
+        profile = cards.DEFAULT_PROFILE
+        with session(db_path) as conn:
+            try:
+                llm = settings.make_llm(conn, "analysis")
+            except ValueError as e:  # no model chosen yet
+                raise HTTPException(409, str(e)) from None
+            try:
+                aid, status = analysis.find_or_create(conn, req.source_id, profile, cards.profile_id(conn), llm.model)
+            except KeyError as e:
+                await llm.aclose()
+                raise HTTPException(404, str(e)) from None
+            context_length = settings.load(conn)["context_length"]
+            if status != "done" and aid not in jobs:
+                conn.execute("UPDATE analyses SET status = 'running' WHERE id = ?", (aid,))
+        if status == "done" or aid in jobs:
+            await llm.aclose()
+            return {"analysis_id": aid, "status": status}
+        async def on_end(status: str):
+            await llm.aclose()
+            if status != "done":  # done is set by the job itself, once everything is saved
+                with session(db_path) as conn:
+                    conn.execute("UPDATE analyses SET status = ? WHERE id = ?", (status, aid))
 
-        return StreamingResponse(events(), media_type="text/event-stream")
+        job = jobs[aid] = Job(f"analysis {aid}")
+        job.start(lambda publish: analysis.run(db_path, aid, llm, profile, context_length, publish), on_end)
+        job.task.add_done_callback(lambda _: jobs.pop(aid, None))
+        return {"analysis_id": aid, "status": "running"}
+
+    @app.post("/analysis/{aid}/cancel")
+    def cancel_analysis(aid: int):
+        """Stop the job (the request in flight is dropped); what's saved stays, and a later start resumes."""
+        if aid in jobs:
+            jobs[aid].task.cancel()
+        return {"ok": True}
+
+    @app.get("/analysis/{aid}/cards")
+    def analysis_cards(aid: int):
+        with session(db_path) as conn:
+            row = conn.execute("SELECT status, progress FROM analyses WHERE id = ?", (aid,)).fetchone()
+            if row is None:
+                raise HTTPException(404, "Unknown analysis")
+            return {"status": row[0], "progress": row[1], "cards": analysis.card_rows(conn, aid),
+                    "comprehension": analysis.comprehension(conn, aid)}
+
+    transcriptions: dict[str, Job] = {}
+
+    @app.post("/transcribe")
+    async def start_transcribe(req: Transcribe):
+        """Speech-recognition subtitles for a file; progress at `/transcribe/{media_id}/events`.
+        A file already transcribed with this model and language answers `done` with its source."""
+        lang = cards.DEFAULT_PROFILE["target_lang"]
+        with session(db_path) as conn:
+            row = conn.execute("SELECT path FROM media WHERE id = ?", (req.media_id,)).fetchone()
+            if row is None:
+                raise HTTPException(404, "Unknown media id")
+            size = settings.load(conn)["whisper_model"]
+            done = conn.execute("SELECT 1 FROM subtitle_sources WHERE content_hash = ?",
+                                (transcribe.content_hash(req.media_id, size, lang),)).fetchone()
+        if done:
+            return {"status": "done", "source": transcribe.source(size, lang)}
+        if req.media_id not in transcriptions:
+            job = transcriptions[req.media_id] = Job(f"transcription of {req.media_id}")
+
+            async def work(publish):
+                job.final["source"] = await transcribe.run(
+                    db_path, req.media_id, Path(row[0]), size, lang, db_path.parent / "whisper", publish)
+
+            job.start(work).add_done_callback(lambda _: transcriptions.pop(req.media_id, None))
+        return {"status": "running"}
+
+    @app.get("/transcribe/{mid}/events")
+    async def transcribe_events(mid: str):
+        """SSE: progress (`step` download or recognize, `progress`, `seconds_left`), then a final
+        `status` event; `done` carries the new `source`."""
+        return jobs_stream(transcriptions.get(mid), {"type": "status", "status": "idle"})
+
+    @app.post("/transcribe/{mid}/cancel")
+    def cancel_transcribe(mid: str):
+        if mid in transcriptions:
+            transcriptions[mid].task.cancel()
+        return {"ok": True}
+
+    @app.post("/words/status")
+    def word_status(req: WordStatus):
+        """Quiz answers, "I know this", Save and review grades: known, learning or unknown, per lemma."""
+        with session(db_path) as conn:
+            analysis.set_status(conn, cards.profile_id(conn), cards.DEFAULT_PROFILE["target_lang"], req.lemma, req.status)
+        return {"ok": True}
+
+    @app.get("/analysis/{aid}/events")
+    async def analysis_events(aid: int):
+        """SSE: the latest progress at once, then progress, `cards` (newly saved) and a final `status` event.
+        Cards saved before connecting come from `GET /analysis/{id}/cards`."""
+        with session(db_path) as conn:
+            row = conn.execute("SELECT status, progress FROM analyses WHERE id = ?", (aid,)).fetchone()
+        if row is None:
+            raise HTTPException(404, "Unknown analysis")
+        return jobs_stream(jobs.get(aid), {"type": "status", "status": row[0], "progress": row[1]})
 
     @app.post("/media/open")
     def open_media(req: OpenRequest):
@@ -111,13 +219,14 @@ def create_app(token: str, db_path: Path) -> FastAPI:
             title, position, offset = conn.execute(
                 "SELECT title, last_position_ms, subtitle_offset_ms FROM media WHERE id = ?", (mid,)
             ).fetchone()
+            whisper_sources = transcribe.stored(conn, mid)
         streams = probe(path).get("streams", [])
         return {
             "media_id": mid,
             "title": title,
             "last_position_ms": position,
             "subtitle_offset_ms": offset,
-            "subtitle_sources": subtitle_sources(path, streams),
+            "subtitle_sources": subtitle_sources(path, streams) + whisper_sources,
             # The app turns the picture itself; libmpv 0.34 crashes rotating on the CPU path.
             "rotate": next((s["rotate"] for s in streams if s["type"] == "video"), 0),
         }
@@ -130,7 +239,10 @@ def create_app(token: str, db_path: Path) -> FastAPI:
         if row is None:
             raise HTTPException(404, "Unknown media id")
         video = Path(row[0])
-        if req.kind == "external":
+        if req.kind == "whisper":
+            data = None
+            content_hash = transcribe.content_hash(req.media_id, req.locator, req.lang or "")
+        elif req.kind == "external":
             sub = Path(req.locator)
             if not sub.is_file():
                 raise HTTPException(404, f"No such file: {sub}")
@@ -147,10 +259,13 @@ def create_app(token: str, db_path: Path) -> FastAPI:
             ).fetchone()
             if hit:
                 rows = conn.execute(
-                    "SELECT idx, start_ms, end_ms, text, raw_text FROM cues WHERE source_id = ? ORDER BY idx", hit
+                    "SELECT idx, start_ms, end_ms, text, raw_text, words_json FROM cues WHERE source_id = ? ORDER BY idx", hit
                 ).fetchall()
                 keys = ("index", "start_ms", "end_ms", "text", "raw_text")
-                return {"source_id": hit[0], "cues": [dict(zip(keys, r)) for r in rows]}
+                return {"source_id": hit[0], "cues": [
+                    {**dict(zip(keys, r)), **({"words": json.loads(r[5])} if r[5] else {})} for r in rows]}
+        if req.kind == "whisper":
+            raise HTTPException(404, "No speech-recognition subtitles for this file yet")
 
         try:
             if data is None:
