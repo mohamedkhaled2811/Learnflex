@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 
+import 'markers.dart';
 import 'theme.dart';
 
 /// Frosted panel: blur behind, dark translucent fill, hairline border.
@@ -157,6 +158,10 @@ class ControlBar extends StatelessWidget {
     required this.onBlur,
     required this.onReplay,
     required this.onReplaySlow,
+    this.onSpeech,
+    this.markers = const [],
+    this.pauseOnUnknown = false,
+    this.onPauseOnUnknown,
   });
 
   final Player player;
@@ -175,6 +180,10 @@ class ControlBar extends StatelessWidget {
   final VoidCallback onBlur;
   final VoidCallback onReplay;
   final VoidCallback onReplaySlow;
+  final VoidCallback? onSpeech; // make subtitles from the audio
+  final List<Marker> markers; // unknown words, at player time
+  final bool pauseOnUnknown;
+  final VoidCallback? onPauseOnUnknown;
 
   @override
   Widget build(BuildContext context) {
@@ -193,7 +202,8 @@ class ControlBar extends StatelessWidget {
         children: [
           StreamBuilder(
             stream: s.position,
-            builder: (_, _) => _Timeline(player: player, loop: loop),
+            builder: (_, _) =>
+                _Timeline(player: player, loop: loop, markers: markers),
           ),
           const SizedBox(height: 2),
           Row(
@@ -281,6 +291,14 @@ class ControlBar extends StatelessWidget {
                 builder: (_, _) => _Volume(player: player),
               ),
               CtlButton(
+                label: pauseOnUnknown
+                    ? 'Stop pausing on unknown words'
+                    : 'Pause on unknown words',
+                onPressed: onPauseOnUnknown,
+                background: pauseOnUnknown ? Tokens.accent : null,
+                child: const Icon(Icons.front_hand_outlined, size: 19),
+              ),
+              CtlButton(
                 label: blur ? 'Show subtitles (B)' : 'Blur subtitles (B)',
                 onPressed: onBlur,
                 background: blur ? Tokens.accent : null,
@@ -297,6 +315,7 @@ class ControlBar extends StatelessWidget {
                 source: source,
                 onSource: onSource,
                 onLoadFile: onLoadFile,
+                onSpeech: onSpeech,
                 nativeSource: nativeSource,
                 onNative: onNative,
               ),
@@ -333,6 +352,7 @@ class _TracksMenu extends StatelessWidget {
     required this.source,
     required this.onSource,
     required this.onLoadFile,
+    required this.onSpeech,
     required this.nativeSource,
     required this.onNative,
   });
@@ -342,6 +362,7 @@ class _TracksMenu extends StatelessWidget {
   final SubSource? source;
   final ValueChanged<SubSource?> onSource;
   final VoidCallback onLoadFile;
+  final VoidCallback? onSpeech;
   final SubSource? nativeSource;
   final ValueChanged<SubSource?> onNative;
 
@@ -400,6 +421,8 @@ class _TracksMenu extends StatelessWidget {
         onNative(s);
       case 'file':
         onLoadFile();
+      case 'speech':
+        onSpeech?.call();
       case SubSource s:
         onSource(s);
     }
@@ -442,6 +465,11 @@ class _TracksMenu extends StatelessWidget {
           ),
         ),
       const PopupMenuItem(value: 'file', child: Text('Load subtitle file…')),
+      PopupMenuItem(
+        value: 'speech',
+        enabled: onSpeech != null,
+        child: const Text('Make subtitles from the audio'),
+      ),
       const PopupMenuDivider(),
       _header('Second line (L)'),
       CheckedPopupMenuItem(
@@ -502,12 +530,18 @@ class _Volume extends StatelessWidget {
   }
 }
 
-/// Seek bar: tap to jump, drag to scrub (seeks on release).
+/// Seek bar: tap to jump, drag to scrub (seeks on release). Unknown-word markers sit on the
+/// track; hovering one lists its words, clicking it seeks to 2 s before its line.
 class _Timeline extends StatefulWidget {
-  const _Timeline({required this.player, required this.loop});
+  const _Timeline({
+    required this.player,
+    required this.loop,
+    required this.markers,
+  });
 
   final Player player;
   final (Duration?, Duration?) loop;
+  final List<Marker> markers;
 
   @override
   State<_Timeline> createState() => _TimelineState();
@@ -515,6 +549,25 @@ class _Timeline extends StatefulWidget {
 
 class _TimelineState extends State<_Timeline> {
   double? drag;
+  MarkerCluster? hovered;
+  double width = 0;
+  final link = LayerLink();
+  final portal = OverlayPortalController();
+
+  static MarkerCluster? _near(List<MarkerCluster> clusters, double x) {
+    MarkerCluster? best;
+    for (final c in clusters) {
+      final d = (c.x - x).abs();
+      if (d <= 6 && (best == null || d < (best.x - x).abs())) best = c;
+    }
+    return best;
+  }
+
+  void _hover(MarkerCluster? c) {
+    if (c?.x == hovered?.x) return;
+    setState(() => hovered = c);
+    c == null ? portal.hide() : portal.show();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -525,27 +578,74 @@ class _TimelineState extends State<_Timeline> {
         : (d.inMilliseconds / total).clamp(0.0, 1.0);
     return LayoutBuilder(
       builder: (context, c) {
+        width = c.maxWidth;
+        final clusters = clusterMarkers(
+          widget.markers,
+          state.duration,
+          c.maxWidth,
+        );
         double frac(Offset p) => (p.dx / c.maxWidth).clamp(0.0, 1.0);
         void seek(double f) => widget.player.seek(state.duration * f);
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapUp: (d) => seek(frac(d.localPosition)),
-          onHorizontalDragStart: (d) =>
-              setState(() => drag = frac(d.localPosition)),
-          onHorizontalDragUpdate: (d) =>
-              setState(() => drag = frac(d.localPosition)),
-          onHorizontalDragEnd: (_) {
-            if (drag != null) seek(drag!);
-            setState(() => drag = null);
+        void tap(Offset p) {
+          final hit = _near(clusters, p.dx);
+          if (hit == null) return seek(frac(p));
+          final to = hit.first - const Duration(seconds: 2);
+          widget.player.seek(to.isNegative ? Duration.zero : to);
+        }
+
+        return OverlayPortal(
+          controller: portal,
+          overlayChildBuilder: (_) {
+            // Centred over the marker, but kept inside the bar near either end.
+            final x = hovered?.x ?? 0;
+            final (anchor, dx) = x < 130
+                ? (Alignment.bottomLeft, x - 12)
+                : x > width - 130
+                ? (Alignment.bottomRight, x + 12)
+                : (Alignment.bottomCenter, x);
+            return Positioned(
+              left: 0,
+              top: 0,
+              child: CompositedTransformFollower(
+                link: link,
+                targetAnchor: Alignment.topLeft,
+                followerAnchor: anchor,
+                offset: Offset(dx, -10),
+                child: _MarkerList(hovered),
+              ),
+            );
           },
-          child: SizedBox(
-            height: 18,
-            width: double.infinity,
-            child: CustomPaint(
-              painter: _TimelinePainter(
-                drag ?? at(state.position) ?? 0,
-                at(widget.loop.$1),
-                at(widget.loop.$2),
+          child: CompositedTransformTarget(
+            link: link,
+            child: MouseRegion(
+              cursor: hovered == null
+                  ? MouseCursor.defer
+                  : SystemMouseCursors.click,
+              onHover: (e) => _hover(_near(clusters, e.localPosition.dx)),
+              onExit: (_) => _hover(null),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapUp: (d) => tap(d.localPosition),
+                onHorizontalDragStart: (d) =>
+                    setState(() => drag = frac(d.localPosition)),
+                onHorizontalDragUpdate: (d) =>
+                    setState(() => drag = frac(d.localPosition)),
+                onHorizontalDragEnd: (_) {
+                  if (drag != null) seek(drag!);
+                  setState(() => drag = null);
+                },
+                child: SizedBox(
+                  height: 18,
+                  width: double.infinity,
+                  child: CustomPaint(
+                    painter: _TimelinePainter(
+                      drag ?? at(state.position) ?? 0,
+                      at(widget.loop.$1),
+                      at(widget.loop.$2),
+                      clusters,
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -555,12 +655,58 @@ class _TimelineState extends State<_Timeline> {
   }
 }
 
+/// The words under the hovered marker, above the timeline.
+class _MarkerList extends StatelessWidget {
+  const _MarkerList(this.cluster);
+
+  final MarkerCluster? cluster;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = cluster;
+    if (c == null) return const SizedBox.shrink();
+    final terms = c.terms;
+    return IgnorePointer(
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 260),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: const Color(0xF016181F),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Tokens.glassBorder),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final t in terms.take(8))
+              Text(
+                t.replaceAll('\n', ' '),
+                style: const TextStyle(fontSize: 14, color: Tokens.text),
+              ),
+            if (terms.length > 8)
+              Text(
+                '+${terms.length - 8} more',
+                style: const TextStyle(fontSize: 12, color: Tokens.muted),
+              ),
+            Text(
+              clock(c.first),
+              style: const TextStyle(fontSize: 12, color: Tokens.muted),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _TimelinePainter extends CustomPainter {
-  _TimelinePainter(this.progress, this.loopA, this.loopB);
+  _TimelinePainter(this.progress, this.loopA, this.loopB, this.clusters);
 
   final double progress;
   final double? loopA;
   final double? loopB;
+  final List<MarkerCluster> clusters;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -599,6 +745,9 @@ class _TimelinePainter extends CustomPainter {
       RRect.fromLTRBR(0, y - 2, x, y + 2, const Radius.circular(2)),
       Paint()..color = Tokens.progress,
     );
+    for (final c in clusters) {
+      _marker(canvas, Offset(c.x, y), c);
+    }
     canvas.drawCircle(
       Offset(x, y),
       9,
@@ -609,7 +758,42 @@ class _TimelinePainter extends CustomPainter {
     canvas.drawCircle(Offset(x, y), 7, Paint()..color = Colors.white);
   }
 
+  /// Words: a round dot. Expressions: a diamond in the expression colour. Several: a bigger
+  /// shape with the count in it.
+  static void _marker(Canvas canvas, Offset at, MarkerCluster c) {
+    final n = c.markers.length;
+    final paint = Paint()
+      ..color = c.expression ? Tokens.expression : Tokens.accentSoft;
+    final r = n == 1 ? 3.5 : 7.0;
+    if (c.expression) {
+      canvas.drawPath(
+        Path()
+          ..moveTo(at.dx, at.dy - r - 1)
+          ..lineTo(at.dx + r + 1, at.dy)
+          ..lineTo(at.dx, at.dy + r + 1)
+          ..lineTo(at.dx - r - 1, at.dy)
+          ..close(),
+        paint,
+      );
+    } else {
+      canvas.drawCircle(at, r, paint);
+    }
+    if (n == 1) return;
+    final label = TextPainter(
+      text: TextSpan(
+        text: n > 99 ? '99+' : '$n',
+        style: const TextStyle(
+          fontSize: 8.5,
+          fontWeight: FontWeight.w700,
+          color: Tokens.bg,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    label.paint(canvas, at - Offset(label.width / 2, label.height / 2));
+  }
+
+  // Clusters are rebuilt with every position tick anyway.
   @override
-  bool shouldRepaint(_TimelinePainter old) =>
-      old.progress != progress || old.loopA != loopA || old.loopB != loopB;
+  bool shouldRepaint(_TimelinePainter old) => true;
 }

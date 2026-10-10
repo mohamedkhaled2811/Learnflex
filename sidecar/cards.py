@@ -1,10 +1,11 @@
 """Word cards from the card pass (SPEC › Prompts and schemas › Card pass)."""
 
 import json
+import logging
 import sqlite3
 from pathlib import Path
 
-from llm import LLM, LLMError
+from llm import LLM, InvalidOutput, LLMError
 
 PROMPT_VERSION = 1
 ROOT = Path(__file__).parent
@@ -12,6 +13,12 @@ CARD_SCHEMA = json.loads((ROOT.parent / "shared/schemas/card_pass.schema.json").
 CARD_PROMPT = (ROOT / "prompts/card_pass.txt").read_text()
 
 LANGUAGE_NAMES = {"en": "English", "ar": "Arabic", "fr": "French", "de": "German", "es": "Spanish"}
+
+BATCH_MAX = 25
+INDIVIDUAL_TRIES = 2
+REPLY_TOKENS_PER_CARD = 250  # room left for each card in the reply (Arabic fields run long)
+
+log = logging.getLogger(__name__)
 
 # ponytail: one fixed learner until profiles exist (P3-1); then this comes from the profile row.
 DEFAULT_PROFILE = {"target_lang": "en", "native_lang": "ar", "level": "B1"}
@@ -65,5 +72,68 @@ async def single_card(llm: LLM, item: dict, profile: dict = DEFAULT_PROFILE) -> 
     )
     card = next((c for c in out["items"] if c["id"] == item["id"]), None)
     if card is None:
-        raise LLMError(f"The model returned no card for {item['term']!r}")
+        raise InvalidOutput(f"The model returned no card for {item['term']!r}")
     return card
+
+
+def tokens(text: str) -> int:
+    """SPEC › Context budget: characters ÷ 4."""
+    return len(text) // 4 + 1
+
+
+def items_for(candidates: list[dict], cues: list[dict], start: int = 0) -> list[dict]:
+    """Card-pass input for each candidate: the term in its first line, with the lines around it.
+    The id is `c<cue>-<n>`, n counting from `start` through the list, so it's unique per analysis."""
+    text = {c["index"]: c["text"] for c in cues}
+    return [
+        {"id": f"c{c['cue']}-{n}", "term": c["term"], "line": text[c["cue"]],
+         "prev": text.get(c["cue"] - 1, ""), "next": text.get(c["cue"] + 1, "")}
+        for n, c in enumerate(candidates, start)
+    ]
+
+
+def batches(items: list[dict], profile: dict, context_length: int) -> list[list[dict]]:
+    """Groups of up to 25 items that fit in the context with their replies (fewer on a small context)."""
+    budget = context_length - tokens(system_prompt(profile))
+    out, batch, used = [], [], 0
+    for item in items:
+        cost = tokens(json.dumps(item, ensure_ascii=False)) + REPLY_TOKENS_PER_CARD
+        if batch and (len(batch) == BATCH_MAX or used + cost > budget):
+            out.append(batch)
+            batch, used = [], 0
+        batch.append(item)
+        used += cost
+    if batch:
+        out.append(batch)
+    return out
+
+
+async def card_batch(llm: LLM, batch: list[dict], profile: dict = DEFAULT_PROFILE) -> dict[str, dict | None]:
+    """Cards for one batch by id. `keep: false` cards come back as None; items that still fail are left out.
+
+    An item missing from the batch reply, or a batch that fails as a whole, is retried alone up to 2 times.
+    A failure on a single item that isn't bad output (server down, …) is raised: the job stops there.
+    """
+    ids = {i["id"] for i in batch}
+    got: dict[str, dict] = {}
+    try:
+        out = await llm.json(
+            [{"role": "system", "content": system_prompt(profile)},
+             {"role": "user", "content": json.dumps(batch, ensure_ascii=False)}],
+            CARD_SCHEMA, "cards",
+        )
+        got = {c["id"]: c for c in out["items"] if c["id"] in ids}
+    except LLMError as e:
+        log.warning("card pass: batch of %d failed (%s); trying items one by one", len(batch), e)
+    for item in batch:
+        if item["id"] in got:
+            continue
+        for attempt in range(1, INDIVIDUAL_TRIES + 1):
+            try:
+                got[item["id"]] = await single_card(llm, item, profile)
+                break
+            except InvalidOutput as e:
+                log.warning("card pass: %s %r attempt %d failed: %s", item["id"], item["term"], attempt, e)
+        else:
+            log.error("card pass: skipped %s %r", item["id"], item["term"])
+    return {i: (c if c["keep"] else None) for i, c in got.items()}

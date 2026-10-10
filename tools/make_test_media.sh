@@ -58,4 +58,9 @@ rm row7.tmp.mov
 ff -f lavfi -i "$SRC:d=10" -f lavfi -i "sine=f=330:d=10" -c:v libx264 -pix_fmt yuv420p -c:a aac row8_cp1256.mp4
 printf '1\n00:00:01,000 --> 00:00:04,000\nمرحبا، كيف حالك اليوم؟\n\n2\n00:00:05,000 --> 00:00:08,000\nهل تريد أن نذهب إلى السينما؟\n' | iconv -f utf-8 -t cp1256 > row8_cp1256.srt
 
-ls -la row*
+# Speech for speech recognition (P2-8): JFK's 11 s inaugural excerpt (public domain), from faster-whisper's test data.
+curl -sSfL -o jfk.flac https://github.com/SYSTRAN/faster-whisper/raw/master/tests/data/jfk.flac
+ff -f lavfi -i "testsrc2=s=640x360:r=24" -i jfk.flac -shortest -c:v libx264 -pix_fmt yuv420p -c:a aac speech_jfk.mp4
+rm jfk.flac
+
+ls -la row* speech*

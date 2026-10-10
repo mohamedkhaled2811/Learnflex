@@ -16,6 +16,38 @@ class CardItem extends FeedItem {
   String? error;
 }
 
+/// A later occurrence of a card already in the feed: a small chip, not the full card.
+class SeenItem extends FeedItem {
+  SeenItem(this.cue, this.term);
+
+  final Cue cue;
+  final String term;
+}
+
+class SeenChip extends StatelessWidget {
+  const SeenChip({super.key, required this.item, required this.onReplay});
+
+  final SeenItem item;
+  final VoidCallback onReplay;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerLeft,
+    child: ActionChip(
+      avatar: const Icon(Icons.history_rounded, size: 16, color: Tokens.muted),
+      label: Text(
+        'Seen again · ${item.term.replaceAll('\n', ' ')} · ${clock(item.cue.start)}',
+        style: const TextStyle(fontSize: 13, color: Tokens.text),
+      ),
+      tooltip: 'Replay line',
+      onPressed: onReplay,
+      backgroundColor: Colors.white.withValues(alpha: .06),
+      side: BorderSide(color: Tokens.accentSoft.withValues(alpha: .4)),
+      shape: const StadiumBorder(),
+    ),
+  );
+}
+
 class ChatItem extends FeedItem {
   ChatItem(this.role, this.text, {this.streaming = false});
 

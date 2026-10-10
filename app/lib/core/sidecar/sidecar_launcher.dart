@@ -112,10 +112,14 @@ class SidecarLauncher {
     await _process.exitCode;
   }
 
-  /// Dev: the repo's sidecar venv, found by walking up from the executable.
-  // ponytail: dev layout only; switch to the PyInstaller binary next to the executable when packaging.
+  /// Uses the packaged sidecar when present, otherwise the repository's dev venv.
   static (String, List<String>) _command() {
     var dir = File(Platform.resolvedExecutable).parent;
+    final frozen = File(
+      '${dir.path}/learnflex-sidecar/learnflex-sidecar${Platform.isWindows ? '.exe' : ''}',
+    );
+    if (frozen.existsSync()) return (frozen.path, []);
+
     while (dir.parent.path != dir.path) {
       final main = File('${dir.path}/sidecar/main.py');
       if (main.existsSync()) {

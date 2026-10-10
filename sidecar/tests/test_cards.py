@@ -1,3 +1,4 @@
+import asyncio
 import json
 
 import httpx2 as httpx
@@ -6,7 +7,8 @@ from fastapi.testclient import TestClient
 
 import main
 from db import migrate
-from llm import LLM
+from cards import BATCH_MAX, DEFAULT_PROFILE as PROFILE, batches, card_batch, items_for
+from llm import LLM, LLMError
 
 SRT = """1
 00:00:01,000 --> 00:00:02,000
@@ -92,3 +94,63 @@ def test_no_model_chosen_is_409(tmp_path):
         conn.execute("INSERT INTO cues VALUES (1, 0, 0, 1000, 'Hi', 'Hi', NULL)")
     r = client.post("/cards/single", json={"source_id": 1, "cue_index": 0, "term": "Hi"})
     assert r.status_code == 409 and "Settings" in r.json()["detail"]
+
+
+# Card pass (P2-3)
+
+
+def items(n):
+    return [{"id": f"c{i}-{i}", "term": f"word{i}", "line": "A line.", "prev": "", "next": ""} for i in range(n)]
+
+
+def test_items_carry_the_first_line_and_its_neighbours():
+    cues = [{"index": i, "text": t} for i, t in enumerate(["Before.", "I pulled it off.", "After."])]
+    candidates = [{"term": "pulled it off", "cue": 1}, {"term": "After", "cue": 2}]
+    assert items_for(candidates, cues) == [
+        {"id": "c1-0", "term": "pulled it off", "line": "I pulled it off.", "prev": "Before.", "next": "After."},
+        {"id": "c2-1", "term": "After", "line": "After.", "prev": "I pulled it off.", "next": ""},
+    ]
+
+
+def test_batches_hold_at_most_25_and_fit_the_context():
+    assert [len(b) for b in batches(items(60), PROFILE, 100_000)] == [25, 25, 10]
+    small = batches(items(60), PROFILE, 4096)
+    assert all(len(b) < BATCH_MAX for b in small) and sum(map(len, small)) == 60
+    assert [len(b) for b in batches(items(2), PROFILE, 10)] == [1, 1]  # never an empty batch
+
+
+def run_batch(batch, *replies):
+    """card_batch against a fake server that answers with `replies` in turn (an int is an HTTP status)."""
+    sent = []
+
+    def handle(request):
+        sent.append(json.loads(request.content))
+        reply = replies[len(sent) - 1]
+        if isinstance(reply, int):
+            return httpx.Response(reply)
+        return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(reply)}}]})
+
+    llm = LLM("http://m/v1", "m", transport=httpx.MockTransport(handle), sleep=lambda s: asyncio.sleep(0))
+    return asyncio.run(card_batch(llm, batch, PROFILE)), sent
+
+
+def test_keep_false_is_dropped_and_missing_ids_are_retried_alone():
+    batch = items(3)
+    out, sent = run_batch(
+        batch,
+        {"items": [card("c0-0"), card("c1-1", keep=False), card("zzz")]},  # c2-2 missing, zzz unknown
+        {"items": [card("c2-2")]},
+    )
+    assert out == {"c0-0": card("c0-0"), "c1-1": None, "c2-2": card("c2-2")}
+    assert json.loads(sent[1]["messages"][1]["content"]) == [batch[2]]
+
+
+def test_items_that_keep_failing_are_skipped_after_two_tries():
+    bad = {"items": []}  # valid JSON, but no card for the id
+    out, sent = run_batch(items(1), {"nope": 1}, {"nope": 1}, {"nope": 1}, bad, bad)
+    assert out == {} and len(sent) == 5  # batch (1 + 2 fix-ups), then 2 single tries
+
+
+def test_a_server_failure_on_a_single_item_stops_the_pass():
+    with pytest.raises(LLMError):
+        run_batch(items(1), 404, 404)

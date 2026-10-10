@@ -6,14 +6,18 @@ import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import 'analysis.dart';
 import 'card_view.dart';
 import 'feed.dart';
 import 'glass.dart';
 import 'languages.dart';
+import 'markers.dart';
 import 'overlay.dart';
+import 'prewatch.dart';
 import 'settings_screen.dart';
 import 'core/sidecar/sidecar_client.dart';
 import 'core/sidecar/sidecar_launcher.dart';
+import 'speech.dart';
 import 'subtitles.dart';
 import 'theme.dart';
 
@@ -54,9 +58,7 @@ class LearnflexApp extends StatefulWidget {
 
 class _LearnflexAppState extends State<LearnflexApp> {
   late final Future<SidecarLauncher> _sidecarLauncher = _startSidecar();
-  late final Future<SidecarClient> _sidecar = _sidecarLauncher.then(
-    (launcher) => launcher.client,
-  );
+  late final Future<SidecarClient> _sidecar = _sidecarLauncher.then((launcher) => launcher.client);
 
   Future<SidecarLauncher> _startSidecar() {
     final sidecar = SidecarLauncher.start();
@@ -124,18 +126,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
   final feed = <FeedItem>[];
   final feedScroll = ScrollController();
   final askText = TextEditingController();
-  String?
-  askAbout; // what the next question is about (selected words or a card)
+  String? askAbout; // what the next question is about (selected words or a card)
   bool chatting = false;
   // Shift+click picks words for "Ask about this", keyed like the overlay's wordKey.
-  final selectedWords =
-      <String, ({Cue cue, int line, int token, String word})>{};
+  final selectedWords = <String, ({Cue cue, int line, int token, String word})>{};
   final cardCache = <String, Map<String, dynamic>>{}; // '$sourceId:$cue:$word'
   StreamSubscription<Duration>? slowReplay;
   final askFocus = FocusNode();
   String? mediaId;
-  int rotate =
-      0; // clockwise degrees from the file's rotation tag (phone videos)
+  int rotate = 0; // clockwise degrees from the file's rotation tag (phone videos)
   Duration? resumeAt; // saved position offered after opening, until answered
   late final Timer saver;
   late final StreamSubscription<bool> pauses;
@@ -144,6 +143,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
   String? playError;
   Map<String, dynamic>? probe;
   bool errorDismissed = false;
+  Analysis? analysis; // the pre-watch analysis of the loaded target-language source
+  bool prewatch = false; // the pre-watch screen is up (after a file opens, until Start watching)
+  // Settings: pause when a line with an unknown word starts; speech-recognition model size.
+  bool pauseOnUnknown = false;
+  String whisperModel = 'small';
+  Speech? speech; // speech-recognition subtitles for the open file
+  int lastCue = -1; // the line playback was last in, to notice entering a new one
+  final postedCards = <int>{}; // analysis cards already in the feed as full cards
+  final postedOccurrences = <String>{}; // '$cardId:$cueIndex' already posted
+  late final StreamSubscription<Duration> cueWatch;
 
   NativePlayer get mpv => player.platform as NativePlayer;
 
@@ -172,6 +181,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
       if (!playing) savePosition();
     });
     errors = player.stream.error.listen(onPlayError);
+    cueWatch = player.stream.position.listen(onPosition);
+    widget.sidecar
+        .then((s) => s.send('GET', '/settings'))
+        .then((s) {
+          if (mounted) {
+            setState(() {
+              pauseOnUnknown = s['pause_on_unknown'] == true;
+              whisperModel = s['whisper_model'] as String;
+            });
+          }
+        })
+        .catchError((Object e) => debugPrint('settings: $e'));
     if (widget.initialPath != null) open(widget.initialPath!);
   }
 
@@ -181,7 +202,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
     saver.cancel();
     pauses.cancel();
     errors.cancel();
+    cueWatch.cancel();
     slowReplay?.cancel();
+    analysis?.close();
+    speech?.cancel();
+    speech?.dispose();
     savePosition();
     askFocus.dispose();
     feedScroll.dispose();
@@ -192,10 +217,19 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void open(String path) {
     savePosition();
-    player.open(Media(path));
+    analysis?.close();
+    speech?.cancel();
+    speech?.dispose();
+    player.open(Media(path), play: false); // the pre-watch screen comes first
     setLoop(null, null); // mpv keeps ab-loop across files
     setState(() {
       this.path = path;
+      analysis = null;
+      speech = null;
+      prewatch = true;
+      lastCue = -1;
+      postedCards.clear();
+      postedOccurrences.clear();
       sources = [];
       source = null;
       cues = [];
@@ -226,6 +260,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       final saved = Duration(milliseconds: media['last_position_ms'] as int);
       setState(() {
         mediaId = media['media_id'] as String;
+        speech = Speech(sidecar, mediaId!, onSpeechDone)..addListener(onSpeechProgress);
         if (saved > const Duration(seconds: 5)) resumeAt = saved;
         sources = (media['subtitle_sources'] as List).cast<SubSource>();
         offset = Duration(milliseconds: media['subtitle_offset_ms'] as int);
@@ -250,10 +285,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       'media_id': mediaId,
       for (final k in ['kind', 'locator', 'codec', 'lang']) k: s[k],
     });
-    return (
-      res['source_id'] as int,
-      [for (final c in res['cues'] as List) Cue.fromJson(c)],
-    );
+    return (res['source_id'] as int, [for (final c in res['cues'] as List) Cue.fromJson(c)]);
   }
 
   Future<void> selectNative(SubSource? s) async {
@@ -275,7 +307,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   Future<void> selectSource(SubSource? s) async {
     final path = this.path;
+    analysis?.close();
     setState(() {
+      analysis = null;
       source = s;
       cues = [];
       subtitleStatus = s == null ? null : 'Loading subtitles…';
@@ -287,10 +321,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
       setState(() {
         sourceId = id;
         cues = loaded;
-        subtitleStatus = loaded.isEmpty
-            ? 'No subtitle lines in this source'
-            : '${loaded.length} subtitle lines';
+        subtitleStatus = loaded.isEmpty ? 'No subtitle lines in this source' : '${loaded.length} subtitle lines';
       });
+      if (loaded.isNotEmpty) startAnalysis(id);
     } catch (e) {
       if (mounted && sameSource(source, s)) {
         setState(() => subtitleStatus = "Couldn't load subtitles: $e");
@@ -298,13 +331,113 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
+  Future<void> startAnalysis(int sourceId) async {
+    final a = Analysis(await widget.sidecar, sourceId);
+    if (!mounted || this.sourceId != sourceId) return a.close();
+    a.addListener(() {
+      if (mounted) setState(() {});
+    });
+    setState(() => analysis = a);
+    a.start();
+  }
+
+  /// A marker at every occurrence of every card whose word isn't known, at player time.
+  List<Marker> get markers {
+    final a = analysis;
+    if (a == null) return const [];
+    return [
+      for (final c in a.cards)
+        if (!a.isKnown(c['lemma'] as String))
+          for (final o in c['occurrences'] as List)
+            (
+              at: Duration(milliseconds: o['start_ms'] as int) + offset,
+              term: c['term'] as String,
+              expression: c['type'] != 'word',
+            ),
+    ];
+  }
+
+  /// Notices playback entering a line and posts the cards of its unknown words.
+  void onPosition(Duration p) {
+    final t = p - offset;
+    final i = lastStarted(cues, t);
+    if (i == lastCue) return;
+    lastCue = i;
+    if (i >= 0 && !prewatch && t < cues[i].end) reachLine(cues[i]);
+  }
+
+  /// First time a card's word is heard: the full card. Later occurrences: a "seen again" chip.
+  /// Each occurrence is posted once, so seeking back over a scene doesn't repeat it.
+  void reachLine(Cue cue) {
+    final a = analysis;
+    if (a == null) return;
+    final here = [
+      for (final c in a.cards)
+        if (!a.isKnown(c['lemma'] as String) && (c['occurrences'] as List).any((o) => o['cue_idx'] == cue.index)) c,
+    ];
+    if (here.isEmpty) return;
+    if (pauseOnUnknown && player.state.playing) player.pause();
+    final fresh = here.where((c) => postedOccurrences.add('${c['id']}:${cue.index}')).toList();
+    if (fresh.isEmpty) return;
+    changeFeed(() {
+      for (final c in fresh) {
+        feed.add(
+          postedCards.add(c['id'] as int)
+              ? CardItem(cue, c['term'] as String, card: c)
+              : SeenItem(cue, c['term'] as String),
+        );
+      }
+    });
+  }
+
+  /// New speech-recognition subtitles: list them and load them (which starts the analysis).
+  void onSpeechDone(SubSource s) {
+    if (!sources.any((x) => sameSource(x, s))) {
+      setState(() => sources = [...sources, s]);
+    }
+    selectSource(s);
+  }
+
+  void onSpeechProgress() {
+    final s = speech;
+    if (!mounted || s == null) return;
+    setState(() {
+      if (s.running) subtitleStatus = s.label;
+      if (s.error != null) subtitleStatus = 'Speech recognition: ${s.error}';
+    });
+  }
+
+  void setWhisperModel(String size) {
+    setState(() => whisperModel = size);
+    widget.sidecar
+        .then<void>((s) => s.send('PUT', '/settings', {'whisper_model': size}))
+        .catchError((Object e) => debugPrint('save setting failed: $e'));
+  }
+
+  void togglePauseOnUnknown() {
+    setState(() => pauseOnUnknown = !pauseOnUnknown);
+    widget.sidecar
+        .then<void>((s) => s.send('PUT', '/settings', {'pause_on_unknown': pauseOnUnknown}))
+        .catchError((Object e) => debugPrint('save setting failed: $e'));
+  }
+
+  void replayCue(Cue cue) {
+    player.seek(cue.start + offset);
+    player.play();
+  }
+
+  void answerQuiz(Map<String, dynamic> card, bool known) =>
+      analysis?.setStatus(card['lemma'] as String, known ? 'known' : 'unknown');
+
+  void startWatching() {
+    setState(() => prewatch = false);
+    player.play();
+  }
+
   Future<void> loadSubtitleFile() async {
     final file = await openFile(
       acceptedTypeGroups: const [
-        XTypeGroup(
-          label: 'Subtitles',
-          extensions: ['srt', 'vtt', 'ass', 'ssa', 'sub'],
-        ),
+        XTypeGroup(label: 'Subtitles', extensions: ['srt', 'vtt', 'ass', 'ssa', 'sub']),
         XTypeGroup(label: 'All files'),
       ],
     );
@@ -344,9 +477,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final finished = s.duration - s.position < const Duration(seconds: 10);
     final ms = finished ? 0 : s.position.inMilliseconds;
     widget.sidecar
-        .then<void>(
-          (c) => c.send('PUT', '/media/$id/position', {'position_ms': ms}),
-        )
+        .then<void>((c) => c.send('PUT', '/media/$id/position', {'position_ms': ms}))
         .catchError((Object e) => debugPrint('save position failed: $e'));
   }
 
@@ -356,9 +487,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   Future<void> toggleFullscreen() async {
-    await (fullscreen
-        ? defaultExitNativeFullscreen()
-        : defaultEnterNativeFullscreen());
+    await (fullscreen ? defaultExitNativeFullscreen() : defaultEnterNativeFullscreen());
     setState(() => fullscreen = !fullscreen);
   }
 
@@ -386,11 +515,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final id = mediaId;
     if (id == null) return;
     widget.sidecar
-        .then<void>(
-          (c) => c.send('PUT', '/media/$id/offset', {
-            'offset_ms': offset.inMilliseconds,
-          }),
-        )
+        .then<void>((c) => c.send('PUT', '/media/$id/offset', {'offset_ms': offset.inMilliseconds}))
         .catchError((Object e) => debugPrint('save offset failed: $e'));
   }
 
@@ -426,9 +551,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// Changes the feed and keeps it scrolled to the end, unless the reader scrolled up.
   void changeFeed(VoidCallback change) {
-    final stick =
-        !feedScroll.hasClients ||
-        feedScroll.position.pixels >= feedScroll.position.maxScrollExtent - 40;
+    final stick = !feedScroll.hasClients || feedScroll.position.pixels >= feedScroll.position.maxScrollExtent - 40;
     setState(change);
     if (stick) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -503,9 +626,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final about = askAbout;
     final answer = ChatItem('assistant', '', streaming: true);
     changeFeed(() {
-      feed.add(
-        ChatItem('user', about == null ? question : '$question\n($about)'),
-      );
+      feed.add(ChatItem('user', about == null ? question : '$question\n($about)'));
       feed.add(answer);
       askText.clear();
       askAbout = null;
@@ -513,9 +634,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     });
     try {
       if (id == null) {
-        throw StateError(
-          'The file is still being read; try again in a moment.',
-        );
+        throw StateError('The file is still being read; try again in a moment.');
       }
       final sidecar = await widget.sidecar;
       final position = player.state.position - offset; // cue time, as on screen
@@ -565,9 +684,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     player.pause();
     setState(() => panelOpen = true);
     // The box only exists after the next build if the panel was hidden.
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => askFocus.requestFocus(),
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) => askFocus.requestFocus());
   }
 
   /// Player shortcuts (SPEC › Keyboard shortcuts). Runs before the focus tree, so a
@@ -585,6 +702,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
       return true;
     }
     final repeat = e is KeyRepeatEvent;
+    if (prewatch) {
+      final next = analysis?.unanswered.firstOrNull;
+      final known = switch (key) {
+        LogicalKeyboardKey.keyK || LogicalKeyboardKey.arrowRight => true,
+        LogicalKeyboardKey.keyD || LogicalKeyboardKey.arrowLeft => false,
+        _ => null,
+      };
+      if (known == null || next == null || repeat) return false;
+      answerQuiz(next, known);
+      return true;
+    }
     final VoidCallback? action = switch (key) {
       LogicalKeyboardKey.arrowLeft => () => seekBy(const Duration(seconds: -5)),
       LogicalKeyboardKey.arrowRight => () => seekBy(const Duration(seconds: 5)),
@@ -632,15 +760,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       controller: controller,
                       controls: NoVideoControls,
                       // The app draws its own clickable subtitles (P1-8).
-                      subtitleViewConfiguration:
-                          const SubtitleViewConfiguration(visible: false),
+                      subtitleViewConfiguration: const SubtitleViewConfiguration(visible: false),
                     ),
                   )
                 : Center(
-                    child: FilledButton(
-                      onPressed: pick,
-                      child: const Text('Open video'),
-                    ),
+                    child: FilledButton(onPressed: pick, child: const Text('Open video')),
                   ),
           ),
           Positioned(
@@ -651,10 +775,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
               children: [
                 const GlassPanel(
                   radius: 22,
-                  child: CtlButton(
-                    label: 'Back to library',
-                    child: Icon(Icons.chevron_left_rounded),
-                  ),
+                  child: CtlButton(label: 'Back to library', child: Icon(Icons.chevron_left_rounded)),
                 ),
                 const SizedBox(width: 8),
                 GlassPanel(
@@ -674,11 +795,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       Text(
                         path?.split(RegExp(r'[/\\]')).last ?? 'No file open',
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
-                        ),
+                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: Colors.white),
                       ),
                       if (subtitleStatus != null)
                         Text(
@@ -704,16 +821,32 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   children: [
                     Text('Resume from ${clock(resumeAt!)}?'),
                     const SizedBox(width: 8),
-                    TextButton(
-                      onPressed: () => answerResume(true),
-                      child: const Text('Resume'),
-                    ),
+                    TextButton(onPressed: () => answerResume(true), child: const Text('Resume')),
                     CtlButton(
                       label: 'Start over',
                       onPressed: () => answerResume(false),
                       child: const Icon(Icons.close_rounded, size: 18),
                     ),
                   ],
+                ),
+              ),
+            ),
+          if (prewatch && path != null)
+            Positioned.fill(
+              left: 28,
+              right: besidePanel,
+              child: Center(
+                child: SingleChildScrollView(
+                  child: PreWatch(
+                    analysis: analysis,
+                    cues: cues,
+                    onAnswer: answerQuiz,
+                    onStart: startWatching,
+                    onSettings: openSettings,
+                    speech: speech,
+                    whisperModel: whisperModel,
+                    onWhisperModel: setWhisperModel,
+                  ),
                 ),
               ),
             ),
@@ -748,10 +881,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         children: [
                           TextButton.icon(
                             onPressed: askAboutSelection,
-                            icon: const Icon(
-                              Icons.chat_bubble_outline_rounded,
-                              size: 18,
-                            ),
+                            icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
                             label: const Text('Ask about this'),
                           ),
                           CtlButton(
@@ -763,16 +893,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       ),
                     ),
                   ),
-                SubtitleOverlay(
-                  player: player,
-                  cues: cues,
-                  native: showNative ? nativeCues : const [],
-                  nativeRtl: isRtl(nativeLang),
-                  offset: offset,
-                  blur: blur,
-                  selected: selectedWords.keys.toSet(),
-                  onWord: onWord,
-                ),
+                if (!prewatch) // the pre-watch panel would sit on top of the lines
+                  SubtitleOverlay(
+                    player: player,
+                    cues: cues,
+                    native: showNative ? nativeCues : const [],
+                    nativeRtl: isRtl(nativeLang),
+                    offset: offset,
+                    blur: blur,
+                    selected: selectedWords.keys.toSet(),
+                    onWord: onWord,
+                  ),
               ],
             ),
           ),
@@ -791,12 +922,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
               source: source,
               onSource: selectSource,
               onLoadFile: loadSubtitleFile,
+              onSpeech: speech == null || speech!.running ? null : () => speech!.start(),
               nativeSource: nativeSource,
               onNative: selectNative,
               blur: blur,
               onBlur: () => setState(() => blur = !blur),
               onReplay: replayLine,
               onReplaySlow: () => replayLine(slow: true),
+              markers: markers,
+              pauseOnUnknown: pauseOnUnknown,
+              onPauseOnUnknown: togglePauseOnUnknown,
             ),
           ),
           if (!panelOpen)
@@ -841,10 +976,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     Expanded(
                       child: feed.isEmpty
                           ? ListView(
-                              children: [
-                                DemoJob(sidecar: widget.sidecar),
-                                const SizedBox(height: 12),
-                                const Text(
+                              children: const [
+                                Text(
                                   'Click a word in the subtitles for its card, '
                                   'or ask anything below. Shift+click picks several words.',
                                   style: TextStyle(color: Tokens.muted),
@@ -855,12 +988,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
                               controller: feedScroll,
                               children: [
                                 for (final item in feed)
-                                  if (tab == 0 ||
-                                      (tab == 1) == (item is CardItem))
+                                  if (tab == 0 || (tab == 1) == (item is! ChatItem))
                                     Padding(
-                                      padding: const EdgeInsets.only(
-                                        bottom: 12,
-                                      ),
+                                      padding: const EdgeInsets.only(bottom: 12),
                                       child: switch (item) {
                                         CardItem() => WordCard(
                                           cue: item.cue,
@@ -868,12 +998,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                           card: item.card,
                                           error: item.error,
                                           nativeRtl: isRtl(nativeLang),
-                                          onReplay: () {
-                                            player.seek(
-                                              item.cue.start + offset,
-                                            );
-                                            player.play();
-                                          },
+                                          onReplay: () => replayCue(item.cue),
+                                          onKnown: item.card?['lemma'] is String
+                                              ? () => analysis?.setStatus(item.card!['lemma'] as String, 'known')
+                                              : null,
                                           onRetry: () => loadCard(
                                             item,
                                             sourceId!,
@@ -887,6 +1015,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                             ask();
                                           },
                                         ),
+                                        SeenItem() => SeenChip(item: item, onReplay: () => replayCue(item.cue)),
                                         ChatItem() => ChatBubble(item: item),
                                       },
                                     ),
@@ -952,10 +1081,7 @@ class PlaybackError extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              "Can't play this file",
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
-            ),
+            const Text("Can't play this file", style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
             const SizedBox(height: 6),
             Text(message, style: muted),
             const SizedBox(height: 16),
@@ -966,27 +1092,16 @@ class PlaybackError extends StatelessWidget {
               for (final s in streams ?? const []) Text(_stream(s)),
               if (p['error'] != null) ...[
                 const SizedBox(height: 8),
-                Text(
-                  'ffprobe: ${p['error']}',
-                  style: muted,
-                  maxLines: 4,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                Text('ffprobe: ${p['error']}', style: muted, maxLines: 4, overflow: TextOverflow.ellipsis),
               ],
             ],
             const SizedBox(height: 20),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                TextButton(
-                  onPressed: onDismiss,
-                  child: const Text('Keep watching'),
-                ),
+                TextButton(onPressed: onDismiss, child: const Text('Keep watching')),
                 const SizedBox(width: 8),
-                FilledButton(
-                  onPressed: onOpenOther,
-                  child: const Text('Open another file'),
-                ),
+                FilledButton(onPressed: onOpenOther, child: const Text('Open another file')),
               ],
             ),
           ],
@@ -1030,10 +1145,7 @@ class _DemoJobState extends State<DemoJob> {
     final running = progress != null && progress! < 1 && error == null;
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: .06),
-        borderRadius: BorderRadius.circular(20),
-      ),
+      decoration: BoxDecoration(color: Colors.white.withValues(alpha: .06), borderRadius: BorderRadius.circular(20)),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1051,8 +1163,7 @@ class _DemoJobState extends State<DemoJob> {
             LinearProgressIndicator(value: progress),
             Text('${(progress! * 100).round()}%', textAlign: TextAlign.end),
           ],
-          if (error != null)
-            Text(error!, style: const TextStyle(color: Colors.redAccent)),
+          if (error != null) Text(error!, style: const TextStyle(color: Colors.redAccent)),
         ],
       ),
     );

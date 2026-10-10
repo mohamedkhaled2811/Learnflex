@@ -53,7 +53,7 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 ## 2026-10-08 · Progress events (P0-6)
 
 - SSE, not WebSocket: one-way server-to-app is all jobs and chat need. The sidecar sends `StreamingResponse` with `text/event-stream`, one JSON object per `data:` line; the app reads them with `SidecarClient.events(path)` on plain `dart:io` `HttpClient` (no extra package).
-- `GET /demo/progress` and the "Run demo job" card are Phase 0 scaffolding only; remove them when the analysis job (P2-4) has real progress events.
+- `GET /demo/progress` and the "Run demo job" card were Phase 0 scaffolding; removed in P2-4.
 
 ## 2026-10-08 · Cinema Glass widgets (P0-7)
 
@@ -214,3 +214,84 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 - Once the window has drawn, GTK leaves its GLX context current on the platform thread, and NVIDIA then refuses to make an EGL context current there (`EGL_BAD_ACCESS`, 0x3002). Opening a file from the app (not from the command line) hit this. The patch releases GDK's context around mpv's EGL work in setup and teardown and restores it afterwards. Teardown on the platform thread skips deleting Flutter's texture name (it lives in the raster thread's context), a small leak per closed video.
 - Checked on an RTX 4060 Ti under X11: the log says `H/W rendering with isolated EGL context` and the 4K HEVC 10-bit row plays with the GPU's decoder in use, both from the command line and when opened 4 s after the window is up.
 - Drop the vendored copy when a media_kit_video release handles this.
+
+## 2026-10-08 · Candidate filter (P2-1)
+
+- `sidecar/candidates.py`: `tokenize(cues, lang)` runs spaCy over each cue and `select(tokens, lang, level, known)` returns the candidates in time order: `{lemma, term, zipf, cue, occurrences}`, each occurrence with character offsets into the cue's `text`.
+- Sound descriptions, songs and speaker labels are blanked with spaces before tokenizing (`subtitles.blank_non_dialogue`), not removed, so offsets still point into the displayed text.
+- spaCy model: `<lang>_core_web_sm`, then `<lang>_core_news_sm`, loaded without the parser. Only `en_core_web_sm` is installed (a `uv` dependency from its GitHub wheel); a language without a model gets `spacy.blank`, which has no lemmas or entities, so every surface form becomes its own lemma.
+- Dropped: stop words, anything not all letters (punctuation, numbers, "--"), parts of speech PROPN, INTJ, NUM, SYM, X, and entities PERSON, NORP, FAC, ORG, GPE, LOC. Proper nouns go too, because character names are often missed by NER.
+- Lemmas are lowercased. A lemma with Zipf 0 (wordfreq has never seen it) is dropped: in subtitles that is nearly always a typo, a name or a made-up word.
+- The thresholds and the cap of 150 are settings (`zipf_thresholds`, `candidate_cap`) with the spec's starting values. Tuning them from quiz results is left until there are quiz results to tune from.
+- Cap: the runtime (by cue index of the first occurrence) is cut into 10 parts; candidates are taken in turn from each part, rarest first, until the cap is reached. So a dense first act can't use up the whole budget.
+
+## 2026-10-08 · Expression pass (P2-2)
+
+- `sidecar/expressions.py` with the spec's prompt in `sidecar/prompts/expression_pass.txt`. `windows(cues)` makes runs of 40 cues starting every 35; `find(llm, window, profile)` asks the model for one window; `check(items, cues, known)` keeps only real ones.
+- The lines sent are `[index] text` with sound descriptions, songs and speaker labels blanked and line breaks flattened to spaces. Lines left empty are not sent.
+- Substring check: case-insensitive, and any run of whitespace in the expression matches any run in the line, because the model saw the line flattened. Text not in the line it names, or a line that doesn't exist, is dropped and logged.
+- Expressions are grouped by their lowercased text (so overlapping windows don't double them), then every cue containing that exact text becomes an occurrence; the first is the card's context. Inflected repeats ("pull it off" vs "pulled it off") are not matched.
+- Results have the same shape as word candidates plus `type`, so the card pass handles both alike. Word and expression candidates are not merged: "pulled" can have a word card and "pulled it off" an expression card.
+
+## 2026-10-08 · Card pass (P2-3)
+
+- In `sidecar/cards.py`, next to the single card: `items_for(candidates, cues)` builds the inputs (id `c<cue>-<n>`, n = the candidate's place in the list, so ids are unique per analysis), `batches(items, profile, context_length)` groups them and `card_batch(llm, batch, profile)` runs one group.
+- Batches hold at most 25 items. Size: the system prompt + each item's JSON at characters ÷ 4, plus 250 tokens per item for its card in the reply, must fit the `context_length` setting (default 8,192, which gives full batches of 25). With a small context batches shrink below 15 rather than overflow; one item always goes through.
+- A card the model returns for an id that wasn't sent is ignored. An id missing from the reply, or every id of a batch that failed as a whole (invalid after the fix-up retries, or a timeout), is retried alone through `single_card` up to 2 times, then logged and skipped. A non-output failure on a single item (server down, HTTP error) is raised, so the job stops instead of failing every remaining item.
+- `keep: false` cards come back as `None` so the job can record that the item is done and drop it.
+- `single_card` now raises `InvalidOutput` (a kind of `LLMError`) when the reply has no card for the id, so the pass can tell bad output from a dead server; `/cards/single` still answers 502.
+- Checked on the local Ollama: `llama3.1` returned all 5 cards of a batch in one call.
+
+## 2026-10-08 · Analysis job (P2-4)
+
+- `sidecar/analysis.py`. Order: word candidates once for the whole file, then window by window (the expression pass's 40-line windows): find the window's expressions, then make cards for the words and expressions whose first line falls in it (from that window's first line up to the next window's first line). So the first cards arrive after one expression call and one card batch instead of after the whole expression pass, and cards come in time order.
+- Cache key: SHA-256 of media id, subtitle content hash, target and native language, level, model, prompt version and profile id. `POST /analysis/start {source_id}` finds or creates the row; a `done` row is returned as is, anything else (running after a crash, failed, cancelled) is resumed.
+- Resume: migration `002_analysis_steps.sql` adds `analysis_steps (analysis_id, key, data)`. Saved as they finish: `words` (the candidate list, so a resumed run works on the same list even if known words changed meanwhile), `expr:<window>` (the model's validated output for that window) and `item:<id>` for every card item handled, kept or not, written in the same transaction as its cards. On restart everything saved is replayed without calling the model, so the job continues with the first unsaved batch. Item ids are numbered across the windows in a fixed order, so they're the same on every run.
+- A window whose expression output stays invalid after the retries is logged and saved as empty. Any other failure (server down, timeout on a single item) stops the job as `failed`; the next start resumes it.
+- Events (`GET /analysis/{id}/events`, SSE): `{"type": "progress", "step": "words" | "expressions" | "cards", "progress": 0–1, "cards": saved so far}`, `{"type": "cards", "cards": [...]}` with each newly saved batch, and a final `{"type": "status", "status": "done" | "failed" | "cancelled", "error"?}`. Someone connecting late gets the latest progress event first; cards saved before that come from `GET /analysis/{id}/cards`, which returns status, progress and every card with its occurrences (`cue_idx`, `start_ms` from the cues).
+- `POST /analysis/{id}/cancel` cancels the task, which drops the request in flight.
+- Cards store our term, lemma and type (word, or the expression pass's type), not the model's, so they match the candidate and the known-words table.
+- **Ceilings:** jobs run one request at a time (the `max_parallel_*` settings aren't used yet). Ollama's OpenAI endpoint can't set the context size and its default here is 4,096 tokens, while batches are sized for the 8,192 setting, so long batches can be cut off on Ollama. The spec's fix is the native `/api/chat` with `num_ctx`.
+- Checked with a real film's subtitles (2,278 lines, 150 word candidates) on Ollama `llama3.1`: `kill -9` of the sidecar mid-run, then a restart and start, left every saved row untouched and carried on from the next window and item.
+- **Model quality matters a lot here.** `llama3.1` (8B) marks almost every card `keep: false`, even "zucchini" for a B1 learner, so few cards survive, and its expression pass returns whole sentences, which pass the substring check because they are in the line. `gemma4:31b` gets both right (only "bit her on the ass" from the same lines, correct translations, cards kept) but needed about 6 minutes for two small calls on this machine.
+
+## 2026-10-08 · Pre-watch screen (P2-5)
+
+- A file now opens paused behind the pre-watch screen (`app/lib/prewatch.dart`), a glass panel centred beside the side panel. It is shown on every open, also when the analysis is already done, because it carries the estimate and Start watching. "Skip quiz" and "Start watching" both close it and start playback; Skip quiz only shows while there are questions left.
+- The app's side of the analysis is `Analysis` (`app/lib/analysis.dart`): it starts or resumes the job when the target-language subtitles have loaded, listens to the events before loading the saved cards (repeats are dropped by card id), and reloads once the job ends to catch anything saved while the stream was connecting. Opening another file or picking another subtitle source cancels the job; the next open resumes it.
+- Quiz: one card at a time in time order, the term and its first line with the term highlighted, no translation. "I know it" (K or →) and "I don't know" (D or ←) save `known` / `unknown` with `POST /words/status {lemma, status}`. Cards answered before (they come back with `status`) aren't asked again. Unanswered cards get no row: no status counts as unknown, so they still get markers. While the screen is up, the player's own shortcuts are off.
+- Comprehension estimate = 1 − (occurrences of rare content words not marked known) ÷ (all content words). "Content words" are the tokens the candidate filter keeps before the frequency test; "rare" means below the level's threshold (Zipf 0 excluded, as in the filter). Words more common than the threshold count as known, since the filter treats them that way too. The sidecar saves the counts with the word candidates (`analysis_steps` key `content`) and returns them in `GET /analysis/{id}/cards` as `comprehension: {total, unknown: {lemma: count}}`; the app recomputes as answers come in. Shown with one decimal, because one word moves it by hundredths of a percent in a full film.
+- With no target-language subtitles the screen says so; speech recognition (P2-8) will be offered there. With no model chosen, it shows the sidecar's message and an "Open Settings" button.
+- Checked on a virtual display with a film's subtitles and `llama3.1`: cards appear in the quiz while the analysis runs (81.x% for a B1 learner), and K, D and → save the right status.
+
+## 2026-10-08 · Timeline markers (P2-6)
+
+- One marker per occurrence of every card whose lemma isn't `known`, at the line's start plus the subtitle offset (player time). They come from the app's `Analysis`, so they appear as batches are saved and disappear as soon as a word is marked known.
+- Grouping (`app/lib/markers.dart`, tested): markers sorted by time; one joins the current group while it is less than 8 px right of the group's first marker, so no group is wider than 8 px. The group is drawn at the members' mean position. Recomputed for the bar's width on every rebuild.
+- Style: a word is a 3.5 px dot in `accentSoft`; an expression is a diamond in `expression` amber. A group of several is a bigger dot or diamond with the count inside (99+ at most), and it's a diamond only if every member is an expression. Markers sit on the track under the playhead.
+- Hover within 6 px of a marker shows the words (each once, at most 8, then "+n more") and the first time, in a label above the bar (an `OverlayPortal`, since the glass panel clips its children). The pointer becomes a hand.
+- Clicking within 6 px of a marker seeks to 2 s before the group's first line; anywhere else on the bar seeks there as before.
+
+## 2026-10-08 · Cards during playback (P2-7)
+
+- The player watches its position and notices when playback enters a new line (cue time, so the offset counts). If the line has occurrences of cards whose word isn't known, the first time a card is heard its full card goes into the Feed; later occurrences post a "Seen again · term · time" chip (click: replay that line). Each occurrence is posted once per opening of the file, so seeking back over a scene posts nothing new. Nothing is posted while the pre-watch screen is up.
+- Landing in the middle of a line after a seek counts as entering it; jumping over lines posts only the one you land in.
+- Auto-scroll is the Feed's existing rule: it follows new items unless you've scrolled up. The Cards tab shows cards and chips.
+- **Pause on unknown words** is a toggle on the control bar (hand icon, accent when on), saved as the sidecar setting `pause_on_unknown` (default off). When on, playback pauses on entering any line with an unknown word, also one already posted; Space resumes. It pauses at the first position update inside the line, a fraction of a second after its start.
+- Cards in the Feed (from the analysis or made on demand) get "I know this", which marks the lemma known: its markers disappear and it stops posting.
+- Clicking a word in the overlay still asks for an on-demand card even when the analysis has one for it; matching a clicked surface form to an analysis card (inflections, expressions) is left for later.
+- Marker hover labels near either end of the bar are anchored to that end, so they stay on screen.
+
+## 2026-10-08 · Speech-recognition subtitles (P2-8)
+
+- `sidecar/transcribe.py` with faster-whisper on the CPU (`int8`). No CUDA libraries are installed here, so the GPU isn't used; on this machine `small` does the 11 s JFK clip in about 2.5 s. GPU support would need the cuBLAS and cuDNN wheels (over 1 GB).
+- `av` is pinned below 14: faster-whisper 1.2.1 passes `metadata_errors` to `av.open`, which PyAV 14+ no longer accepts.
+- **Network:** the model for a size is downloaded from Hugging Face the first time that size is used (small ≈ 460 MB), into `<data-dir>/whisper`; the screen says "Downloading the speech model (first time only)". After that it loads with `local_files_only`, so there are no further requests, and Hugging Face telemetry is off. This is the one network call besides the LLM endpoint, and it only happens when the learner asks for speech recognition.
+- Model size is the setting `whisper_model` (small by default; medium, large-v3), picked next to the button.
+- `POST /transcribe {media_id}` starts it in the target language (or answers `done` with the source when this file, size and language were done before); `GET /transcribe/{media_id}/events` streams `{"step": "download" | "recognize", "progress", "seconds_left"}` and a final status whose `done` carries the new source; `POST /transcribe/{media_id}/cancel`. The time left is extrapolated from the time so far.
+- Cancelling can't stop the worker thread mid-window; it checks between segments and stops there. Checked: the sidecar is idle within a few seconds of cancelling, and nothing is stored.
+- Result: a subtitle source `kind: whisper`, `locator` = model size, cached by `whisper:<media_id>:<size>:<lang>`, cues with `words_json`. `/media/open` lists it, `/subtitles/load` reads it back (with `words`), and the app picks it by default after external and embedded text tracks.
+- Segments longer than 84 characters or 7 s are cut between words, recursively near the middle by characters, preferring a cut after a comma or full stop ("And so, my fellow Americans," / "ask not what your country can do for you.").
+- App: the pre-watch screen, when there are no target-language subtitles, offers "Make subtitles from the audio" with the size, then progress, time left and Cancel. The tracks menu has the same item. When it finishes, the new source loads and the analysis starts by itself. Subtitles are hidden while the pre-watch screen is up, since the panel can cover them.
+- Not done: markers on the exact word using the word timings. Markers sit at the line's start, as for other subtitles.
+- `tools/make_test_media.sh` now also makes `speech_jfk.mp4`. Checked in the app: speech → 3 lines with word timings → analysis → quiz.
