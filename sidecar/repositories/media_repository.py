@@ -1,0 +1,24 @@
+import time
+
+from sqlalchemy.orm import Session
+
+from database.tables import Media
+
+
+class MediaRepository:
+    def __init__(self, session: Session):
+        self.session = session
+
+    def get(self, media_id: str) -> Media | None:
+        return self.session.get(Media, media_id)
+
+    def save_opened(self, media_id: str, path: str, title: str) -> Media:
+        """The row for an opened file. Known content under a new name keeps its row and gets the new path."""
+        media = self.get(media_id)
+        if media is None:
+            media = Media(id=media_id, path=path, title=title, created_at=int(time.time() * 1000))
+            self.session.add(media)
+        else:
+            media.path = path
+        self.session.flush()
+        return media
