@@ -2,14 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import 'sidecar.dart';
+import 'core/sidecar/sidecar_client.dart';
 
 /// One subtitle source's pre-watch analysis: cards as the sidecar saves them, its progress,
 /// and the learner's word status. Starting it resumes an earlier run; a finished one just loads.
 class Analysis extends ChangeNotifier {
   Analysis(this.sidecar, this.sourceId);
 
-  final Sidecar sidecar;
+  final SidecarClient sidecar;
   final int sourceId;
   int? id;
   String status = 'starting'; // then running, done, failed or cancelled

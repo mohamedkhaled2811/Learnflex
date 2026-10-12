@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:learnflex/app_lifecycle.dart';
+import 'package:learnflex/core/di/injection.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
@@ -15,7 +17,7 @@ import 'markers.dart';
 import 'overlay.dart';
 import 'prewatch.dart';
 import 'settings_screen.dart';
-import 'sidecar.dart';
+import 'core/sidecar/sidecar_client.dart';
 import 'speech.dart';
 import 'subtitles.dart';
 import 'theme.dart';
@@ -40,22 +42,48 @@ const videoExtensions = [
   '3gp',
 ];
 
-void main(List<String> args) {
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
-  final sidecar = Sidecar.start();
-  sidecar.then(
-    (s) => debugPrint('Sidecar ready on port ${s.port}'),
-    onError: (Object e) => debugPrint('Sidecar failed: $e'),
-  );
+
+  await configureDependencies();
+
   runApp(
-    MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: cinemaGlassTheme(),
-      home: PlayerScreen(
-        sidecar: sidecar,
-        initialPath: args.isEmpty ? null : args.first,
-      ),
+    LearnflexApp(
+      initialPath: args.isEmpty ? null : args.first,
+      sidecar: sl<SidecarClient>(),
+    ),
+  );
+}
+
+class LearnflexApp extends StatefulWidget {
+  const LearnflexApp({super.key, this.initialPath, required this.sidecar});
+
+  final String? initialPath;
+  final SidecarClient sidecar;
+
+  @override
+  State<LearnflexApp> createState() => _LearnflexAppState();
+}
+
+class _LearnflexAppState extends State<LearnflexApp> {
+  @override
+  void dispose() {
+    unawaited(
+      appShutdown().catchError((Object error) {
+        debugPrint('App shutdown failed: $error');
+      }),
+    );
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    debugShowCheckedModeBanner: false,
+    theme: cinemaGlassTheme(),
+    home: PlayerScreen(
+      sidecar: widget.sidecar,
+      initialPath: widget.initialPath,
     ),
   );
 }
@@ -63,7 +91,7 @@ void main(List<String> args) {
 class PlayerScreen extends StatefulWidget {
   const PlayerScreen({super.key, required this.sidecar, this.initialPath});
 
-  final Future<Sidecar> sidecar;
+  final SidecarClient sidecar;
   final String? initialPath;
 
   @override
@@ -155,7 +183,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     errors = player.stream.error.listen(onPlayError);
     cueWatch = player.stream.position.listen(onPosition);
     widget.sidecar
-        .then((s) => s.send('GET', '/settings'))
+        .send('GET', '/settings')
         .then((s) {
           if (mounted) {
             setState(() {
@@ -226,7 +254,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// Tells the sidecar about the file and offers its saved position. Playback never waits for this.
   Future<void> register(String path) async {
     try {
-      final sidecar = await widget.sidecar;
+      final sidecar = widget.sidecar;
       final media = await sidecar.send('POST', '/media/open', {'path': path});
       if (!mounted || this.path != path) return;
       final saved = Duration(milliseconds: media['last_position_ms'] as int);
@@ -253,7 +281,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   Future<(int, List<Cue>)> fetchCues(SubSource s) async {
-    final sidecar = await widget.sidecar;
+    final sidecar = widget.sidecar;
     final res = await sidecar.send('POST', '/subtitles/load', {
       'media_id': mediaId,
       for (final k in ['kind', 'locator', 'codec', 'lang']) k: s[k],
@@ -303,14 +331,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
       });
       if (loaded.isNotEmpty) startAnalysis(id);
     } catch (e) {
-      if (mounted && sameSource(source, s)) {
+      if (mounted && this.path == path && sameSource(source, s)) {
         setState(() => subtitleStatus = "Couldn't load subtitles: $e");
       }
     }
   }
 
   Future<void> startAnalysis(int sourceId) async {
-    final a = Analysis(await widget.sidecar, sourceId);
+    final a = Analysis(widget.sidecar, sourceId);
     if (!mounted || this.sourceId != sourceId) return a.close();
     a.addListener(() {
       if (mounted) setState(() {});
@@ -391,19 +419,32 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void setWhisperModel(String size) {
     setState(() => whisperModel = size);
-    widget.sidecar
-        .then<void>((s) => s.send('PUT', '/settings', {'whisper_model': size}))
-        .catchError((Object e) => debugPrint('save setting failed: $e'));
+    _reportSidecarFailure(
+      widget.sidecar.send('PUT', '/settings', {'whisper_model': size}),
+      'save setting failed',
+    );
   }
 
   void togglePauseOnUnknown() {
     setState(() => pauseOnUnknown = !pauseOnUnknown);
-    widget.sidecar
-        .then<void>(
-          (s) =>
-              s.send('PUT', '/settings', {'pause_on_unknown': pauseOnUnknown}),
-        )
-        .catchError((Object e) => debugPrint('save setting failed: $e'));
+    _reportSidecarFailure(
+      widget.sidecar.send('PUT', '/settings', {
+        'pause_on_unknown': pauseOnUnknown,
+      }),
+      'save setting failed',
+    );
+  }
+
+  void _reportSidecarFailure(
+    Future<Map<String, dynamic>> request,
+    String action,
+  ) {
+    unawaited(
+      request.then<void>(
+        (_) {},
+        onError: (Object error) => debugPrint('$action: $error'),
+      ),
+    );
   }
 
   void replayCue(Cue cue) {
@@ -449,7 +490,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (path == null || playError != null || errorDismissed) return;
     setState(() => playError = text);
     try {
-      final sidecar = await widget.sidecar;
+      final sidecar = widget.sidecar;
       final info = await sidecar.send('POST', '/media/probe', {'path': path});
       if (mounted && this.path == path) setState(() => probe = info);
     } catch (e) {
@@ -464,11 +505,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (id == null || resumeAt != null || s.duration == Duration.zero) return;
     final finished = s.duration - s.position < const Duration(seconds: 10);
     final ms = finished ? 0 : s.position.inMilliseconds;
-    widget.sidecar
-        .then<void>(
-          (c) => c.send('PUT', '/media/$id/position', {'position_ms': ms}),
-        )
-        .catchError((Object e) => debugPrint('save position failed: $e'));
+    _reportSidecarFailure(
+      widget.sidecar.send('PUT', '/media/$id/position', {'position_ms': ms}),
+      'save position failed',
+    );
   }
 
   void answerResume(bool resume) {
@@ -506,13 +546,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
     });
     final id = mediaId;
     if (id == null) return;
-    widget.sidecar
-        .then<void>(
-          (c) => c.send('PUT', '/media/$id/offset', {
-            'offset_ms': offset.inMilliseconds,
-          }),
-        )
-        .catchError((Object e) => debugPrint('save offset failed: $e'));
+    _reportSidecarFailure(
+      widget.sidecar.send('PUT', '/media/$id/offset', {
+        'offset_ms': offset.inMilliseconds,
+      }),
+      'save offset failed',
+    );
   }
 
   /// R / S: back to the start of the line being heard (or the last one), optionally at 0.75×.
@@ -538,8 +577,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Future<void> openSettings() async {
     player.pause();
     try {
-      final sidecar = await widget.sidecar;
-      if (mounted) await showProviderSettings(context, sidecar);
+      if (mounted) await showProviderSettings(context, widget.sidecar);
     } catch (e) {
       debugPrint('settings: $e');
     }
@@ -586,8 +624,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Future<void> loadCard(CardItem item, int id, String key) async {
     setState(() => item.error = null);
     try {
-      final sidecar = await widget.sidecar;
-      final card = await sidecar.send('POST', '/cards/single', {
+      final card = await widget.sidecar.send('POST', '/cards/single', {
         'source_id': id,
         'cue_index': item.cue.index,
         'term': item.word,
@@ -638,7 +675,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           'The file is still being read; try again in a moment.',
         );
       }
-      final sidecar = await widget.sidecar;
+      final sidecar = widget.sidecar;
       final position = player.state.position - offset; // cue time, as on screen
       await for (final e in sidecar.events(
         '/chat',
@@ -1152,6 +1189,68 @@ class PlaybackError extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Phase 0 check that sidecar progress events reach the UI. Goes away with the real jobs.
+class DemoJob extends StatefulWidget {
+  const DemoJob({super.key, required this.sidecar});
+
+  final SidecarClient sidecar;
+
+  @override
+  State<DemoJob> createState() => _DemoJobState();
+}
+
+class _DemoJobState extends State<DemoJob> {
+  double? progress;
+  String? error;
+
+  Future<void> run() async {
+    setState(() {
+      progress = 0;
+      error = null;
+    });
+    try {
+      await for (final e in widget.sidecar.events('/demo/progress')) {
+        setState(() => progress = (e['progress'] as num).toDouble());
+      }
+    } catch (e) {
+      setState(() => error = '$e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final running = progress != null && progress! < 1 && error == null;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: .06),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          OutlinedButton(
+            onPressed: running ? null : run,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Tokens.text,
+              side: const BorderSide(color: Tokens.muted),
+            ),
+            child: const Text('Run demo job'),
+          ),
+          if (progress != null) ...[
+            const SizedBox(height: 8),
+            LinearProgressIndicator(value: progress),
+            Text('${(progress! * 100).round()}%', textAlign: TextAlign.end),
+          ],
+          if (error != null)
+            Text(error!, style: const TextStyle(color: Colors.redAccent)),
+        ],
       ),
     );
   }

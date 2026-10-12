@@ -52,7 +52,7 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 
 ## 2026-10-08 · Progress events (P0-6)
 
-- SSE, not WebSocket: one-way server-to-app is all jobs and chat need. The sidecar sends `StreamingResponse` with `text/event-stream`, one JSON object per `data:` line; the app reads them with `Sidecar.events(path)` on plain `dart:io` `HttpClient` (no extra package).
+- SSE, not WebSocket: one-way server-to-app is all jobs and chat need. The sidecar sends `StreamingResponse` with `text/event-stream`, one JSON object per `data:` line; the app reads them with `SidecarClient.events(path)` on plain `dart:io` `HttpClient` (no extra package).
 - `GET /demo/progress` and the "Run demo job" card were Phase 0 scaffolding; removed in P2-4.
 
 ## 2026-10-08 · Cinema Glass widgets (P0-7)
@@ -151,7 +151,7 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 - Learner until profiles exist (P3-1): target English, native Arabic, level B1 (`cards.DEFAULT_PROFILE`).
 - On-demand cards are cached in the app's memory per subtitle source, line and word, not in SQLite. The `cards` table needs an analysis row, and on-demand cards can join it when the analysis job exists (P2-4).
 - The card shows term, IPA, type/register/level tags (`word` and `neutral` hidden), the translation, meaning and explanation right to left in Noto Naskh Arabic, the example, the line with its time, and Replay line. Save, "I know this" and "Ask more" come with vocabulary (P3) and chat (P1-13).
-- Sidecar errors now reach the UI as FastAPI's `detail` text (`SidecarError`).
+- Sidecar errors now reach the UI as FastAPI's `detail` text (`SidecarException`).
 - Measured: about 5 s for a card with `llama3.1` on the local Ollama.
 
 ## 2026-10-08 · Chat context (P1-12)
@@ -192,6 +192,22 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 - Fix: the overlay lays out each line in its own direction, so a right-to-left subtitle line no longer comes out in reverse word order.
 - Impeller is turned off in the Linux runner (`fl_dart_project_set_enable_impeller(project, FALSE)`), so Flutter uses Skia, which media_kit's GL texture sharing is built for. On the virtual display EGL still isn't available (no GPU there), so whether the GPU path now works on a real Linux desktop, and whether 4K HDR plays smoothly, still has to be checked by eye on real hardware.
 - Not checked here: Windows and macOS builds, and smoothness on real hardware.
+
+## Failure vocabulary and error mapping
+
+- `ServerFailure` vs `NetworkFailure` is split by **"did the sidecar answer?"**, not by status class. Every non-2xx reply is a `ServerFailure` and keeps its code in `ServerFailure.status`, including 401 and 5xx; only a socket, DNS or timeout problem is a `NetworkFailure`. A 401 is an authentication failure to fix, a 500 is a bug to report, and neither is "the machine is offline" — lumping them into one network bucket is what made a 401 and a 500 indistinguishable at the UI.
+- `StartupFailure` covers everything that stops the sidecar from ever answering: it exited during startup, `/health` never returned, `sidecar/main.py` is missing, or `Process.start` itself failed. `ValidationFailure` is a payload that is not the JSON the app expects. `CacheFailure` and `CancelledFailure` have no producer yet; they are in the sealed set for the repository and job issues to use.
+- `toFailure` maps only errors with a reliable general classification; an unmapped error returns `null` so the caller can report it with its stack trace instead of disguising it as a network problem.
+- `toFailure` is idempotent: an input that is already a `Failure` passes through unchanged, so a boundary can map defensively without collapsing a `ServerFailure` into a `NetworkFailure`.
+- Equatable for value equality, with `ServerFailure` overriding `props` to include `status` — otherwise two failures with the same message but different status codes compare equal.
+- The contract's `Failure` snippet does not compile as written: `const ServerFailure({required this.status, required super.message})` cannot bind a named super parameter to a positional super constructor. All six constructors take a **named** `{required message}` for consistency instead.
+
+## Sidecar launcher and client
+
+- `SidecarLauncher` owns the process, port and token for the app lifetime. The app shares one `SidecarClient` built from that launcher; the client owns one reusable `dart:io` `HttpClient` with a 5-second connection timeout. The app-level lifecycle owner closes the client before stopping the launcher. The launcher still closes the process stdin so `--watch-stdin` can shut the sidecar down on EOF. UI screens and dependency-reset code do not own or close the shared client.
+- Non-streaming `send` has no global request deadline. A blanket 30-second limit would cut off valid sidecar operations whose own budgets are longer: the LLM test allows 60 seconds, LLM analysis/card requests allow up to 120 seconds, and subtitle extraction allows up to 600 seconds. Keep the 5-second connection timeout; long operations use their own deadlines or job/event APIs. The request-scoped timeout cleanup remains available when a specific operation has an explicit deadline.
+- Startup health polling has one 30-second total budget covering connection attempts, each health response and its body, and retry delays. Each `/health` attempt receives only the remaining startup time.
+- SSE `events` has no idle/read timeout because a quiet stream is valid. Cancelling its subscription stops and discards that response connection while keeping the shared client available for other calls. Closing the entire client is reserved for app shutdown.
 
 ## GPU video on Linux
 

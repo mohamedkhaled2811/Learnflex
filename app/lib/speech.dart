@@ -2,14 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import 'sidecar.dart';
+import 'core/sidecar/sidecar_client.dart';
 
 /// Speech-recognition subtitles for one file: started on request, with progress, time left and
 /// cancel. [onDone] gets the new subtitle source ({kind: whisper, …}) to load.
 class Speech extends ChangeNotifier {
   Speech(this.sidecar, this.mediaId, this.onDone);
 
-  final Sidecar sidecar;
+  final SidecarClient sidecar;
   final String mediaId;
   final void Function(Map<String, dynamic> source) onDone;
   bool running = false;
