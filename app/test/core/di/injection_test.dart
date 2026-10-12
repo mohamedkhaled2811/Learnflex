@@ -4,8 +4,6 @@ import 'package:get_it/get_it.dart';
 import 'package:learnflex/core/di/injection.dart';
 
 void main() {
-  setUp(configureDependencies);
-
   tearDown(resetDependencies);
 
   test('sl is the shared GetIt instance', () {
@@ -21,4 +19,5 @@ void main() {
 
     expect(sl.isRegistered<int>(), isFalse);
   });
+
 }

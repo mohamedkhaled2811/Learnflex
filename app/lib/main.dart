@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:learnflex/app_lifecycle.dart';
+import 'package:learnflex/core/di/injection.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
@@ -16,7 +18,6 @@ import 'overlay.dart';
 import 'prewatch.dart';
 import 'settings_screen.dart';
 import 'core/sidecar/sidecar_client.dart';
-import 'core/sidecar/sidecar_launcher.dart';
 import 'speech.dart';
 import 'subtitles.dart';
 import 'theme.dart';
@@ -41,63 +42,56 @@ const videoExtensions = [
   '3gp',
 ];
 
-void main(List<String> args) {
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
-  runApp(LearnflexApp(initialPath: args.isEmpty ? null : args.first));
+
+  await configureDependencies();
+
+  runApp(
+    LearnflexApp(
+      initialPath: args.isEmpty ? null : args.first,
+      sidecar: sl<SidecarClient>(),
+    ),
+  );
 }
 
 class LearnflexApp extends StatefulWidget {
-  const LearnflexApp({super.key, this.initialPath});
+  const LearnflexApp({super.key, this.initialPath, required this.sidecar});
 
   final String? initialPath;
+  final SidecarClient sidecar;
 
   @override
   State<LearnflexApp> createState() => _LearnflexAppState();
 }
 
 class _LearnflexAppState extends State<LearnflexApp> {
-  late final Future<SidecarLauncher> _sidecarLauncher = _startSidecar();
-  late final Future<SidecarClient> _sidecar = _sidecarLauncher.then((launcher) => launcher.client);
-
-  Future<SidecarLauncher> _startSidecar() {
-    final sidecar = SidecarLauncher.start();
-    unawaited(
-      sidecar.then<void>(
-        (launcher) => debugPrint('Sidecar ready on port ${launcher.port}'),
-        onError: (Object error) => debugPrint('Sidecar failed: $error'),
-      ),
-    );
-    return sidecar;
-  }
-
   @override
   void dispose() {
-    unawaited(_disposeSidecar());
+    unawaited(
+      appShutdown().catchError((Object error) {
+        debugPrint('App shutdown failed: $error');
+      }),
+    );
     super.dispose();
-  }
-
-  Future<void> _disposeSidecar() async {
-    try {
-      final launcher = await _sidecarLauncher;
-      await launcher.stop();
-    } catch (_) {
-      // Startup failures are already reported by [_startSidecar].
-    }
   }
 
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
     theme: cinemaGlassTheme(),
-    home: PlayerScreen(sidecar: _sidecar, initialPath: widget.initialPath),
+    home: PlayerScreen(
+      sidecar: widget.sidecar,
+      initialPath: widget.initialPath,
+    ),
   );
 }
 
 class PlayerScreen extends StatefulWidget {
   const PlayerScreen({super.key, required this.sidecar, this.initialPath});
 
-  final Future<SidecarClient> sidecar;
+  final SidecarClient sidecar;
   final String? initialPath;
 
   @override
@@ -126,15 +120,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
   final feed = <FeedItem>[];
   final feedScroll = ScrollController();
   final askText = TextEditingController();
-  String? askAbout; // what the next question is about (selected words or a card)
+  String?
+  askAbout; // what the next question is about (selected words or a card)
   bool chatting = false;
   // Shift+click picks words for "Ask about this", keyed like the overlay's wordKey.
-  final selectedWords = <String, ({Cue cue, int line, int token, String word})>{};
+  final selectedWords =
+      <String, ({Cue cue, int line, int token, String word})>{};
   final cardCache = <String, Map<String, dynamic>>{}; // '$sourceId:$cue:$word'
   StreamSubscription<Duration>? slowReplay;
   final askFocus = FocusNode();
   String? mediaId;
-  int rotate = 0; // clockwise degrees from the file's rotation tag (phone videos)
+  int rotate =
+      0; // clockwise degrees from the file's rotation tag (phone videos)
   Duration? resumeAt; // saved position offered after opening, until answered
   late final Timer saver;
   late final StreamSubscription<bool> pauses;
@@ -143,14 +140,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
   String? playError;
   Map<String, dynamic>? probe;
   bool errorDismissed = false;
-  Analysis? analysis; // the pre-watch analysis of the loaded target-language source
+  Analysis?
+  analysis; // the pre-watch analysis of the loaded target-language source
   bool prewatch = false; // the pre-watch screen is up (after a file opens, until Start watching)
   // Settings: pause when a line with an unknown word starts; speech-recognition model size.
   bool pauseOnUnknown = false;
   String whisperModel = 'small';
   Speech? speech; // speech-recognition subtitles for the open file
-  int lastCue = -1; // the line playback was last in, to notice entering a new one
-  final postedCards = <int>{}; // analysis cards already in the feed as full cards
+  int lastCue =
+      -1; // the line playback was last in, to notice entering a new one
+  final postedCards =
+      <int>{}; // analysis cards already in the feed as full cards
   final postedOccurrences = <String>{}; // '$cardId:$cueIndex' already posted
   late final StreamSubscription<Duration> cueWatch;
 
@@ -183,7 +183,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     errors = player.stream.error.listen(onPlayError);
     cueWatch = player.stream.position.listen(onPosition);
     widget.sidecar
-        .then((s) => s.send('GET', '/settings'))
+        .send('GET', '/settings')
         .then((s) {
           if (mounted) {
             setState(() {
@@ -254,13 +254,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// Tells the sidecar about the file and offers its saved position. Playback never waits for this.
   Future<void> register(String path) async {
     try {
-      final sidecar = await widget.sidecar;
+      final sidecar = widget.sidecar;
       final media = await sidecar.send('POST', '/media/open', {'path': path});
       if (!mounted || this.path != path) return;
       final saved = Duration(milliseconds: media['last_position_ms'] as int);
       setState(() {
         mediaId = media['media_id'] as String;
-        speech = Speech(sidecar, mediaId!, onSpeechDone)..addListener(onSpeechProgress);
+        speech = Speech(sidecar, mediaId!, onSpeechDone)
+          ..addListener(onSpeechProgress);
         if (saved > const Duration(seconds: 5)) resumeAt = saved;
         sources = (media['subtitle_sources'] as List).cast<SubSource>();
         offset = Duration(milliseconds: media['subtitle_offset_ms'] as int);
@@ -280,12 +281,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   Future<(int, List<Cue>)> fetchCues(SubSource s) async {
-    final sidecar = await widget.sidecar;
+    final sidecar = widget.sidecar;
     final res = await sidecar.send('POST', '/subtitles/load', {
       'media_id': mediaId,
       for (final k in ['kind', 'locator', 'codec', 'lang']) k: s[k],
     });
-    return (res['source_id'] as int, [for (final c in res['cues'] as List) Cue.fromJson(c)]);
+    return (
+      res['source_id'] as int,
+      [for (final c in res['cues'] as List) Cue.fromJson(c)],
+    );
   }
 
   Future<void> selectNative(SubSource? s) async {
@@ -321,18 +325,20 @@ class _PlayerScreenState extends State<PlayerScreen> {
       setState(() {
         sourceId = id;
         cues = loaded;
-        subtitleStatus = loaded.isEmpty ? 'No subtitle lines in this source' : '${loaded.length} subtitle lines';
+        subtitleStatus = loaded.isEmpty
+            ? 'No subtitle lines in this source'
+            : '${loaded.length} subtitle lines';
       });
       if (loaded.isNotEmpty) startAnalysis(id);
     } catch (e) {
-      if (mounted && sameSource(source, s)) {
+      if (mounted && this.path == path && sameSource(source, s)) {
         setState(() => subtitleStatus = "Couldn't load subtitles: $e");
       }
     }
   }
 
   Future<void> startAnalysis(int sourceId) async {
-    final a = Analysis(await widget.sidecar, sourceId);
+    final a = Analysis(widget.sidecar, sourceId);
     if (!mounted || this.sourceId != sourceId) return a.close();
     a.addListener(() {
       if (mounted) setState(() {});
@@ -373,11 +379,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (a == null) return;
     final here = [
       for (final c in a.cards)
-        if (!a.isKnown(c['lemma'] as String) && (c['occurrences'] as List).any((o) => o['cue_idx'] == cue.index)) c,
+        if (!a.isKnown(c['lemma'] as String) &&
+            (c['occurrences'] as List).any((o) => o['cue_idx'] == cue.index))
+          c,
     ];
     if (here.isEmpty) return;
     if (pauseOnUnknown && player.state.playing) player.pause();
-    final fresh = here.where((c) => postedOccurrences.add('${c['id']}:${cue.index}')).toList();
+    final fresh = here
+        .where((c) => postedOccurrences.add('${c['id']}:${cue.index}'))
+        .toList();
     if (fresh.isEmpty) return;
     changeFeed(() {
       for (final c in fresh) {
@@ -409,16 +419,32 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void setWhisperModel(String size) {
     setState(() => whisperModel = size);
-    widget.sidecar
-        .then<void>((s) => s.send('PUT', '/settings', {'whisper_model': size}))
-        .catchError((Object e) => debugPrint('save setting failed: $e'));
+    _reportSidecarFailure(
+      widget.sidecar.send('PUT', '/settings', {'whisper_model': size}),
+      'save setting failed',
+    );
   }
 
   void togglePauseOnUnknown() {
     setState(() => pauseOnUnknown = !pauseOnUnknown);
-    widget.sidecar
-        .then<void>((s) => s.send('PUT', '/settings', {'pause_on_unknown': pauseOnUnknown}))
-        .catchError((Object e) => debugPrint('save setting failed: $e'));
+    _reportSidecarFailure(
+      widget.sidecar.send('PUT', '/settings', {
+        'pause_on_unknown': pauseOnUnknown,
+      }),
+      'save setting failed',
+    );
+  }
+
+  void _reportSidecarFailure(
+    Future<Map<String, dynamic>> request,
+    String action,
+  ) {
+    unawaited(
+      request.then<void>(
+        (_) {},
+        onError: (Object error) => debugPrint('$action: $error'),
+      ),
+    );
   }
 
   void replayCue(Cue cue) {
@@ -437,7 +463,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Future<void> loadSubtitleFile() async {
     final file = await openFile(
       acceptedTypeGroups: const [
-        XTypeGroup(label: 'Subtitles', extensions: ['srt', 'vtt', 'ass', 'ssa', 'sub']),
+        XTypeGroup(
+          label: 'Subtitles',
+          extensions: ['srt', 'vtt', 'ass', 'ssa', 'sub'],
+        ),
         XTypeGroup(label: 'All files'),
       ],
     );
@@ -461,7 +490,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (path == null || playError != null || errorDismissed) return;
     setState(() => playError = text);
     try {
-      final sidecar = await widget.sidecar;
+      final sidecar = widget.sidecar;
       final info = await sidecar.send('POST', '/media/probe', {'path': path});
       if (mounted && this.path == path) setState(() => probe = info);
     } catch (e) {
@@ -476,9 +505,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (id == null || resumeAt != null || s.duration == Duration.zero) return;
     final finished = s.duration - s.position < const Duration(seconds: 10);
     final ms = finished ? 0 : s.position.inMilliseconds;
-    widget.sidecar
-        .then<void>((c) => c.send('PUT', '/media/$id/position', {'position_ms': ms}))
-        .catchError((Object e) => debugPrint('save position failed: $e'));
+    _reportSidecarFailure(
+      widget.sidecar.send('PUT', '/media/$id/position', {'position_ms': ms}),
+      'save position failed',
+    );
   }
 
   void answerResume(bool resume) {
@@ -487,7 +517,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   Future<void> toggleFullscreen() async {
-    await (fullscreen ? defaultExitNativeFullscreen() : defaultEnterNativeFullscreen());
+    await (fullscreen
+        ? defaultExitNativeFullscreen()
+        : defaultEnterNativeFullscreen());
     setState(() => fullscreen = !fullscreen);
   }
 
@@ -514,9 +546,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
     });
     final id = mediaId;
     if (id == null) return;
-    widget.sidecar
-        .then<void>((c) => c.send('PUT', '/media/$id/offset', {'offset_ms': offset.inMilliseconds}))
-        .catchError((Object e) => debugPrint('save offset failed: $e'));
+    _reportSidecarFailure(
+      widget.sidecar.send('PUT', '/media/$id/offset', {
+        'offset_ms': offset.inMilliseconds,
+      }),
+      'save offset failed',
+    );
   }
 
   /// R / S: back to the start of the line being heard (or the last one), optionally at 0.75×.
@@ -542,8 +577,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Future<void> openSettings() async {
     player.pause();
     try {
-      final sidecar = await widget.sidecar;
-      if (mounted) await showProviderSettings(context, sidecar);
+      if (mounted) await showProviderSettings(context, widget.sidecar);
     } catch (e) {
       debugPrint('settings: $e');
     }
@@ -551,7 +585,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// Changes the feed and keeps it scrolled to the end, unless the reader scrolled up.
   void changeFeed(VoidCallback change) {
-    final stick = !feedScroll.hasClients || feedScroll.position.pixels >= feedScroll.position.maxScrollExtent - 40;
+    final stick =
+        !feedScroll.hasClients ||
+        feedScroll.position.pixels >= feedScroll.position.maxScrollExtent - 40;
     setState(change);
     if (stick) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -588,8 +624,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Future<void> loadCard(CardItem item, int id, String key) async {
     setState(() => item.error = null);
     try {
-      final sidecar = await widget.sidecar;
-      final card = await sidecar.send('POST', '/cards/single', {
+      final card = await widget.sidecar.send('POST', '/cards/single', {
         'source_id': id,
         'cue_index': item.cue.index,
         'term': item.word,
@@ -626,7 +661,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final about = askAbout;
     final answer = ChatItem('assistant', '', streaming: true);
     changeFeed(() {
-      feed.add(ChatItem('user', about == null ? question : '$question\n($about)'));
+      feed.add(
+        ChatItem('user', about == null ? question : '$question\n($about)'),
+      );
       feed.add(answer);
       askText.clear();
       askAbout = null;
@@ -634,9 +671,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
     });
     try {
       if (id == null) {
-        throw StateError('The file is still being read; try again in a moment.');
+        throw StateError(
+          'The file is still being read; try again in a moment.',
+        );
       }
-      final sidecar = await widget.sidecar;
+      final sidecar = widget.sidecar;
       final position = player.state.position - offset; // cue time, as on screen
       await for (final e in sidecar.events(
         '/chat',
@@ -684,7 +723,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
     player.pause();
     setState(() => panelOpen = true);
     // The box only exists after the next build if the panel was hidden.
-    WidgetsBinding.instance.addPostFrameCallback((_) => askFocus.requestFocus());
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => askFocus.requestFocus(),
+    );
   }
 
   /// Player shortcuts (SPEC › Keyboard shortcuts). Runs before the focus tree, so a
@@ -760,11 +801,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       controller: controller,
                       controls: NoVideoControls,
                       // The app draws its own clickable subtitles (P1-8).
-                      subtitleViewConfiguration: const SubtitleViewConfiguration(visible: false),
+                      subtitleViewConfiguration:
+                          const SubtitleViewConfiguration(visible: false),
                     ),
                   )
                 : Center(
-                    child: FilledButton(onPressed: pick, child: const Text('Open video')),
+                    child: FilledButton(
+                      onPressed: pick,
+                      child: const Text('Open video'),
+                    ),
                   ),
           ),
           Positioned(
@@ -775,7 +820,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
               children: [
                 const GlassPanel(
                   radius: 22,
-                  child: CtlButton(label: 'Back to library', child: Icon(Icons.chevron_left_rounded)),
+                  child: CtlButton(
+                    label: 'Back to library',
+                    child: Icon(Icons.chevron_left_rounded),
+                  ),
                 ),
                 const SizedBox(width: 8),
                 GlassPanel(
@@ -795,7 +843,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       Text(
                         path?.split(RegExp(r'[/\\]')).last ?? 'No file open',
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: Colors.white),
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
                       ),
                       if (subtitleStatus != null)
                         Text(
@@ -821,7 +873,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   children: [
                     Text('Resume from ${clock(resumeAt!)}?'),
                     const SizedBox(width: 8),
-                    TextButton(onPressed: () => answerResume(true), child: const Text('Resume')),
+                    TextButton(
+                      onPressed: () => answerResume(true),
+                      child: const Text('Resume'),
+                    ),
                     CtlButton(
                       label: 'Start over',
                       onPressed: () => answerResume(false),
@@ -881,7 +936,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         children: [
                           TextButton.icon(
                             onPressed: askAboutSelection,
-                            icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+                            icon: const Icon(
+                              Icons.chat_bubble_outline_rounded,
+                              size: 18,
+                            ),
                             label: const Text('Ask about this'),
                           ),
                           CtlButton(
@@ -922,7 +980,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
               source: source,
               onSource: selectSource,
               onLoadFile: loadSubtitleFile,
-              onSpeech: speech == null || speech!.running ? null : () => speech!.start(),
+              onSpeech: speech == null || speech!.running
+                  ? null
+                  : () => speech!.start(),
               nativeSource: nativeSource,
               onNative: selectNative,
               blur: blur,
@@ -988,9 +1048,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
                               controller: feedScroll,
                               children: [
                                 for (final item in feed)
-                                  if (tab == 0 || (tab == 1) == (item is! ChatItem))
+                                  if (tab == 0 ||
+                                      (tab == 1) == (item is! ChatItem))
                                     Padding(
-                                      padding: const EdgeInsets.only(bottom: 12),
+                                      padding: const EdgeInsets.only(
+                                        bottom: 12,
+                                      ),
                                       child: switch (item) {
                                         CardItem() => WordCard(
                                           cue: item.cue,
@@ -1000,7 +1063,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                           nativeRtl: isRtl(nativeLang),
                                           onReplay: () => replayCue(item.cue),
                                           onKnown: item.card?['lemma'] is String
-                                              ? () => analysis?.setStatus(item.card!['lemma'] as String, 'known')
+                                              ? () => analysis?.setStatus(
+                                                  item.card!['lemma'] as String,
+                                                  'known',
+                                                )
                                               : null,
                                           onRetry: () => loadCard(
                                             item,
@@ -1015,7 +1081,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                             ask();
                                           },
                                         ),
-                                        SeenItem() => SeenChip(item: item, onReplay: () => replayCue(item.cue)),
+                                        SeenItem() => SeenChip(
+                                          item: item,
+                                          onReplay: () => replayCue(item.cue),
+                                        ),
                                         ChatItem() => ChatBubble(item: item),
                                       },
                                     ),
@@ -1081,7 +1150,10 @@ class PlaybackError extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text("Can't play this file", style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+            const Text(
+              "Can't play this file",
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+            ),
             const SizedBox(height: 6),
             Text(message, style: muted),
             const SizedBox(height: 16),
@@ -1092,16 +1164,27 @@ class PlaybackError extends StatelessWidget {
               for (final s in streams ?? const []) Text(_stream(s)),
               if (p['error'] != null) ...[
                 const SizedBox(height: 8),
-                Text('ffprobe: ${p['error']}', style: muted, maxLines: 4, overflow: TextOverflow.ellipsis),
+                Text(
+                  'ffprobe: ${p['error']}',
+                  style: muted,
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ],
             ],
             const SizedBox(height: 20),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                TextButton(onPressed: onDismiss, child: const Text('Keep watching')),
+                TextButton(
+                  onPressed: onDismiss,
+                  child: const Text('Keep watching'),
+                ),
                 const SizedBox(width: 8),
-                FilledButton(onPressed: onOpenOther, child: const Text('Open another file')),
+                FilledButton(
+                  onPressed: onOpenOther,
+                  child: const Text('Open another file'),
+                ),
               ],
             ),
           ],
@@ -1115,7 +1198,7 @@ class PlaybackError extends StatelessWidget {
 class DemoJob extends StatefulWidget {
   const DemoJob({super.key, required this.sidecar});
 
-  final Future<SidecarClient> sidecar;
+  final SidecarClient sidecar;
 
   @override
   State<DemoJob> createState() => _DemoJobState();
@@ -1131,8 +1214,7 @@ class _DemoJobState extends State<DemoJob> {
       error = null;
     });
     try {
-      final sidecar = await widget.sidecar;
-      await for (final e in sidecar.events('/demo/progress')) {
+      await for (final e in widget.sidecar.events('/demo/progress')) {
         setState(() => progress = (e['progress'] as num).toDouble());
       }
     } catch (e) {
@@ -1145,7 +1227,10 @@ class _DemoJobState extends State<DemoJob> {
     final running = progress != null && progress! < 1 && error == null;
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white.withValues(alpha: .06), borderRadius: BorderRadius.circular(20)),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: .06),
+        borderRadius: BorderRadius.circular(20),
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1163,7 +1248,8 @@ class _DemoJobState extends State<DemoJob> {
             LinearProgressIndicator(value: progress),
             Text('${(progress! * 100).round()}%', textAlign: TextAlign.end),
           ],
-          if (error != null) Text(error!, style: const TextStyle(color: Colors.redAccent)),
+          if (error != null)
+            Text(error!, style: const TextStyle(color: Colors.redAccent)),
         ],
       ),
     );

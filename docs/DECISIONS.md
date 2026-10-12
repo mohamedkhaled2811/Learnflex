@@ -204,8 +204,10 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 
 ## Sidecar launcher and client
 
-- `SidecarLauncher` owns the process, port and token for the app lifetime. The app shares one lightweight `SidecarClient` built from that launcher; the client does not own process state or a reusable `HttpClient`.
-- Each `send`, `events` and health-check operation creates and closes its own `HttpClient`. Reusing a client connection pool and its disposal policy are deferred to ARCH-005.
+- `SidecarLauncher` owns the process, port and token for the app lifetime. The app shares one `SidecarClient` built from that launcher; the client owns one reusable `dart:io` `HttpClient` with a 5-second connection timeout. The app-level lifecycle owner closes the client before stopping the launcher. The launcher still closes the process stdin so `--watch-stdin` can shut the sidecar down on EOF. UI screens and dependency-reset code do not own or close the shared client.
+- Non-streaming `send` has no global request deadline. A blanket 30-second limit would cut off valid sidecar operations whose own budgets are longer: the LLM test allows 60 seconds, LLM analysis/card requests allow up to 120 seconds, and subtitle extraction allows up to 600 seconds. Keep the 5-second connection timeout; long operations use their own deadlines or job/event APIs. The request-scoped timeout cleanup remains available when a specific operation has an explicit deadline.
+- Startup health polling has one 30-second total budget covering connection attempts, each health response and its body, and retry delays. Each `/health` attempt receives only the remaining startup time.
+- SSE `events` has no idle/read timeout because a quiet stream is valid. Cancelling its subscription stops and discards that response connection while keeping the shared client available for other calls. Closing the entire client is reserved for app shutdown.
 
 ## GPU video on Linux
 
