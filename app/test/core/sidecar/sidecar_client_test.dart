@@ -19,6 +19,7 @@ void main() {
     late Completer<void> holdHealthResponseOpen;
     late Completer<void> eventReceived;
     late Completer<void> holdEventsOpen;
+    late List<int?> okRemotePorts;
 
     setUp(() async {
       bodyStarted = Completer<void>();
@@ -29,6 +30,7 @@ void main() {
       holdHealthResponseOpen = Completer<void>();
       eventReceived = Completer<void>();
       holdEventsOpen = Completer<void>();
+      okRemotePorts = <int?>[];
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       client = SidecarClient(
         server.port,
@@ -74,6 +76,28 @@ void main() {
           return;
         }
 
+        if (request.uri.path == '/events-multi') {
+          request.response.headers.contentType = ContentType(
+            'text',
+            'event-stream',
+          );
+          request.response.headers.chunkedTransferEncoding = true;
+          request.response.bufferOutput = false;
+          // An SSE comment and `event:` line carry no payload, and the second
+          // record is written in two pieces, so a decoder that read whole
+          // chunks would drop or truncate it.
+          request.response.add(utf8.encode(': keep-alive\n\n'));
+          request.response.add(utf8.encode('event: progress\n'));
+          request.response.add(utf8.encode('data: {"tick":1}\n\n'));
+          await request.response.flush();
+          request.response.add(utf8.encode('data: {"ti'));
+          await request.response.flush();
+          request.response.add(utf8.encode('ck":2}\n\n'));
+          await request.response.close();
+          return;
+        }
+
+        okRemotePorts.add(request.connectionInfo?.remotePort);
         request.response.headers.contentType = ContentType.json;
         request.response.write('{"ok":true}');
         await request.response.close();
@@ -153,6 +177,45 @@ void main() {
       await healthBodyStarted.future;
       await healthCheck;
       expect(await client.send('GET', '/ok'), {'ok': true});
+    });
+
+    test('reuses one connection for sequential sends', () async {
+      final reused = SidecarClient(server.port, 'test-token');
+      addTearDown(reused.close);
+
+      expect(await reused.send('GET', '/ok'), {'ok': true});
+      expect(await reused.send('GET', '/ok'), {'ok': true});
+      expect(await reused.send('GET', '/ok'), {'ok': true});
+
+      // A remote port identifies the client half of one TCP connection, so
+      // three requests from one port travelled on one connection. A client that
+      // built and closed an HttpClient per request cannot produce that.
+      expect(okRemotePorts, hasLength(3));
+      expect(okRemotePorts.toSet(), hasLength(1));
+      expect(okRemotePorts.first, isNotNull);
+      // Kept for the next request instead of closed after each one.
+      expect(server.connectionsInfo().total, 1);
+    });
+
+    test('decodes every event, even one split across chunks', () async {
+      // The first record is preceded by SSE framing lines and the second is
+      // written in two pieces, so a decoder reading whole chunks loses it.
+      expect(await client.events('/events-multi').toList(), [
+        {'tick': 1},
+        {'tick': 2},
+      ]);
+    });
+
+    test('rejects later calls and streams once closed', () async {
+      client.close();
+
+      // Fail fast on the client's own state instead of reconnecting or waiting.
+      await expectLater(client.send('GET', '/ok'), throwsA(isA<StateError>()));
+      await expectLater(client.checkHealth(), throwsA(isA<StateError>()));
+      await expectLater(
+        client.events('/events').toList(),
+        throwsA(isA<StateError>()),
+      );
     });
   });
 }
