@@ -52,9 +52,8 @@ class CardTranslator:
             out.append(batch)
         return out
 
-    async def translate_batch(self, batch: list[dict]) -> dict[str, dict | None]:
-        """Cards by request id. None: the model says a learner at this level knows it (`keep: false`).
-        Ids missing from the result failed even when asked alone.
+    async def translate_batch(self, batch: list[dict]) -> dict[str, dict]:
+        """Cards by request id. Ids missing from the result failed even when asked alone.
 
         Requests missing from the batch reply (or all of them, if the batch fails) are retried alone, twice
         at most. A failure that isn't bad output (server down, …) is raised.
@@ -77,10 +76,10 @@ class CardTranslator:
                     log.warning("card %s %r, attempt %d failed: %s", request["id"], request["term"], attempt, e)
             else:
                 log.error("card %s %r skipped", request["id"], request["term"])
-        return {i: (c if c["keep"] else None) for i, c in cards.items()}
+        return cards
 
     async def translate_one(self, request: dict) -> dict:
-        """One card, `keep` ignored: the learner asked for it."""
+        """One card."""
         card = next((c for c in await self._ask([request]) if c["id"] == request["id"]), None)
         if card is None:
             raise InvalidOutput(f"The model returned no card for {request['term']!r}")

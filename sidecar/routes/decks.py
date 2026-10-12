@@ -21,6 +21,12 @@ def deck_events(deck_id: int, request: Request):
     return request.app.state.decks.events(deck_id)
 
 
+@router.post("/decks/{deck_id}/translate")
+async def translate_deck(deck_id: int, request: Request):
+    """The quiz is over: translate the cards marked unknown. Events come on `/decks/{id}/events` again."""
+    return await request.app.state.decks.translate(deck_id)
+
+
 @router.post("/decks/{deck_id}/cancel")
 def cancel_deck(deck_id: int, request: Request):
     request.app.state.decks.cancel(deck_id)

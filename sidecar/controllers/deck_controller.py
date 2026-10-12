@@ -1,5 +1,7 @@
-"""Decks: the cards prepared for a subtitle source. Starting one builds it in the background."""
+"""Decks: the cards prepared for a subtitle source. Starting one prepares the quiz in the background;
+translating, after the quiz, fills in the cards the learner doesn't know."""
 
+import asyncio
 import hashlib
 import json
 
@@ -11,6 +13,7 @@ from controllers.settings_controller import SettingsController
 from jobs import BackgroundJob, DeckBuilder, deck_progress, event_stream
 from repositories import DeckRepository, SubtitleRepository, WordStatusRepository
 from services.learner import Learner
+from services.llm import LLMClient
 from services.prompts import PROMPT_VERSION
 
 
@@ -29,8 +32,8 @@ class DeckController:
         self.jobs: dict[int, BackgroundJob] = {}  # by deck id
 
     async def start(self, source_id: int) -> dict:
-        """The deck for this source, learner and model: `done` if finished, otherwise its builder is started
-        (or resumed, translating only what is still pending)."""
+        """The deck for this source, learner and model. Unless it is prepared already, preparing is started
+        (or resumed). A prepared deck that isn't `done` is back at the quiz."""
         profile_id, learner = self.profiles.active_learner()
         llm = self.settings.make_llm("analysis")
         with self.sessions.begin() as s:
@@ -41,23 +44,44 @@ class DeckController:
             repo = DeckRepository(s)
             key = cache_key(source.media_id, source.content_hash, learner, profile_id, llm.model)
             deck = repo.find(key) or repo.create(profile_id, source_id, key, llm.model, PROMPT_VERSION)
-            if deck.id not in self.jobs and (deck.status != "done" or repo.has_failed_cards(deck.id)):
-                deck.status = "running"  # unfinished, or finished with cards to ask for again
+            if deck.id not in self.jobs:
+                if not repo.is_prepared(deck):
+                    deck.status = "preparing"
+                elif deck.status != "done":
+                    deck.status = "quiz"
             deck_id, status = deck.id, deck.status
-        if status == "done" or deck_id in self.jobs:
+        if status == "preparing" and deck_id not in self.jobs:
+            self._run(deck_id, "prepare", llm, learner)
+        else:
             await llm.aclose()
-            return {"deck_id": deck_id, "status": status}
+        return {"deck_id": deck_id, "status": status}
+
+    async def translate(self, deck_id: int) -> dict:
+        """The quiz is over (finished or skipped): stop preparing and translate the cards marked unknown."""
+        with self.sessions.begin() as s:
+            self._get(DeckRepository(s), deck_id)
+        llm = self.settings.make_llm("analysis")
+        if job := self.jobs.get(deck_id):
+            job.task.cancel()
+            await asyncio.wait([job.task])
+        with self.sessions.begin() as s:
+            DeckRepository(s).set_status(deck_id, "translating")  # the cancelled job's on_end wrote over it
+        self._run(deck_id, "translate", llm, self.profiles.active_learner()[1])
+        return {"deck_id": deck_id, "status": "translating"}
+
+    def _run(self, deck_id: int, step: str, llm: LLMClient, learner: Learner):
+        """Runs DeckBuilder.prepare or .translate as the deck's job."""
 
         async def on_end(status: str):
             await llm.aclose()
-            if status != "done":  # the builder sets done itself, once everything is saved
+            if status != "done":  # the builder sets its own status once everything is saved
                 with self.sessions.begin() as s:
                     DeckRepository(s).set_status(deck_id, status)
 
         builder = DeckBuilder(self.sessions, deck_id, llm, learner, self.settings.load())
-        job = self.jobs[deck_id] = BackgroundJob(f"deck {deck_id}")
-        job.start(builder.run, on_end).add_done_callback(lambda _: self.jobs.pop(deck_id, None))
-        return {"deck_id": deck_id, "status": "running"}
+        job = self.jobs[deck_id] = BackgroundJob(f"deck {deck_id} {step}")
+        job.start(getattr(builder, step), on_end).add_done_callback(
+            lambda _: self.jobs.pop(deck_id) if self.jobs.get(deck_id) is job else None)
 
     def cancel(self, deck_id: int):
         """Stops the builder; only the LLM request in flight is lost, and a later start resumes."""
@@ -65,7 +89,7 @@ class DeckController:
             self.jobs[deck_id].task.cancel()
 
     def cards(self, deck_id: int) -> dict:
-        """Status, progress, translated cards so far, and the comprehension counts:
+        """Status, progress, the cards so far (translated or not), and the comprehension counts:
         {"total": content words, "unknown": {rare lemma not known: occurrences}} (None before words are picked).
         The app estimates comprehension as 1 − sum(unknown) ÷ total."""
         lang = self.profiles.active_learner()[1].target_lang
@@ -78,7 +102,7 @@ class DeckController:
                 comprehension = {"total": deck.content_word_count, "unknown": {
                     lemma: n for lemma, n in repo.rare_lemma_counts(deck_id).items() if lemma not in known}}
             return {"status": deck.status, "progress": deck_progress(repo, deck_id),
-                    "cards": repo.translated_cards(deck, lang), "comprehension": comprehension}
+                    "cards": repo.cards(deck, lang), "comprehension": comprehension}
 
     def events(self, deck_id: int):
         """SSE: the latest progress at once, then progress, `cards` and a final `status` event."""

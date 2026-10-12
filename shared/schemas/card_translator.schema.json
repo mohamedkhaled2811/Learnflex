@@ -6,7 +6,7 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "term", "lemma", "type", "translation", "meaning_in_context", "explanation", "register", "difficulty", "keep"],
+        "required": ["id", "term", "lemma", "type", "translation", "meaning_in_context", "explanation", "register", "difficulty"],
         "properties": {
           "id": {"type": "string"},
           "term": {"type": "string"},
@@ -18,8 +18,7 @@
           "example": {"type": "string"},
           "ipa": {"type": "string"},
           "register": {"enum": ["neutral", "formal", "informal", "slang", "vulgar", "offensive", "dated", "regional"]},
-          "difficulty": {"enum": ["A1", "A2", "B1", "B2", "C1", "C2"]},
-          "keep": {"type": "boolean"}
+          "difficulty": {"enum": ["A1", "A2", "B1", "B2", "C1", "C2"]}
         }
       }
     }

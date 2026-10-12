@@ -3,6 +3,5 @@ For each item, explain the term as it is used in its subtitle line.
 Write translation, meaning_in_context and explanation in {native_name}. Write example in {target_name}.
 Keep explanation to at most 2 short sentences about how the term is used in this scene.
 Give ipa only if you are confident.
-Set keep to false if a {level} learner almost certainly knows the term.
 Return exactly one object per input id, echoing the id. Do not add items.
 Return only JSON that matches the schema.

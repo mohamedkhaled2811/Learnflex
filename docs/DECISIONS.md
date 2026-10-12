@@ -305,3 +305,10 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 - "Analysis" is now a **deck**. Cards are created untranslated when words are picked and translated chunk by chunk starting at the playhead, so translation runs while the film plays and a reopened film only translates what is still pending.
 - The hard-coded learner is gone: the learner comes from the `profiles` table (`GET/PUT /profiles/active`).
 - Prompts and schemas are renamed after the services that use them: `card_translator`, `expression_finder`, `tutor`.
+
+## Quiz first, translate after (2026-10-12)
+
+- A deck is built in two steps. **Prepare** picks the words and finds the expressions, and sends every card untranslated, so the quiz asks about raw terms with their line. **Translate** starts when the quiz is over and translates only the cards answered "don't know". Plan: [QUIZ_FIRST_PLAN.md](QUIZ_FIRST_PLAN.md).
+- "Start watching" and "Skip quiz" both end the quiz: preparing stops, and the words marked unknown so far are translated. Unanswered cards are never translated, so skipping with no answers translates nothing and the feed stays empty unless the learner asks.
+- Deck status: `preparing` → `quiz` → `translating` → `done` (or `failed` / `cancelled`). Reopening a film whose deck isn't `done` goes back to the quiz with the unanswered cards.
+- The card prompt no longer has `keep` (the model judging the learner already knows a term): the learner said they don't. `PROMPT_VERSION` is 2, so old decks are rebuilt.
