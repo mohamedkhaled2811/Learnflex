@@ -305,3 +305,15 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 - "Analysis" is now a **deck**. Cards are created untranslated when words are picked and translated chunk by chunk starting at the playhead, so translation runs while the film plays and a reopened film only translates what is still pending.
 - The hard-coded learner is gone: the learner comes from the `profiles` table (`GET/PUT /profiles/active`).
 - Prompts and schemas are renamed after the services that use them: `card_translator`, `expression_finder`, `tutor`.
+
+## 2026-10-12 · Repeated LLM requests and the 120 s ReadTimeout
+
+Investigated from the opt-in trace: normal requests died at 120 s against a local model, and the app multiplied the work around them.
+
+- **A batch failure only falls back for bad output.** `CardTranslator.translate_batch` used to catch every `LLMError` and retry the batch item by item. That is right for a reply that never matched the schema, but wrong for a timeout or an unreachable server, where it turned one lost batch into N fresh requests against a server that was already stalled. Only `InvalidOutput` falls back now; any other `LLMError` is raised, the deck stops as `failed`, and the next start resumes from the saved rows.
+- **One sidecar process builds a deck.** `deck_workers` (migration `0002`) is a claim row per deck: `instance_id`, `pid` and a heartbeat refreshed on every chunk. A second process holding a live claim does not start a builder; a claim whose heartbeat is older than `CLAIM_TTL_MS` (10 minutes) is taken over, so a crash can't lock a deck. This is the durable version of the in-process `jobs` dictionary, which the hot-restart caveat defeats: the old sidecar stays alive, so both processes could resume the same deck and send the same batch — the trace showed two identical five-item batches 14 s apart.
+- **A deck another process owns still streams.** With no local job, `GET /decks/{id}/events` follows the shared database (`poll_stream`) and reports progress and the final status, instead of ending on a stale "running".
+- **Reopening the same file no longer starts a second analysis.** The stale-result checks compared only the path and the source, and a reopen of the *same* path passes them. `OpenGeneration` (`app/lib/core/async/guards.dart`) hands every `open()` a token and each async continuation compares it, so the earlier open's `/media/open` and subtitle load can't start a deck after a newer open.
+- **One request per clicked word.** `InFlight` coalesces `/cards/single` on `'$sourceId:$cue:$word'`, so a repeated tap or a retry while the first request is pending joins it rather than resending.
+- **Trace correlation.** Every event now carries `instance_id` and a `caller` (`analysis_batch`, `word_card`, `settings_test`, `tutor`, `fallback`) plus the ids that say what it is about (`deck_id`, `source_id`, `cue_index`, `item_count`), so future traces can tell the purposes apart without guessing. Tracing stays opt-in and off by default, and no credentials are recorded.
+- `GET /health` answers `{status, instance_id, pid}`. The launcher checks the status code; the extra fields identify the process.
