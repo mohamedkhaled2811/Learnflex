@@ -1,7 +1,7 @@
-"""Long jobs in the sidecar (analysis, speech recognition) and their SSE event streams.
+"""Long-running work (deck building, speech recognition) and the SSE streams that report on it.
 
-Events are dicts with a "type": "progress" events (the latest is kept for late listeners), job
-specific ones, and one final {"type": "status", "status": "done" | "failed" | "cancelled", "error"?}.
+Events are dicts with a "type": "progress" (the latest is kept for late listeners), job-specific
+ones, and one final {"type": "status", "status": "done" | "failed" | "cancelled", "error"?}.
 """
 
 import asyncio
@@ -13,8 +13,8 @@ from fastapi.responses import StreamingResponse
 log = logging.getLogger(__name__)
 
 
-class Job:
-    """A running job and whoever is listening to its events."""
+class BackgroundJob:
+    """An asyncio task plus whoever is listening to its events."""
 
     def __init__(self, name: str):
         self.name = name
@@ -56,7 +56,7 @@ def sse(event: dict) -> str:
     return f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
 
 
-def stream(job: Job | None, idle: dict) -> StreamingResponse:
+def event_stream(job: BackgroundJob | None, idle: dict) -> StreamingResponse:
     """SSE for a job: its latest progress at once, then every event up to the final status.
     With no job running, just `idle` (the stored state) and the end."""
     queue: asyncio.Queue = asyncio.Queue()

@@ -1,12 +1,18 @@
-from candidates import select, spread, tokenize
+from controllers.settings_controller import DEFAULT_SETTINGS
+from services.vocabulary.word_picker import WordPicker, spread
 
 
 def cues(*texts):
     return [{"index": i, "start_ms": i * 1000, "end_ms": i * 1000 + 900, "text": t} for i, t in enumerate(texts)]
 
 
-def lemmas(*texts, level="C2", known=frozenset(), cap=150):
-    return [c["lemma"] for c in select(tokenize(cues(*texts), "en"), "en", level, known, cap=cap)]
+def pick(*texts, level="C2", known=frozenset(), cap=150):
+    picker = WordPicker("en", DEFAULT_SETTINGS["zipf_thresholds"], cap)
+    return picker.pick(picker.tokenize(cues(*texts)), level, known)
+
+
+def lemmas(*texts, **kw):
+    return [w["lemma"] for w in pick(*texts, **kw)]
 
 
 def test_stop_words_punctuation_and_numbers_are_dropped():
@@ -36,7 +42,7 @@ def test_known_lemmas_are_dropped():
 
 
 def test_occurrences_group_by_lemma_and_the_first_is_the_context():
-    [c] = select(tokenize(cues("Hello.", "Two scoundrels!", "One scoundrel left."), "en"), "en", "C2")
+    [c] = pick("Hello.", "Two scoundrels!", "One scoundrel left.")
     assert (c["lemma"], c["term"], c["cue"]) == ("scoundrel", "scoundrels", 1)
     assert c["occurrences"] == [
         {"cue": 1, "start": 4, "end": 14, "text": "scoundrels"},
@@ -46,7 +52,7 @@ def test_occurrences_group_by_lemma_and_the_first_is_the_context():
 
 def test_sound_descriptions_songs_and_speakers_are_ignored_and_offsets_still_match():
     text = "[ominous rumbling]\nJOHN: That scoundrel!\n♪ glimmer of serendipity ♪"
-    [c] = select(tokenize(cues(text), "en"), "en", "C2")
+    [c] = pick(text)
     o = c["occurrences"][0]
     assert c["lemma"] == "scoundrel" and text[o["start"]:o["end"]] == "scoundrel"
 

@@ -6,7 +6,7 @@ import json
 import httpx2 as httpx
 import pytest
 
-from llm import LLM, InvalidOutput, LLMError
+from services.llm import InvalidOutput, LLMClient, LLMError
 
 SCHEMA = {
     "type": "object",
@@ -40,7 +40,7 @@ def run(server, **kw):
         sleeps.append(s)
 
     async def go():
-        llm = LLM("http://llm.test/v1", "m", transport=httpx.MockTransport(server), sleep=sleep, **kw)
+        llm = LLMClient("http://llm.test/v1", "m", transport=httpx.MockTransport(server), sleep=sleep, **kw)
         try:
             return await llm.json(ASK, SCHEMA), llm.mode
         finally:

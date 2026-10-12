@@ -1,8 +1,8 @@
-"""One client for any OpenAI-compatible Chat Completions endpoint (Ollama, LM Studio, OpenAI, …).
+"""A client for any OpenAI-compatible chat server: Ollama, LM Studio, OpenAI, …
 
-Structured output tries, in order: `json_schema`, `json_object`, plain text with the schema in
-the prompt. A server that rejects a mode (HTTP 400/422) moves the client down one mode for good.
-Every reply is checked with jsonschema; an invalid reply is sent back with the error, up to 2 times.
+JSON replies try three modes in turn: `json_schema`, `json_object`, then the schema in the prompt.
+A server that rejects a mode (HTTP 400/422) drops to the next one for good.
+A reply that fails the schema is sent back with the error, up to 2 times.
 """
 
 import asyncio
@@ -18,11 +18,11 @@ FIX_TRIES = 2
 
 
 class LLMError(Exception):
-    pass
+    """The server can't be reached, timed out, or answered with an error."""
 
 
 class InvalidOutput(LLMError):
-    """Still invalid after the fix-up retries; the caller skips the item and logs it."""
+    """The reply still didn't match the schema after the retries."""
 
 
 def first_json_object(text: str) -> dict:
@@ -34,7 +34,7 @@ def first_json_object(text: str) -> dict:
     return obj
 
 
-class LLM:
+class LLMClient:
     def __init__(
         self,
         base_url: str,
