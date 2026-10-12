@@ -4,6 +4,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:learnflex/app_lifecycle.dart';
+import 'package:learnflex/core/async/guards.dart';
 import 'package:learnflex/core/di/injection.dart';
 import 'package:learnflex/features/llm_tracing/presentation/bloc/llm_tracing_bloc.dart';
 import 'package:media_kit/media_kit.dart';
@@ -128,6 +129,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   final selectedWords =
       <String, ({Cue cue, int line, int token, String word})>{};
   final cardCache = <String, Map<String, dynamic>>{}; // '$sourceId:$cue:$word'
+  // One on-demand card request per key: a repeated tap or retry joins the first, it doesn't resend.
+  final cardLoads = InFlight<String, Map<String, dynamic>>();
   StreamSubscription<Duration>? slowReplay;
   final askFocus = FocusNode();
   String? mediaId;
@@ -629,17 +632,21 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Future<void> loadCard(CardItem item, int id, String key) async {
     setState(() => item.error = null);
     try {
-      final card = await widget.sidecar.send('POST', '/cards/single', {
-        'source_id': id,
-        'cue_index': item.cue.index,
-        'term': item.word,
-      });
+      // A tap or retry while this card is still being fetched joins the request already in flight.
+      final card = await cardLoads.run(key, () => _fetchCard(item, id));
       cardCache[key] = card;
       if (mounted) changeFeed(() => item.card = card);
     } catch (e) {
       if (mounted) setState(() => item.error = '$e');
     }
   }
+
+  Future<Map<String, dynamic>> _fetchCard(CardItem item, int id) =>
+      widget.sidecar.send('POST', '/cards/single', {
+        'source_id': id,
+        'cue_index': item.cue.index,
+        'term': item.word,
+      });
 
   void askAboutSelection() {
     final words = selectedWords.values.toList()
