@@ -6,9 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 from keyring.backend import KeyringBackend
 
-import main
-import settings
-from db import migrate, session
+from services.llm import LLMClient
 
 
 class MemoryKeyring(KeyringBackend):
@@ -38,14 +36,12 @@ def ring():
 
 @pytest.fixture
 def db(tmp_path):
-    path = tmp_path / "learnflex.sqlite"
-    migrate(path)
-    return path
+    return tmp_path / "learnflex.sqlite"
 
 
 @pytest.fixture
-def client(db, ring):
-    return TestClient(main.create_app("t", db), headers={"Authorization": "Bearer t"})
+def client(app, ring):
+    return TestClient(app, headers={"Authorization": "Bearer t"})
 
 
 def test_defaults_then_partial_update(client):
@@ -76,23 +72,21 @@ def fake_server(models, reject_json_schema=False):
     return httpx.MockTransport(handle)
 
 
-def use_server(monkeypatch, transport):
-    real = main.LLM
-    monkeypatch.setattr(main, "LLM", lambda *a, **kw: real(*a, transport=transport, **kw))
+def use_server(app, monkeypatch, transport):
+    monkeypatch.setattr(app.state.settings, "client_class", lambda *a, **kw: LLMClient(*a, transport=transport, **kw))
 
 
-def test_connection_stores_the_json_mode_that_worked(client, monkeypatch, db):
-    use_server(monkeypatch, fake_server(["llama3.1:latest"], reject_json_schema=True))
+def test_connection_stores_the_json_mode_that_worked(app, client, monkeypatch):
+    use_server(app, monkeypatch, fake_server(["llama3.1:latest"], reject_json_schema=True))
     body = {"base_url": "http://localhost:11434/v1", "model": "llama3.1:latest"}
     assert client.post("/llm/test", json=body).json() == {"ok": True, "models": ["llama3.1:latest"], "mode": "json_object"}
     client.put("/settings", json={"analysis_model": "llama3.1:latest"})
-    with session(db) as conn:
-        llm = settings.make_llm(conn, "chat")  # chat model empty → analysis model
+    llm = app.state.settings.make_llm("chat")  # chat model empty → analysis model
     assert (llm.model, llm.mode, llm.temperature) == ("llama3.1:latest", "json_object", 0.5)
 
 
-def test_missing_model_suggests_ollama_pull(client, monkeypatch):
-    use_server(monkeypatch, fake_server(["llama3.1:latest"]))
+def test_missing_model_suggests_ollama_pull(app, client, monkeypatch):
+    use_server(app, monkeypatch, fake_server(["llama3.1:latest"]))
     r = client.post("/llm/test", json={"base_url": "http://localhost:11434/v1", "model": "qwen3:8b"}).json()
     assert r["ok"] is False and r["hint"] == "ollama pull qwen3:8b"
 

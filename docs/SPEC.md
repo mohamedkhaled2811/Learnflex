@@ -84,9 +84,9 @@ libmpv plays the video inside the app. The sidecar reads the file only to extrac
 | `POST /media/open` | Hash the file, probe streams, find subtitle sources |
 | `POST /subtitles/load` | Parse a chosen source into cues and return them |
 | `POST /transcribe` | Start speech recognition; progress over SSE |
-| `POST /analysis/start` | Start the pre-watch analysis for a file and profile |
-| `GET /analysis/{id}/events` | SSE progress and newly saved cards |
-| `GET /analysis/{id}/cards` | All cards and occurrences |
+| `POST /decks/start` | Start (or resume) the pre-watch deck for a subtitle source and the active profile |
+| `GET /decks/{id}/events` | SSE progress and newly translated cards |
+| `GET /decks/{id}/cards` | Translated cards and occurrences |
 | `POST /cards/single` | Card for one term in one cue, on demand |
 | `POST /words/status` | Set known, learning or unknown |
 | `POST /chat` | Ask a question; streamed answer over SSE |
@@ -459,7 +459,7 @@ Times are milliseconds; `created_at` and `updated_at` are Unix seconds. Occurren
 
 ## Prompts and schemas
 
-These are version 1 (`prompt_version = 1`). Keep prompts and schemas as files in `shared/schemas/` and `sidecar/prompts/`, not as strings in code, and bump the version whenever one changes so caches refresh. Placeholders in braces are filled by code.
+These are version 1 (`prompt_version = 1`). Keep prompts and schemas as files in `shared/schemas/` and `sidecar/services/prompts/`, not as strings in code, and bump the version whenever one changes so caches refresh. Placeholders in braces are filled by code.
 
 ### Expression pass
 

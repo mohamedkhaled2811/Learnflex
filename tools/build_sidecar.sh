@@ -9,11 +9,11 @@ export UV_PROJECT_ENVIRONMENT=.venv-build UV_PYTHON_PREFERENCE=only-managed
 uv sync --frozen --no-dev
 uv run --no-sync --with pyinstaller pyinstaller main.py \
   --name learnflex-sidecar --noconfirm --clean --console \
-  --add-data prompts:prompts --add-data migrations:migrations \
+  --add-data services/prompts:services/prompts --add-data database/migrations:database/migrations \
   --collect-all spacy --collect-all en_core_web_sm --collect-all thinc \
   --collect-all wordfreq --collect-all faster_whisper --collect-all ctranslate2 \
-  --collect-all av --collect-submodules uvicorn --collect-submodules keyring
+  --collect-all av --collect-submodules uvicorn --collect-submodules keyring --collect-submodules alembic
 
-# cards.py/expressions.py read ROOT.parent/shared/schemas, and ROOT is _internal/.
+# services/prompts looks for shared/schemas next to _internal/, as it sits next to sidecar/ in the repo.
 mkdir -p dist/learnflex-sidecar/shared
 cp -r ../shared/schemas dist/learnflex-sidecar/shared/

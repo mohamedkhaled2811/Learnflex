@@ -54,15 +54,15 @@ class Analysis extends ChangeNotifier {
     error = null;
     notifyListeners();
     try {
-      final r = await sidecar.send('POST', '/analysis/start', {
+      final r = await sidecar.send('POST', '/decks/start', {
         'source_id': sourceId,
       });
       if (_closed) return;
-      id = r['analysis_id'] as int;
+      id = r['deck_id'] as int;
       if (r['status'] != 'done') {
         // Listen before loading, so no batch saved in between is missed; `_add` drops repeats.
         _events = sidecar
-            .events('/analysis/$id/events')
+            .events('/decks/$id/events')
             .listen(
               _onEvent,
               onError: (Object e) => _fail('$e'),
@@ -76,7 +76,7 @@ class Analysis extends ChangeNotifier {
   }
 
   Future<void> _load() async {
-    final all = await sidecar.send('GET', '/analysis/$id/cards');
+    final all = await sidecar.send('GET', '/decks/$id/cards');
     if (_closed) return;
     if (status == 'starting') status = all['status'] as String;
     if (status == 'running') {
@@ -151,7 +151,7 @@ class Analysis extends ChangeNotifier {
     _events?.cancel();
     if (id != null && !finished) {
       sidecar
-          .send('POST', '/analysis/$id/cancel')
+          .send('POST', '/decks/$id/cancel')
           .catchError((Object e) => <String, dynamic>{});
     }
     dispose();
