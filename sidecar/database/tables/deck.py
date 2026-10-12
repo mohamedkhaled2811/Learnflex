@@ -20,22 +20,6 @@ class Deck(Base):
     created_at: Mapped[int]  # Unix seconds
 
 
-class DeckWorker(Base):
-    """Which sidecar process is building a deck right now.
-
-    A hot restart can leave the previous sidecar running against the same database; without this row
-    both processes would resume the same deck and send the same batches. The row is the claim, and its
-    heartbeat says whether the owner is still alive (a stale one is taken over).
-    """
-
-    __tablename__ = "deck_workers"
-
-    deck_id: Mapped[int] = mapped_column(ForeignKey("decks.id"), primary_key=True)
-    instance_id: Mapped[str]
-    pid: Mapped[int]
-    heartbeat_ms: Mapped[int]
-
-
 class DeckChunk(Base):
     """A run of consecutive cues; the deck builder translates one chunk at a time."""
 

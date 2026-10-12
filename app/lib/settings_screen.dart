@@ -1,11 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 
-import 'core/error/failure.dart';
 import 'core/sidecar/sidecar_client.dart';
-import 'features/llm_tracing/presentation/bloc/llm_tracing_bloc.dart';
-import 'features/llm_tracing/presentation/widgets/llm_tracing_settings_tile.dart';
 import 'glass.dart';
 import 'theme.dart';
 
@@ -24,31 +20,20 @@ bool isRemote(String baseUrl) {
   return !{'localhost', '127.0.0.1', '::1', '0.0.0.0'}.contains(host);
 }
 
-Future<void> showProviderSettings(
-  BuildContext context,
-  SidecarClient sidecar,
-  LlmTracingBloc llmTracingBloc,
-) => showDialog(
-  context: context,
-  barrierColor: Colors.black54,
-  builder: (_) => BlocProvider.value(
-    value: llmTracingBloc,
-    child: Dialog(
-      backgroundColor: Colors.transparent,
-      child: ProviderSettings(sidecar: sidecar, llmTracingBloc: llmTracingBloc),
-    ),
-  ),
-);
+Future<void> showProviderSettings(BuildContext context, SidecarClient sidecar) =>
+    showDialog(
+      context: context,
+      barrierColor: Colors.black54,
+      builder: (_) => Dialog(
+        backgroundColor: Colors.transparent,
+        child: ProviderSettings(sidecar: sidecar),
+      ),
+    );
 
 class ProviderSettings extends StatefulWidget {
-  const ProviderSettings({
-    super.key,
-    required this.sidecar,
-    required this.llmTracingBloc,
-  });
+  const ProviderSettings({super.key, required this.sidecar});
 
   final SidecarClient sidecar;
-  final LlmTracingBloc llmTracingBloc;
 
   @override
   State<ProviderSettings> createState() => _ProviderSettingsState();
@@ -70,7 +55,6 @@ class _ProviderSettingsState extends State<ProviderSettings> {
   @override
   void initState() {
     super.initState();
-    widget.llmTracingBloc.add(const LlmTracingLoadRequested());
     url.addListener(
       () => setState(() {}),
     ); // the remote notice follows the URL as you type
@@ -102,17 +86,11 @@ class _ProviderSettingsState extends State<ProviderSettings> {
       status = model.isEmpty ? 'Connecting…' : 'Checking $model…';
       hint = null;
     });
-    late final Map<String, dynamic> r;
-    try {
-      r = await widget.sidecar.send('POST', '/llm/test', {
-        'base_url': url.text.trim(),
-        if (key.text.isNotEmpty) 'api_key': key.text,
-        'model': model,
-      });
-    } catch (error) {
-      _showFailure(error);
-      return false;
-    }
+    final r = await widget.sidecar.send('POST', '/llm/test', {
+      'base_url': url.text.trim(),
+      if (key.text.isNotEmpty) 'api_key': key.text,
+      'model': model,
+    });
     if (!mounted) return false;
     final ok = r['ok'] as bool;
     setState(() {
@@ -130,33 +108,18 @@ class _ProviderSettingsState extends State<ProviderSettings> {
   }
 
   Future<void> save() async {
-    try {
-      await widget.sidecar.send('PUT', '/settings', {
-        'preset': preset,
-        'base_url': url.text.trim(),
-        'analysis_model': analysisModel,
-        'chat_model': chatModel,
-        if (key.text.isNotEmpty) 'api_key': key.text,
-      });
-    } catch (error) {
-      _showFailure(error);
-      return;
-    }
+    await widget.sidecar.send('PUT', '/settings', {
+      'preset': preset,
+      'base_url': url.text.trim(),
+      'analysis_model': analysisModel,
+      'chat_model': chatModel,
+      if (key.text.isNotEmpty) 'api_key': key.text,
+    });
     // Test each chosen model once, which also stores the JSON mode it supports.
     for (final m in {analysisModel, chatModel}.where((m) => m.isNotEmpty)) {
       if (!await test(model: m)) return; // stay open and show why
     }
     if (mounted) Navigator.pop(context);
-  }
-
-  void _showFailure(Object error) {
-    if (!mounted) return;
-    setState(() {
-      busy = false;
-      failed = true;
-      status = error is Failure ? error.message : error.toString();
-      hint = null;
-    });
   }
 
   DropdownButtonFormField<String> _modelPicker(
@@ -266,8 +229,6 @@ class _ProviderSettingsState extends State<ProviderSettings> {
                   ),
                 ),
               ],
-              const Divider(height: 24),
-              const LlmTracingSettingsTile(),
               if (status != null) ...[
                 const SizedBox(height: 16),
                 Text(

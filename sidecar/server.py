@@ -1,9 +1,6 @@
 """Builds the FastAPI app: the database, the controllers, the routes, and the token check."""
 
-import os
 import secrets
-import uuid
-from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
@@ -15,7 +12,6 @@ from controllers import (
 )
 from database.engine import make_engine, make_sessions
 from database.migrate import upgrade
-from llm_trace import JsonlLLMTraceSink
 from routes import decks, health, media, settings, subtitles, tutor
 from services.llm import LLMError
 
@@ -34,32 +30,13 @@ def create_app(token: str, database_url: str, data_dir: Path) -> FastAPI:
     upgrade(engine)
     sessions = make_sessions(engine)
 
-    # One id per sidecar process, so traces and a leftover process can be told apart.
-    instance_id = str(uuid.uuid4())
-    state_settings = SettingsController(sessions, instance_id=instance_id)
-    trace_sink = JsonlLLMTraceSink(
-        data_dir / "logs" / "llm-trace.log",
-        enabled=state_settings.load()["llm_trace_enabled"],
-    )
-    state_settings.trace_sink = trace_sink
-
-    @asynccontextmanager
-    async def lifespan(_app):
-        try:
-            yield
-        finally:
-            trace_sink.close()
-
-    app = FastAPI(dependencies=[Depends(check_token)], lifespan=lifespan)
+    app = FastAPI(dependencies=[Depends(check_token)])
     state = app.state
-    state.instance_id = instance_id
-    state.pid = os.getpid()
-    state.llm_trace_sink = trace_sink
-    state.settings = state_settings
+    state.settings = SettingsController(sessions)
     state.profiles = ProfileController(sessions)
     state.media = MediaController(sessions)
     state.subtitles = SubtitleController(sessions)
-    state.decks = DeckController(sessions, state.settings, state.profiles, instance_id=instance_id)
+    state.decks = DeckController(sessions, state.settings, state.profiles)
     state.cards = CardController(sessions, state.settings, state.profiles)
     state.tutor = TutorController(sessions, state.settings, state.profiles)
     state.transcriptions = TranscriptionController(sessions, data_dir / "whisper", state.settings, state.profiles)

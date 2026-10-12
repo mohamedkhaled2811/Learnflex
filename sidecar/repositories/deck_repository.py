@@ -1,19 +1,10 @@
 import time
 
-from sqlalchemy import and_, delete, exists, func, not_, or_, select, update
+from sqlalchemy import and_, exists, func, not_, or_, select, update
 from sqlalchemy.orm import Session
 
-from database.tables import (
-    Card, CardOccurrence, Cue, Deck, DeckChunk, DeckRareLemma, DeckWorker, Media, SubtitleSource, WordStatus,
-)
+from database.tables import Card, CardOccurrence, Cue, Deck, DeckChunk, DeckRareLemma, Media, SubtitleSource, WordStatus
 from services.vocabulary import CARD_FIELDS
-
-# A builder heartbeats on every chunk; a claim older than this belonged to a process that died.
-CLAIM_TTL_MS = 10 * 60 * 1000
-
-
-def _now_ms() -> int:
-    return int(time.time() * 1000)
 
 
 def _has_pending_cards():
@@ -46,39 +37,6 @@ class DeckRepository:
 
     def set_status(self, deck_id: int, status: str):
         self.session.get(Deck, deck_id).status = status
-
-    # --- who is building it (the claim that keeps two sidecar processes apart)
-
-    def claim_deck(self, deck_id: int, instance_id: str, pid: int, now_ms: int | None = None) -> bool:
-        """Ownership of `deck_id` for this process. False: another live process is building it.
-
-        A claim whose heartbeat is older than CLAIM_TTL_MS is dropped first, so a process that crashed
-        mid-build doesn't lock the deck forever. Claiming a deck this instance already holds is a no-op.
-        """
-        now = _now_ms() if now_ms is None else now_ms
-        self.session.execute(delete(DeckWorker).where(DeckWorker.heartbeat_ms < now - CLAIM_TTL_MS))
-        holder = self.session.get(DeckWorker, deck_id)
-        if holder is not None:
-            return holder.instance_id == instance_id
-        self.session.add(DeckWorker(deck_id=deck_id, instance_id=instance_id, pid=pid, heartbeat_ms=now))
-        return True
-
-    def heartbeat_deck(self, deck_id: int, instance_id: str, now_ms: int | None = None) -> bool:
-        """Keeps this instance's claim alive while it works. False: it lost the claim."""
-        holder = self.session.get(DeckWorker, deck_id)
-        if holder is None or holder.instance_id != instance_id:
-            return False
-        holder.heartbeat_ms = _now_ms() if now_ms is None else now_ms
-        return True
-
-    def release_deck(self, deck_id: int, instance_id: str):
-        """Give the claim back; only this instance's own claim is removed."""
-        self.session.execute(delete(DeckWorker).where(DeckWorker.deck_id == deck_id,
-                                                      DeckWorker.instance_id == instance_id))
-
-    def deck_owner(self, deck_id: int) -> str | None:
-        holder = self.session.get(DeckWorker, deck_id)
-        return holder.instance_id if holder else None
 
     def playhead_cue(self, deck: Deck) -> int:
         """The cue the learner is at: the last one started by the saved playback position, or 0."""

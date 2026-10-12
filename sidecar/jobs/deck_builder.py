@@ -24,10 +24,9 @@ log = logging.getLogger(__name__)
 
 class DeckBuilder:
     def __init__(self, sessions: sessionmaker[Session], deck_id: int, llm: LLMClient, learner: Learner,
-                 settings: dict, instance_id: str = ""):
+                 settings: dict):
         self.sessions = sessions
         self.deck_id = deck_id
-        self.instance_id = instance_id
         self.learner = learner
         self.word_picker = WordPicker(learner.target_lang, settings["zipf_thresholds"], settings["candidate_cap"])
         self.expression_finder = ExpressionFinder(llm, learner)
@@ -109,7 +108,6 @@ class DeckBuilder:
     def _progress(self, step: str, fraction: float | None = None):
         with self.sessions.begin() as s:
             repo = DeckRepository(s)
-            repo.heartbeat_deck(self.deck_id, self.instance_id)  # keep this process's deck claim alive
             if fraction is None:
                 fraction = deck_progress(repo, self.deck_id)
             translated = repo.translated_count(self.deck_id)

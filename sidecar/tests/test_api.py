@@ -1,9 +1,7 @@
 def test_health_with_token(client):
     r = client.get("/health")
     assert r.status_code == 200
-    body = r.json()
-    assert body["status"] == "ok"
-    assert body["instance_id"] and body["pid"] == client.app.state.pid
+    assert r.json() == {"status": "ok"}
 
 
 def test_missing_token_is_401(client):

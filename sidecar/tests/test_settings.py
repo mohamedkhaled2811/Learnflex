@@ -6,9 +6,6 @@ import pytest
 from fastapi.testclient import TestClient
 from keyring.backend import KeyringBackend
 
-from database.engine import sqlite_url
-from repositories import SettingsRepository
-from server import create_app
 from services.llm import LLMClient
 
 
@@ -38,6 +35,11 @@ def ring():
 
 
 @pytest.fixture
+def db(tmp_path):
+    return tmp_path / "learnflex.sqlite"
+
+
+@pytest.fixture
 def client(app, ring):
     return TestClient(app, headers={"Authorization": "Bearer t"})
 
@@ -45,42 +47,16 @@ def client(app, ring):
 def test_defaults_then_partial_update(client):
     s = client.get("/settings").json()
     assert (s["preset"], s["base_url"], s["remote"], s["api_key_set"]) == ("ollama", "http://localhost:11434/v1", False, False)
-    assert s["llm_trace_enabled"] is False
-    assert s["llm_trace_log_path"] == str(client.app.state.llm_trace_sink.path)
-    assert not client.app.state.llm_trace_sink.path.exists()
     s = client.put("/settings", json={"analysis_model": "llama3.1:latest"}).json()
     assert s["analysis_model"] == "llama3.1:latest" and s["temperature_chat"] == 0.5
     assert client.put("/settings", json={"nope": 1}).status_code == 422
 
 
-def test_llm_trace_setting_is_live_and_persists(client, app, tmp_path):
-    sink = client.app.state.llm_trace_sink
-    assert sink.enabled is False
-
-    assert client.put("/settings", json={"llm_trace_enabled": True}).json()["llm_trace_enabled"] is True
-    assert sink.enabled is True
-    with app.state.settings.sessions.begin() as s:
-        assert SettingsRepository(s).get("llm_trace_enabled", False) is True
-
-    assert client.put("/settings", json={"llm_trace_enabled": False}).json()["llm_trace_enabled"] is False
-    assert sink.enabled is False
-
-    restarted = create_app("t", sqlite_url(tmp_path / "learnflex.sqlite"), tmp_path)
-    try:
-        assert restarted.state.llm_trace_sink.enabled is False
-    finally:
-        restarted.state.llm_trace_sink.close()
-
-
-def test_trace_setting_requires_a_boolean(client):
-    assert client.put("/settings", json={"llm_trace_enabled": "yes"}).status_code == 422
-
-
-def test_api_key_lives_in_the_keychain_only(client, ring, tmp_path):
+def test_api_key_lives_in_the_keychain_only(client, ring, db):
     s = client.put("/settings", json={"preset": "openai", "base_url": "https://api.openai.com/v1", "api_key": "sk-123"}).json()
     assert s["remote"] is True and s["api_key_set"] is True and "api_key" not in s
     assert ring.store == {("learnflex", "https://api.openai.com/v1"): "sk-123"}
-    assert b"sk-123" not in (tmp_path / "learnflex.sqlite").read_bytes()
+    assert b"sk-123" not in db.read_bytes()
     assert client.put("/settings", json={"api_key": ""}).json()["api_key_set"] is False
 
 
@@ -107,28 +83,6 @@ def test_connection_stores_the_json_mode_that_worked(app, client, monkeypatch):
     client.put("/settings", json={"analysis_model": "llama3.1:latest"})
     llm = app.state.settings.make_llm("chat")  # chat model empty → analysis model
     assert (llm.model, llm.mode, llm.temperature) == ("llama3.1:latest", "json_object", 0.5)
-
-
-def test_llm_test_writes_model_list_and_prompt_when_tracing_enabled(app, client, monkeypatch):
-    use_server(app, monkeypatch, fake_server(["llama3.1:latest"]))
-    client.put("/settings", json={"llm_trace_enabled": True})
-    result = client.post(
-        "/llm/test",
-        json={"base_url": "http://localhost:11434/v1", "model": "llama3.1:latest"},
-    ).json()
-    assert result["ok"] is True
-
-    sink = client.app.state.llm_trace_sink
-    sink.flush()
-    records = [json.loads(line) for line in sink.path.read_text(encoding="utf-8").splitlines()]
-    starts = [record for record in records if record["event"] == "request_started"]
-    assert [(record["method"], record["path"]) for record in starts] == [
-        ("GET", "models"),
-        ("POST", "chat/completions"),
-    ]
-    assert starts[0]["request"] is None
-    assert starts[1]["request"]["messages"][0]["content"] == 'Reply with {"ok": true}.'
-    assert starts[0]["caller"] == "settings_test"
 
 
 def test_missing_model_suggests_ollama_pull(app, client, monkeypatch):
