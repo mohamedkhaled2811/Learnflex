@@ -111,6 +111,8 @@ class SettingsController:
         """The server's models; with a model, also the JSON mode it supports, which is saved for later."""
         key = get_api_key(base_url) if api_key is None else api_key
         llm = self.client_class(base_url, model, api_key=key, timeout=60, trace_sink=self.trace_sink,
+                                # A local reasoning model thinks before this one-line ping too: 50 s in the trace.
+                                reasoning_off=not is_remote(base_url),
                                 context={"instance_id": self.instance_id, "caller": "settings_test"})
         try:
             models = await llm.models(caller="settings_test")

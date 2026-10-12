@@ -159,6 +159,24 @@ def test_a_local_model_is_asked_to_skip_its_thinking(app, client, monkeypatch):
     assert [kw["reasoning_off"] for kw in asked] == [True, False, True, False]
 
 
+def test_the_connection_test_skips_thinking_on_a_local_provider(app, client, monkeypatch):
+    """The ping is one line; a thinking model still spent 50 s on it in the trace."""
+    asked = []
+
+    def handle(request):
+        if request.url.path.endswith("/models"):
+            return httpx.Response(200, json={"data": [{"id": "m"}]})
+        asked.append(json.loads(request.content))
+        return httpx.Response(200, json={"choices": [{"message": {"content": '{"ok": true}'}}]})
+
+    monkeypatch.setattr(app.state.settings, "client_class",
+                        lambda *a, **kw: LLMClient(*a, transport=httpx.MockTransport(handle), **kw))
+    assert client.post("/llm/test", json={"base_url": "http://127.0.0.1:8080/v1", "model": "m"}).json()["ok"]
+    client.post("/llm/test", json={"base_url": "https://api.openai.com/v1", "model": "m"})
+
+    assert [body.get("reasoning_effort") for body in asked] == ["none", None]
+
+
 def test_the_reasoning_setting_takes_three_values(client):
     assert client.put("/settings", json={"reasoning": "maybe"}).status_code == 422
     assert client.put("/settings", json={"reasoning": "auto"}).status_code == 200
