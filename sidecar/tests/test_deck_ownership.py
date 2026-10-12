@@ -76,7 +76,7 @@ def test_a_second_instance_does_not_start_a_builder_for_a_claimed_deck(app, monk
     built_by = []
 
     class StubBuilder:
-        def __init__(self, sessions_, deck_id, llm, learner, settings, instance_id=""):
+        def __init__(self, sessions_, deck_id, llm, learner, settings, instance_id="", turns=None):
             built_by.append(instance_id)
 
         async def run(self, publish):

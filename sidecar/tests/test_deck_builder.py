@@ -4,15 +4,10 @@ import json
 import httpx2 as httpx
 import pytest
 
-from conftest import LEARNER, json_reply, mock_llm, use_llm
+from conftest import LEARNER, LINE_MS, json_reply, mock_llm, new_deck, use_llm
 from controllers.settings_controller import DEFAULT_SETTINGS
 from jobs import DeckBuilder
 from repositories import DeckRepository, MediaRepository, SubtitleRepository
-
-TEXTS = {2: "What a scoundrel.", 30: "Let us call it a day.", 50: "He was reluctant.",
-         60: "A ruthless scoundrel again.", 77: "Such perfidious serendipity."}
-LINE_MS = 2000  # cue i starts at i * 2 s; 80 cues make two chunks: 0–39 and 40–79
-
 
 class Crash(Exception):
     pass
@@ -49,22 +44,6 @@ def card_requests(calls) -> list[list[str]]:
         if "Find idioms" not in system:
             out.append([r["term"] for r in json.loads(user)])
     return out
-
-
-@pytest.fixture
-def sessions(app):
-    sessions = app.state.decks.sessions
-    with sessions.begin() as s:
-        MediaRepository(s).save_opened("m", "/movie.mkv", "Movie")
-        SubtitleRepository(s).add_source("m", "external", "en", "/m.srt", "h", [
-            {"index": i, "start_ms": i * LINE_MS, "end_ms": i * LINE_MS + 1500,
-             "text": TEXTS.get(i, "Nothing much here."), "raw_text": ""} for i in range(80)])
-    return sessions
-
-
-def new_deck(sessions) -> int:
-    with sessions.begin() as s:
-        return DeckRepository(s).create(1, 1, "key", "m", 1).id
 
 
 def build(sessions, deck_id, handle, events=None):

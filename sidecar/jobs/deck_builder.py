@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from repositories import DeckRepository, SubtitleRepository, WordStatusRepository
 from services.learner import Learner
-from services.llm import InvalidOutput, LLMClient
+from services.llm import InvalidOutput, LLMClient, TurnGate
 from services.vocabulary.card_translator import BATCH_MAX
 from services.vocabulary import (
     CardTranslator, ExpressionFinder, WordPicker, card_request, chunk_bounds, keep_real_expressions, with_overlap,
@@ -24,10 +24,12 @@ log = logging.getLogger(__name__)
 
 class DeckBuilder:
     def __init__(self, sessions: sessionmaker[Session], deck_id: int, llm: LLMClient, learner: Learner,
-                 settings: dict, instance_id: str = ""):
+                 settings: dict, instance_id: str = "", turns: TurnGate | None = None):
         self.sessions = sessions
         self.deck_id = deck_id
         self.instance_id = instance_id
+        # One per app (server.py passes the shared one): the deck waits for whatever the learner asked for.
+        self.turns = turns or TurnGate()
         self.learner = learner
         self.word_picker = WordPicker(learner.target_lang, settings["zipf_thresholds"], settings["candidate_cap"])
         self.expression_finder = ExpressionFinder(llm, learner)
@@ -84,6 +86,7 @@ class DeckBuilder:
         batches = self.translator.batches(requests, first_size=FIRST_BATCH if self.first_batch else BATCH_MAX)
         for batch in batches:
             self.first_batch = False
+            await self.turns.wait_for_quiet()
             cards = await self.translator.translate_batch(batch)
             asked = [int(r["id"]) for r in batch]
             with self.sessions.begin() as s:
@@ -95,6 +98,7 @@ class DeckBuilder:
 
     async def _find_expressions(self, chunk_idx: int, first_cue: int, end_cue: int):
         seen = with_overlap(first_cue, end_cue)
+        await self.turns.wait_for_quiet()
         try:
             items = await self.expression_finder.ask_model(self.cues[seen.start:seen.stop])
         except InvalidOutput as e:

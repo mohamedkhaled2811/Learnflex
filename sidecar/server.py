@@ -17,7 +17,7 @@ from database.engine import make_engine, make_sessions
 from database.migrate import upgrade
 from llm_trace import JsonlLLMTraceSink
 from routes import decks, health, media, settings, subtitles, tutor
-from services.llm import LLMError
+from services.llm import LLMError, TurnGate
 
 ERROR_STATUS = {NotFound: 404, NotReady: 409, Invalid: 422, LLMError: 502}
 
@@ -59,9 +59,12 @@ def create_app(token: str, database_url: str, data_dir: Path) -> FastAPI:
     state.profiles = ProfileController(sessions)
     state.media = MediaController(sessions)
     state.subtitles = SubtitleController(sessions)
-    state.decks = DeckController(sessions, state.settings, state.profiles, instance_id=instance_id)
-    state.cards = CardController(sessions, state.settings, state.profiles)
-    state.tutor = TutorController(sessions, state.settings, state.profiles)
+    # One gate for the whole app: a clicked word or a chat answer goes ahead of the deck's batches.
+    state.turns = TurnGate()
+    state.decks = DeckController(sessions, state.settings, state.profiles, instance_id=instance_id,
+                                 turns=state.turns)
+    state.cards = CardController(sessions, state.settings, state.profiles, turns=state.turns)
+    state.tutor = TutorController(sessions, state.settings, state.profiles, turns=state.turns)
     state.transcriptions = TranscriptionController(sessions, data_dir / "whisper", state.settings, state.profiles)
 
     for error, status in ERROR_STATUS.items():
