@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'core/error/failure.dart';
 import 'core/sidecar/sidecar_client.dart';
 import 'glass.dart';
 import 'theme.dart';
@@ -86,11 +87,17 @@ class _ProviderSettingsState extends State<ProviderSettings> {
       status = model.isEmpty ? 'Connecting…' : 'Checking $model…';
       hint = null;
     });
-    final r = await widget.sidecar.send('POST', '/llm/test', {
-      'base_url': url.text.trim(),
-      if (key.text.isNotEmpty) 'api_key': key.text,
-      'model': model,
-    });
+    late final Map<String, dynamic> r;
+    try {
+      r = await widget.sidecar.send('POST', '/llm/test', {
+        'base_url': url.text.trim(),
+        if (key.text.isNotEmpty) 'api_key': key.text,
+        'model': model,
+      });
+    } catch (error) {
+      _showFailure(error);
+      return false;
+    }
     if (!mounted) return false;
     final ok = r['ok'] as bool;
     setState(() {
@@ -108,18 +115,33 @@ class _ProviderSettingsState extends State<ProviderSettings> {
   }
 
   Future<void> save() async {
-    await widget.sidecar.send('PUT', '/settings', {
-      'preset': preset,
-      'base_url': url.text.trim(),
-      'analysis_model': analysisModel,
-      'chat_model': chatModel,
-      if (key.text.isNotEmpty) 'api_key': key.text,
-    });
+    try {
+      await widget.sidecar.send('PUT', '/settings', {
+        'preset': preset,
+        'base_url': url.text.trim(),
+        'analysis_model': analysisModel,
+        'chat_model': chatModel,
+        if (key.text.isNotEmpty) 'api_key': key.text,
+      });
+    } catch (error) {
+      _showFailure(error);
+      return;
+    }
     // Test each chosen model once, which also stores the JSON mode it supports.
     for (final m in {analysisModel, chatModel}.where((m) => m.isNotEmpty)) {
       if (!await test(model: m)) return; // stay open and show why
     }
     if (mounted) Navigator.pop(context);
+  }
+
+  void _showFailure(Object error) {
+    if (!mounted) return;
+    setState(() {
+      busy = false;
+      failed = true;
+      status = error is Failure ? error.message : error.toString();
+      hint = null;
+    });
   }
 
   DropdownButtonFormField<String> _modelPicker(
