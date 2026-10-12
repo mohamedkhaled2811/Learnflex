@@ -154,7 +154,7 @@ def test_a_batch_timeout_is_not_resent_one_card_at_a_time():
         raise httpx.ReadTimeout("late response", request=request)
 
     translator = CardTranslator(mock_llm(time_out, sleep=lambda s: asyncio.sleep(0)), LEARNER)
-    with pytest.raises(LLMError):
+    with pytest.raises(LLMError, match="ReadTimeout"):
         asyncio.run(translator.translate_batch(batch))
 
     assert len(sent) == 1  # one attempt at the whole batch, no per-card resends

@@ -34,7 +34,7 @@ def json_reply(obj) -> httpx.Response:
 
 def use_llm(app, monkeypatch, handle):
     """Every LLM client the app makes talks to `handle`."""
-    monkeypatch.setattr(app.state.settings, "make_llm", lambda purpose: mock_llm(handle))
+    monkeypatch.setattr(app.state.settings, "make_llm", lambda purpose, **kw: mock_llm(handle))
 
 
 def open_with_subtitles(client, tmp_path, srt: str, name: str = "Movie") -> tuple[str, int]:

@@ -22,7 +22,7 @@ class CardController:
                            if abs(c["index"] - cue_index) <= 1}
         if cue_index not in text_by_cue:
             raise NotFound(f"No line {cue_index} in subtitle source {source_id}")
-        llm = self.settings.make_llm("analysis")
+        llm = self.settings.make_llm("analysis", caller="word_card", source_id=source_id, cue_index=cue_index)
         try:
             translator = CardTranslator(llm, self.profiles.active_learner()[1])
             return await translator.translate_one(card_request(f"c{cue_index}", term, cue_index, text_by_cue))

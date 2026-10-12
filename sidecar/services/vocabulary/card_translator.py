@@ -73,7 +73,7 @@ class CardTranslator:
                 continue
             for attempt in range(1, SINGLE_TRIES + 1):
                 try:
-                    cards[request["id"]] = await self.translate_one(request)
+                    cards[request["id"]] = await self.translate_one(request, caller="fallback")
                     break
                 except InvalidOutput as e:
                     log.warning("card %s %r, attempt %d failed: %s", request["id"], request["term"], attempt, e)
@@ -81,14 +81,15 @@ class CardTranslator:
                 log.error("card %s %r skipped", request["id"], request["term"])
         return {i: (c if c["keep"] else None) for i, c in cards.items()}
 
-    async def translate_one(self, request: dict) -> dict:
+    async def translate_one(self, request: dict, caller: str | None = None) -> dict:
         """One card, `keep` ignored: the learner asked for it."""
-        card = next((c for c in await self._ask([request]) if c["id"] == request["id"]), None)
+        card = next((c for c in await self._ask([request], caller=caller) if c["id"] == request["id"]), None)
         if card is None:
             raise InvalidOutput(f"The model returned no card for {request['term']!r}")
         return card
 
-    async def _ask(self, requests: list[dict]) -> list[dict]:
+    async def _ask(self, requests: list[dict], caller: str | None = None) -> list[dict]:
         messages = [{"role": "system", "content": self.system_prompt},
                     {"role": "user", "content": json.dumps(requests, ensure_ascii=False)}]
-        return (await self.llm.json(messages, SCHEMA, "cards"))["items"]
+        return (await self.llm.json(messages, SCHEMA, "cards", caller=caller,
+                                    item_count=len(requests)))["items"]
