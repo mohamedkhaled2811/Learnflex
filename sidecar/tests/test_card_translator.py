@@ -138,3 +138,40 @@ def test_items_that_keep_failing_are_skipped_after_two_tries():
 def test_a_server_failure_on_a_single_item_stops_the_pass():
     with pytest.raises(LLMError):
         run_batch(items(1), 404, 404)
+
+
+def test_a_batch_timeout_is_not_resent_one_card_at_a_time():
+    """A transport failure on the whole batch must fail the pass, not fan out into one request per card.
+
+    Retrying a stalled or unreachable server card by card multiplies the work (the seen 120 s ReadTimeout
+    produced an immediate follow-up request); the job stops and resumes from the saved rows next time.
+    """
+    batch = items(3)
+    sent = []
+
+    def time_out(request):
+        sent.append(json.loads(request.content))
+        raise httpx.ReadTimeout("late response", request=request)
+
+    translator = CardTranslator(mock_llm(time_out, sleep=lambda s: asyncio.sleep(0)), LEARNER)
+    with pytest.raises(LLMError):
+        asyncio.run(translator.translate_batch(batch))
+
+    assert len(sent) == 1  # one attempt at the whole batch, no per-card resends
+    assert len(json.loads(sent[0]["messages"][1]["content"])) == 3
+
+
+def test_a_batch_http_error_is_not_resent_one_card_at_a_time():
+    """The same rule for a server that answers with errors: the pass fails instead of retrying per card."""
+    batch = items(3)
+    sent = []
+
+    def handle(request):
+        sent.append(json.loads(request.content))
+        return httpx.Response(503, text="busy")
+
+    translator = CardTranslator(mock_llm(handle, sleep=lambda s: asyncio.sleep(0)), LEARNER)
+    with pytest.raises(LLMError):
+        asyncio.run(translator.translate_batch(batch))
+
+    assert all(len(json.loads(body["messages"][1]["content"])) == 3 for body in sent)
