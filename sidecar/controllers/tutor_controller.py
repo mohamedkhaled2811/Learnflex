@@ -7,15 +7,17 @@ from controllers.profile_controller import ProfileController
 from controllers.settings_controller import SettingsController
 from jobs.background_job import sse
 from repositories import ChatRepository, MediaRepository, SubtitleRepository
-from services.llm import LLMError
+from services.llm import LLMError, TurnGate
 from services.tutor import HISTORY, question_text, tutor_messages
 
 
 class TutorController:
-    def __init__(self, sessions: sessionmaker[Session], settings: SettingsController, profiles: ProfileController):
+    def __init__(self, sessions: sessionmaker[Session], settings: SettingsController,
+                 profiles: ProfileController, turns: TurnGate | None = None):
         self.sessions = sessions
         self.settings = settings
         self.profiles = profiles
+        self.turns = turns or TurnGate()
 
     def ask(self, media_id: str, source_id: int | None, position_ms: int, question: str, selection: str | None):
         """SSE events: `{"delta"}` pieces of the answer, then `{"done"}` or `{"error"}`.
@@ -36,9 +38,10 @@ class TutorController:
         async def events():
             answer = []
             try:
-                async for piece in llm.stream(messages):
-                    answer.append(piece)
-                    yield sse({"delta": piece})
+                async with self.turns.interactive():  # the learner is waiting for this answer
+                    async for piece in llm.stream(messages):
+                        answer.append(piece)
+                        yield sse({"delta": piece})
             except LLMError as e:
                 yield sse({"error": str(e)})
                 return

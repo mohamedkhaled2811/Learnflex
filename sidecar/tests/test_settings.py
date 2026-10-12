@@ -140,3 +140,43 @@ def test_missing_model_suggests_ollama_pull(app, client, monkeypatch):
 def test_unreachable_server_is_reported_not_raised(client):
     r = client.post("/llm/test", json={"base_url": "http://127.0.0.1:9/v1"}).json()
     assert r["ok"] is False and "Can't reach" in r["error"]
+
+
+def test_a_local_model_is_asked_to_skip_its_thinking(app, client, monkeypatch):
+    """Left on, a reasoning model spends ~56 s thinking before eight short cards (DECISIONS.md)."""
+    asked = []
+    monkeypatch.setattr(app.state.settings, "client_class", lambda *a, **kw: asked.append(kw))
+
+    client.put("/settings", json={"analysis_model": "m"})  # the default base URL is local
+    app.state.settings.make_llm("analysis")
+    client.put("/settings", json={"base_url": "https://api.openai.com/v1"})
+    app.state.settings.make_llm("analysis")
+    client.put("/settings", json={"reasoning": "off"})  # a remote provider can be asked too
+    app.state.settings.make_llm("analysis")
+    client.put("/settings", json={"base_url": "http://127.0.0.1:8080/v1", "reasoning": "on"})
+    app.state.settings.make_llm("analysis")
+
+    assert [kw["reasoning_off"] for kw in asked] == [True, False, True, False]
+
+
+def test_the_connection_test_skips_thinking_on_a_local_provider(app, client, monkeypatch):
+    """The ping is one line; a thinking model still spent 50 s on it in the trace."""
+    asked = []
+
+    def handle(request):
+        if request.url.path.endswith("/models"):
+            return httpx.Response(200, json={"data": [{"id": "m"}]})
+        asked.append(json.loads(request.content))
+        return httpx.Response(200, json={"choices": [{"message": {"content": '{"ok": true}'}}]})
+
+    monkeypatch.setattr(app.state.settings, "client_class",
+                        lambda *a, **kw: LLMClient(*a, transport=httpx.MockTransport(handle), **kw))
+    assert client.post("/llm/test", json={"base_url": "http://127.0.0.1:8080/v1", "model": "m"}).json()["ok"]
+    client.post("/llm/test", json={"base_url": "https://api.openai.com/v1", "model": "m"})
+
+    assert [body.get("reasoning_effort") for body in asked] == ["none", None]
+
+
+def test_the_reasoning_setting_takes_three_values(client):
+    assert client.put("/settings", json={"reasoning": "maybe"}).status_code == 422
+    assert client.put("/settings", json={"reasoning": "auto"}).status_code == 200

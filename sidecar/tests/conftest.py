@@ -5,6 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from database.engine import sqlite_url
+from repositories import DeckRepository, MediaRepository, SubtitleRepository
 from server import create_app
 from services.learner import Learner
 from services.llm import LLMClient
@@ -46,3 +47,25 @@ def open_with_subtitles(client, tmp_path, srt: str, name: str = "Movie") -> tupl
     [track] = media["subtitle_sources"]
     body = {"media_id": media["media_id"], **{k: track[k] for k in ("kind", "locator", "codec", "lang")}}
     return media["media_id"], client.post("/subtitles/load", json=body).json()["source_id"]
+
+
+TEXTS = {2: "What a scoundrel.", 30: "Let us call it a day.", 50: "He was reluctant.",
+         60: "A ruthless scoundrel again.", 77: "Such perfidious serendipity."}
+LINE_MS = 2000  # cue i starts at i * 2 s; 80 cues make two chunks: 0–39 and 40–79
+
+
+@pytest.fixture
+def sessions(app):
+    """A media with 80 two-second cues, the fixture the deck tests build on."""
+    sessions = app.state.decks.sessions
+    with sessions.begin() as s:
+        MediaRepository(s).save_opened("m", "/movie.mkv", "Movie")
+        SubtitleRepository(s).add_source("m", "external", "en", "/m.srt", "h", [
+            {"index": i, "start_ms": i * LINE_MS, "end_ms": i * LINE_MS + 1500,
+             "text": TEXTS.get(i, "Nothing much here."), "raw_text": ""} for i in range(80)])
+    return sessions
+
+
+def new_deck(sessions) -> int:
+    with sessions.begin() as s:
+        return DeckRepository(s).create(1, 1, "key", "m", 1).id

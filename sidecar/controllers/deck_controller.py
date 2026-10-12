@@ -13,6 +13,7 @@ from controllers.settings_controller import SettingsController
 from jobs import BackgroundJob, DeckBuilder, deck_progress, event_stream, poll_stream
 from repositories import DeckRepository, SubtitleRepository, WordStatusRepository
 from services.learner import Learner
+from services.llm import TurnGate
 from services.prompts import PROMPT_VERSION
 
 
@@ -25,11 +26,12 @@ def cache_key(media_id: str, content_hash: str, learner: Learner, profile_id: in
 
 class DeckController:
     def __init__(self, sessions: sessionmaker[Session], settings: SettingsController,
-                 profiles: ProfileController, instance_id: str = ""):
+                 profiles: ProfileController, instance_id: str = "", turns: TurnGate | None = None):
         self.sessions = sessions
         self.settings = settings
         self.profiles = profiles
         self.instance_id = instance_id or str(uuid.uuid4())
+        self.turns = turns or TurnGate()
         self.jobs: dict[int, BackgroundJob] = {}  # by deck id, only the decks THIS process is building
 
     async def start(self, source_id: int) -> dict:
@@ -75,7 +77,8 @@ class DeckController:
                 if ended != "done":  # the builder sets done itself, once everything is saved
                     repo.set_status(deck_id, ended)
 
-        builder = DeckBuilder(self.sessions, deck_id, llm, learner, self.settings.load(), self.instance_id)
+        builder = DeckBuilder(self.sessions, deck_id, llm, learner, self.settings.load(), self.instance_id,
+                              self.turns)
         job = self.jobs[deck_id] = BackgroundJob(f"deck {deck_id}")
         job.start(builder.run, on_end).add_done_callback(lambda _: self.jobs.pop(deck_id, None))
         return {"deck_id": deck_id, "status": "running"}

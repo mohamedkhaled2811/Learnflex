@@ -343,3 +343,31 @@ def test_an_operation_caller_overrides_the_client_caller_and_keeps_its_own_field
     assert started["caller"] == "fallback"  # the per-item retry, not the batch
     assert started["item_count"] == 1
     assert started["instance_id"] == "sidecar-1" and started["deck_id"] == 7
+
+
+def test_a_reasoning_model_is_asked_to_skip_its_thinking():
+    """Left on, a local model writes thousands of thinking tokens before every small card batch."""
+    server = Server(reply('{"word": "pulled"}'))
+    run(server, reasoning_off=True)
+
+    assert server.bodies[0]["reasoning_effort"] == "none"
+    assert server.bodies[0]["chat_template_kwargs"] == {"enable_thinking": False}
+
+
+def test_thinking_is_left_alone_by_default():
+    server = Server(reply('{"word": "pulled"}'))
+    run(server)
+
+    assert "reasoning_effort" not in server.bodies[0]
+    assert "chat_template_kwargs" not in server.bodies[0]
+
+
+def test_a_server_that_refuses_the_thinking_fields_is_asked_again_without_them():
+    """A rejected field must not push the client down a JSON mode for the rest of the client's life."""
+    server = Server(httpx.Response(400, text="unrecognised argument chat_template_kwargs"),
+                    reply('{"word": "pulled"}'))
+    (out, mode), _ = run(server, reasoning_off=True)
+
+    assert out == {"word": "pulled"} and mode == "json_schema"
+    assert "reasoning_effort" not in server.bodies[1] and "chat_template_kwargs" not in server.bodies[1]
+    assert "response_format" in server.bodies[1]  # still asking for the schema
