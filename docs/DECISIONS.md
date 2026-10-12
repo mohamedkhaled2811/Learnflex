@@ -281,3 +281,11 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 - App: the pre-watch screen, when there are no target-language subtitles, offers "Make subtitles from the audio" with the size, then progress, time left and Cancel. The tracks menu has the same item. When it finishes, the new source loads and the analysis starts by itself. Subtitles are hidden while the pre-watch screen is up, since the panel can cover them.
 - Not done: markers on the exact word using the word timings. Markers sit at the line's start, as for other subtitles.
 - `tools/make_test_media.sh` now also makes `speech_jfk.mp4`. Checked in the app: speech → 3 lines with word timings → analysis → quiz.
+
+## Sidecar restructure (2026-10-11)
+
+- The sidecar is split into `routes/ → controllers/ → repositories/ + services/`, with `jobs/` for background work and `database/` for tables and migrations. Plan and reasons: [SIDECAR_REFACTOR.md](SIDECAR_REFACTOR.md); map of the code: [SIDECAR.md](SIDECAR.md).
+- SQLAlchemy 2 (sync sessions) and Alembic replace `sqlite3` and the `PRAGMA user_version` runner, so the sidecar isn't tied to SQLite. The schema starts again at one revision, `0001`; databases from the old runner aren't upgraded (none were released), so delete a dev database once.
+- "Analysis" is now a **deck**. Cards are created untranslated when words are picked and translated chunk by chunk starting at the playhead, so translation runs while the film plays and a reopened film only translates what is still pending.
+- The hard-coded learner is gone: the learner comes from the `profiles` table (`GET/PUT /profiles/active`).
+- Prompts and schemas are renamed after the services that use them: `card_translator`, `expression_finder`, `tutor`.

@@ -1,19 +1,3 @@
-import pytest
-from fastapi.testclient import TestClient
-
-from db import migrate
-from main import create_app
-
-AUTH = {"Authorization": "Bearer s3cret"}
-
-
-@pytest.fixture
-def client(tmp_path):
-    db = tmp_path / "learnflex.sqlite"
-    migrate(db)
-    return TestClient(create_app("s3cret", db), headers=AUTH)
-
-
 def test_health_with_token(client):
     r = client.get("/health")
     assert r.status_code == 200
