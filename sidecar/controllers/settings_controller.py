@@ -22,6 +22,9 @@ DEFAULT_SETTINGS = {
     "max_parallel_remote": 4,
     "timeout_analysis": 120,
     "timeout_chat": 60,
+    # Skip a reasoning model's thinking: the difference between a 5 s and a 60 s call on a local
+    # provider. "auto" asks a local provider only, "on" leaves the model alone, "off" asks any provider.
+    "reasoning": "auto",
     # Word picking: keep lemmas rarer than this Zipf frequency for the level, at most this many per film.
     "zipf_thresholds": {"A1": 5.5, "A2": 5.0, "B1": 4.5, "B2": 4.0, "C1": 3.5, "C2": 3.0},
     "candidate_cap": 150,
@@ -32,6 +35,7 @@ DEFAULT_SETTINGS = {
 
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "0.0.0.0"}
 PING_SCHEMA = {"type": "object", "required": ["ok"], "properties": {"ok": {"type": "boolean"}}}
+REASONING_CHOICES = ("auto", "on", "off")
 
 
 def is_remote(base_url: str) -> bool:
@@ -72,6 +76,8 @@ class SettingsController:
             raise Invalid(f"Unknown settings: {', '.join(sorted(unknown))}")
         if "llm_trace_enabled" in changes and not isinstance(changes["llm_trace_enabled"], bool):
             raise Invalid("llm_trace_enabled must be a boolean")
+        if "reasoning" in changes and changes["reasoning"] not in REASONING_CHOICES:
+            raise Invalid(f"reasoning must be one of: {', '.join(REASONING_CHOICES)}")
         with self.sessions.begin() as s:
             SettingsRepository(s).put(changes)
         if api_key is not None:
@@ -93,9 +99,12 @@ class SettingsController:
         with self.sessions.begin() as s:
             mode = SettingsRepository(s).get(_json_mode_key(settings["base_url"], model), "json_schema")
         context = {"instance_id": self.instance_id, "caller": caller or purpose, **extra}
+        reasoning_off = settings["reasoning"] == "off" or (
+            settings["reasoning"] == "auto" and not is_remote(settings["base_url"]))
         return self.client_class(settings["base_url"], model, api_key=get_api_key(settings["base_url"]),
                                  temperature=settings[f"temperature_{purpose}"],
                                  timeout=settings[f"timeout_{purpose}"], mode=mode,
+                                 reasoning_off=reasoning_off,
                                  trace_sink=self.trace_sink, context=context)
 
     async def test_connection(self, base_url: str, api_key: str | None, model: str) -> dict:

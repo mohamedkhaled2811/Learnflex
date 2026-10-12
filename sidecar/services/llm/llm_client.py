@@ -3,6 +3,11 @@
 JSON replies try three modes in turn: `json_schema`, `json_object`, then the schema in the prompt.
 A server that rejects a mode (HTTP 400/422) drops to the next one for good.
 A reply that fails the schema is sent back with the error, up to 2 times.
+
+A reasoning model can spend thousands of tokens thinking before it answers a small JSON question —
+2635 tokens for eight short cards in the trace that motivated this, 56 s on a local server. When
+`reasoning_off` is set the request asks the server to skip that; a server that refuses the fields is
+asked again without them rather than being pushed down a JSON mode.
 """
 
 import asyncio
@@ -20,6 +25,9 @@ import jsonschema
 from llm_trace import LLMTraceSink, NULL_LLM_TRACE_SINK
 
 MODES = ("json_schema", "json_object", "plain")
+# The two spellings local servers use to skip a reasoning model's thinking. An unknown field is ignored
+# by llama.cpp, LM Studio and Ollama, so sending both covers whichever one the server reads.
+NO_THINKING = {"reasoning_effort": "none", "chat_template_kwargs": {"enable_thinking": False}}
 RETRY_STATUS = {429, 500, 502, 503, 504}
 BACKOFF = (1, 2, 4)  # seconds before each retry on 429/5xx
 FIX_TRIES = 2
@@ -84,6 +92,7 @@ class LLMClient:
         temperature: float = 0.2,
         timeout: float = 120,
         mode: str = "json_schema",
+        reasoning_off: bool = False,
         transport: httpx.AsyncBaseTransport | None = None,
         sleep=asyncio.sleep,
         trace_sink: LLMTraceSink | None = None,
@@ -92,6 +101,7 @@ class LLMClient:
         self.model = model
         self.temperature = temperature
         self.mode = mode
+        self.reasoning_off = reasoning_off
         self._sleep = sleep
         self._trace_sink = trace_sink or NULL_LLM_TRACE_SINK
         # Fields added to every trace event this client emits (sidecar instance, purpose).
@@ -294,6 +304,8 @@ class LLMClient:
 
     def _body(self, messages: list[dict], schema: dict, name: str) -> dict:
         body = {"model": self.model, "messages": messages, "temperature": self.temperature}
+        if self.reasoning_off:
+            body.update(NO_THINKING)
         if self.mode == "json_schema":
             body["response_format"] = {
                 "type": "json_schema",
@@ -310,6 +322,8 @@ class LLMClient:
         """Chat reply as text pieces while the model writes them (`stream: true`)."""
         # ponytail: no 429/5xx backoff here; a failed chat shows its error and the learner asks again.
         body = {"model": self.model, "messages": messages, "temperature": self.temperature, "stream": True}
+        if self.reasoning_off:
+            body.update(NO_THINKING)
         operation = self._new_trace_operation(caller, **extra)
         request_id = self._trace_started("POST", "chat/completions", body, operation)
         started = time.perf_counter()
@@ -391,9 +405,15 @@ class LLMClient:
                     break
                 except httpx.HTTPStatusError as e:
                     rejected = e.response.status_code in (400, 422)
-                    if not rejected or self.mode == MODES[-1]:
+                    if not rejected:
                         raise LLMError(f"{e.response.status_code}: {e.response.text[:300]}") from None
-                    self.mode = MODES[MODES.index(self.mode) + 1]
+                    if self.reasoning_off:
+                        # A server that refuses the extra fields: ask again without them.
+                        self.reasoning_off = False
+                    elif self.mode != MODES[-1]:
+                        self.mode = MODES[MODES.index(self.mode) + 1]
+                    else:
+                        raise LLMError(f"{e.response.status_code}: {e.response.text[:300]}") from None
             text = reply["choices"][0]["message"]["content"] or ""
             try:
                 out = first_json_object(text)
