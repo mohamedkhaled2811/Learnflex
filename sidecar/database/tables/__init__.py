@@ -2,7 +2,7 @@
 
 from .base import Base
 from .chat import ChatMessage
-from .deck import Card, CardOccurrence, Deck, DeckChunk, DeckRareLemma
+from .deck import Card, CardOccurrence, Deck, DeckChunk, DeckRareLemma, DeckWorker
 from .media import Media
 from .profile import Profile
 from .setting import Setting
@@ -12,5 +12,5 @@ from .word_status import WordStatus
 
 __all__ = [
     "Base", "Card", "CardOccurrence", "ChatMessage", "Cue", "Deck", "DeckChunk", "DeckRareLemma",
-    "Media", "Profile", "Setting", "SubtitleSource", "VocabularyEntry", "WordStatus",
+    "DeckWorker", "Media", "Profile", "Setting", "SubtitleSource", "VocabularyEntry", "WordStatus",
 ]

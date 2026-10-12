@@ -59,7 +59,7 @@ def create_app(token: str, database_url: str, data_dir: Path) -> FastAPI:
     state.profiles = ProfileController(sessions)
     state.media = MediaController(sessions)
     state.subtitles = SubtitleController(sessions)
-    state.decks = DeckController(sessions, state.settings, state.profiles)
+    state.decks = DeckController(sessions, state.settings, state.profiles, instance_id=instance_id)
     state.cards = CardController(sessions, state.settings, state.profiles)
     state.tutor = TutorController(sessions, state.settings, state.profiles)
     state.transcriptions = TranscriptionController(sessions, data_dir / "whisper", state.settings, state.profiles)
