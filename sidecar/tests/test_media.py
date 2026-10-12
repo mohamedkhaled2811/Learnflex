@@ -64,7 +64,11 @@ def test_probe_of_garbage_returns_error(tmp_path):
 def test_probe_reports_clockwise_rotation_like_mpv(tmp_path):
     plain, phone = tmp_path / "plain.mov", tmp_path / "phone.mov"
     subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=d=1:s=64x32", str(plain)], check=True)
-    # A "rotate=90" tag written while remuxing is shown by mpv turned 270° clockwise.
-    subprocess.run(["ffmpeg", "-v", "error", "-i", str(plain), "-c", "copy", "-metadata:s:v:0", "rotate=90", str(phone)], check=True)
+    # 90° counter-clockwise in the display matrix is shown by mpv turned 270° clockwise. ffmpeg 6+ writes it
+    # with -display_rotation and ignores a "rotate" tag; ffmpeg 4 only has the tag.
+    remux = ["ffmpeg", "-v", "error", "-display_rotation:v:0", "90", "-i", str(plain), "-c", "copy", str(phone)]
+    if subprocess.run(remux).returncode != 0:
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(plain), "-c", "copy", "-metadata:s:v:0", "rotate=90",
+                        str(phone)], check=True)
     assert probe(plain)["streams"][0]["rotate"] == 0
     assert probe(phone)["streams"][0]["rotate"] == 270
