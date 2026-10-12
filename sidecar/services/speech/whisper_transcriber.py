@@ -1,13 +1,10 @@
-"""Subtitles by speech recognition (faster-whisper) for files with no text track in the target language.
+"""Subtitles from speech (faster-whisper), for files with no text track in the learner's target language.
 
-Runs on the CPU. The model is downloaded once into `<data-dir>/whisper` the first time a size is used;
-after that it loads from disk with no network access. The result is cached as a subtitle source.
+Runs on the CPU. A model size is downloaded once into the models folder, then loads offline.
 """
 
 import asyncio
-import json
 import os
-import sqlite3
 import threading
 import time
 from pathlib import Path
@@ -16,26 +13,9 @@ os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
 
 from faster_whisper import WhisperModel  # noqa: E402
 
-from db import session  # noqa: E402
-
 SIZES = ("small", "medium", "large-v3")
 MAX_CHARS = 84  # about two subtitle lines
 MAX_MS = 7000
-
-
-def content_hash(media_id: str, size: str, lang: str) -> str:
-    return f"whisper:{media_id}:{size}:{lang}"
-
-
-def source(size: str, lang: str) -> dict:
-    """How a transcript appears in the subtitle source list."""
-    return {"kind": "whisper", "locator": size, "lang": lang, "codec": "whisper",
-            "title": f"Speech recognition ({size})", "image": False}
-
-
-def stored(conn: sqlite3.Connection, media_id: str) -> list[dict]:
-    rows = conn.execute("SELECT locator, lang FROM subtitle_sources WHERE media_id = ? AND kind = 'whisper'", (media_id,))
-    return [source(size, lang) for size, lang in rows]
 
 
 def _fits(words) -> bool:
@@ -86,8 +66,9 @@ def _load(size: str, models: Path, publish) -> WhisperModel:
         return WhisperModel(size, device="cpu", compute_type="int8", download_root=str(models))
 
 
-async def run(db_path: Path, media_id: str, video: Path, size: str, lang: str, models: Path, publish) -> dict:
-    """Transcribe, store the cues as a subtitle source, and return that source's entry."""
+async def transcribe(video: Path, size: str, lang: str, models: Path, publish) -> list[dict]:
+    """Cues with word timings. `publish` gets progress events: `step` (download or recognize), `progress`,
+    `seconds_left`. Cancelling stops the recognition thread at the next segment."""
     loop = asyncio.get_running_loop()
     stop = threading.Event()  # the thread can't be killed; it checks this between segments
 
@@ -111,14 +92,4 @@ async def run(db_path: Path, media_id: str, video: Path, size: str, lang: str, m
     except asyncio.CancelledError:
         stop.set()
         raise
-    cues = to_cues(segments)
-    with session(db_path) as conn:
-        sid = conn.execute(
-            "INSERT INTO subtitle_sources (media_id, kind, lang, locator, content_hash) VALUES (?, 'whisper', ?, ?, ?)",
-            (media_id, lang, size, content_hash(media_id, size, lang)),
-        ).lastrowid
-        conn.executemany(
-            "INSERT INTO cues (source_id, idx, start_ms, end_ms, text, raw_text, words_json) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            [(sid, c["index"], c["start_ms"], c["end_ms"], c["text"], c["raw_text"], json.dumps(c["words"])) for c in cues],
-        )
-    return source(size, lang)
+    return to_cues(segments)

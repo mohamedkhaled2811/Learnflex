@@ -3,7 +3,8 @@ import subprocess
 
 import pytest
 
-from media import CHUNK, media_id, probe
+from services.media import fingerprint as media_id, probe
+from services.media.fingerprint import CHUNK
 
 
 def test_same_content_same_id_under_any_name(tmp_path):

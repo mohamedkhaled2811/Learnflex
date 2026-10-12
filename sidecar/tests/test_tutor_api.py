@@ -2,11 +2,9 @@ import json
 
 import httpx2 as httpx
 import pytest
-from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, text
 
-import main
-from db import migrate
-from llm import LLM
+from conftest import open_with_subtitles, use_llm
 
 SRT = """1
 00:00:01,000 --> 00:00:02,000
@@ -28,16 +26,8 @@ def sse(*pieces):
 
 
 @pytest.fixture
-def chat(tmp_path, monkeypatch):
-    db = tmp_path / "learnflex.sqlite"
-    migrate(db)
-    client = TestClient(main.create_app("t", db), headers={"Authorization": "Bearer t"})
-    video = tmp_path / "Heist.mkv"
-    video.write_bytes(b"x" * 100)
-    (tmp_path / "Heist.srt").write_text(SRT)
-    media = client.post("/media/open", json={"path": str(video)}).json()
-    [src] = media["subtitle_sources"]
-    source = client.post("/subtitles/load", json={"media_id": media["media_id"], **{k: src[k] for k in ("kind", "locator", "codec", "lang")}}).json()
+def chat(app, client, tmp_path, monkeypatch):
+    media_id, source_id = open_with_subtitles(client, tmp_path, SRT, name="Heist")
     sent, replies = [], []
 
     def handle(request):
@@ -45,15 +35,15 @@ def chat(tmp_path, monkeypatch):
         status, body = replies.pop(0)
         return httpx.Response(status, text=body, headers={"content-type": "text/event-stream"})
 
-    monkeypatch.setattr(main.settings, "make_llm", lambda conn, purpose: LLM("http://m/v1", "m", transport=httpx.MockTransport(handle)))
+    use_llm(app, monkeypatch, handle)
 
     def ask(question, position_ms=5000, **kw):
-        body = {"media_id": media["media_id"], "source_id": source["source_id"], "position_ms": position_ms, "question": question, **kw}
+        body = {"media_id": media_id, "source_id": source_id, "position_ms": position_ms, "question": question, **kw}
         with client.stream("POST", "/chat", json=body) as r:
             text = "".join(r.iter_text())
         return [json.loads(line[6:]) for line in text.splitlines() if line.startswith("data: ")]
 
-    return ask, sent, replies, db
+    return ask, sent, replies, tmp_path / "learnflex.sqlite"
 
 
 def test_answer_streams_and_follow_ups_keep_context(chat):
@@ -82,5 +72,5 @@ def test_model_error_becomes_an_error_event_and_no_answer_is_stored(chat):
     replies.append((500, "boom"))
     events = ask("Hello?")
     assert "error" in events[-1] and "500" in events[-1]["error"]
-    with main.session(db) as conn:
-        assert [r[0] for r in conn.execute("SELECT role FROM chat_messages")] == ["user"]
+    with create_engine(f"sqlite:///{db}").connect() as conn:
+        assert [r[0] for r in conn.execute(text("SELECT role FROM chat_messages"))] == ["user"]

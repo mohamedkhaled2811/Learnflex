@@ -2,23 +2,13 @@ import shutil
 import subprocess
 
 import pytest
-from fastapi.testclient import TestClient
 
-from db import migrate
-from main import create_app
-from media import subtitle_sources
+from services.media import find_subtitle_tracks as subtitle_sources
 
 needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg and ffprobe")
 
 VTT = "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHello from VTT\n"
 ASS_EVENTS = "Dialogue: 0,0:00:00.50,0:00:01.50,Default,,0,0,0,,{\\i1}Embedded{\\i0} line\n"
-
-
-@pytest.fixture
-def client(tmp_path):
-    db = tmp_path / "learnflex.sqlite"
-    migrate(db)
-    return TestClient(create_app("t", db), headers={"Authorization": "Bearer t"})
 
 
 def test_finds_files_next_to_video_and_flags_pictures(tmp_path):

@@ -1,4 +1,4 @@
-from subtitles import for_analysis, parse
+from services.subtitles import blank_non_dialogue, parse_subtitles as parse
 
 SRT = """\
 2
@@ -70,8 +70,14 @@ def test_utf8_bom():
     assert cue["text"] == "Café"
 
 
-def test_analysis_text_drops_sounds_songs_and_speakers():
-    assert for_analysis("[door slams]\nJOHN: Get out!") == "Get out!"
-    assert for_analysis("♪ Fly me to the moon ♪") == ""
-    assert for_analysis("- MARY: (laughs) You wish.\n- I do.") == "You wish.\n- I do."
-    assert for_analysis("It's 5:30 already.") == "It's 5:30 already."
+def dialogue(text: str) -> str:
+    blanked = blank_non_dialogue(text)
+    assert len(blanked) == len(text)  # offsets still match the cue text
+    return " ".join(blanked.split())
+
+
+def test_non_dialogue_is_blanked_sounds_songs_and_speakers():
+    assert dialogue("[door slams]\nJOHN: Get out!") == "Get out!"
+    assert dialogue("♪ Fly me to the moon ♪") == ""
+    assert dialogue("- MARY: (laughs) You wish.\n- I do.") == "You wish. - I do."
+    assert dialogue("It's 5:30 already.") == "It's 5:30 already."

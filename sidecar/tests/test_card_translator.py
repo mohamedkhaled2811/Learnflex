@@ -3,12 +3,11 @@ import json
 
 import httpx2 as httpx
 import pytest
-from fastapi.testclient import TestClient
 
-import main
-from db import migrate
-from cards import BATCH_MAX, DEFAULT_PROFILE as PROFILE, batches, card_batch, items_for
-from llm import LLM, LLMError
+from conftest import LEARNER, json_reply, mock_llm, open_with_subtitles, use_llm
+from services.llm import LLMError
+from services.vocabulary import CardTranslator, card_request
+from services.vocabulary.card_translator import BATCH_MAX
 
 SRT = """1
 00:00:01,000 --> 00:00:02,000
@@ -33,32 +32,23 @@ def card(id_, **kw):
 
 
 @pytest.fixture
-def setup(tmp_path, monkeypatch):
-    db = tmp_path / "learnflex.sqlite"
-    migrate(db)
-    client = TestClient(main.create_app("t", db), headers={"Authorization": "Bearer t"})
-    video = tmp_path / "Movie.mkv"
-    video.write_bytes(b"x" * 100)
-    (tmp_path / "Movie.srt").write_text(SRT)
-    media = client.post("/media/open", json={"path": str(video)}).json()
-    [src] = media["subtitle_sources"]
-    loaded = client.post("/subtitles/load", json={"media_id": media["media_id"], **{k: src[k] for k in ("kind", "locator", "codec", "lang")}}).json()
-
+def setup(app, client, tmp_path, monkeypatch):
+    _, source_id = open_with_subtitles(client, tmp_path, SRT)
     sent = []
 
     def use_model(*replies):
         def handle(request):
             sent.append(json.loads(request.content))
-            return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(replies[len(sent) - 1])}}]})
+            return json_reply(replies[len(sent) - 1])
 
-        monkeypatch.setattr(main.settings, "make_llm", lambda conn, purpose: LLM("http://m/v1", "m", transport=httpx.MockTransport(handle)))
+        use_llm(app, monkeypatch, handle)
 
-    return client, loaded["source_id"], sent, use_model
+    return client, source_id, sent, use_model
 
 
 def test_card_for_a_clicked_word_uses_its_line_and_neighbours(setup):
     client, source_id, sent, use_model = setup
-    use_model({"items": [card("c1-1", keep=False)]})
+    use_model({"items": [card("c1", keep=False)]})
     r = client.post("/cards/single", json={"source_id": source_id, "cue_index": 1, "term": "pulled"})
     assert r.status_code == 200
     assert r.json()["translation"] == "نجحت في ذلك"  # keep:false is ignored on demand
@@ -66,7 +56,7 @@ def test_card_for_a_clicked_word_uses_its_line_and_neighbours(setup):
     system, user = sent[0]["messages"][:2]
     assert "Arabic-speaking learner at level B1" in system["content"]
     assert json.loads(user["content"]) == [{
-        "id": "c1-1", "term": "pulled", "line": "I can't believe you pulled it off.",
+        "id": "c1", "term": "pulled", "line": "I can't believe you pulled it off.",
         "prev": "The whole plan was insane.", "next": "Drinks are on me.",
     }]
 
@@ -84,43 +74,37 @@ def test_unknown_line_is_404(setup):
     assert client.post("/cards/single", json={"source_id": source_id, "cue_index": 99, "term": "x"}).status_code == 404
 
 
-def test_no_model_chosen_is_409(tmp_path):
-    db = tmp_path / "l.sqlite"
-    migrate(db)
-    client = TestClient(main.create_app("t", db), headers={"Authorization": "Bearer t"})
-    with main.session(db) as conn:
-        conn.execute("INSERT INTO media (id, path, created_at) VALUES ('m', '/x', 0)")
-        conn.execute("INSERT INTO subtitle_sources (id, media_id, kind, locator, content_hash) VALUES (1, 'm', 'external', '/x.srt', 'h')")
-        conn.execute("INSERT INTO cues VALUES (1, 0, 0, 1000, 'Hi', 'Hi', NULL)")
-    r = client.post("/cards/single", json={"source_id": 1, "cue_index": 0, "term": "Hi"})
+def test_no_model_chosen_is_409(client, tmp_path):
+    _, source_id = open_with_subtitles(client, tmp_path, SRT)
+    r = client.post("/cards/single", json={"source_id": source_id, "cue_index": 0, "term": "plan"})
     assert r.status_code == 409 and "Settings" in r.json()["detail"]
 
 
-# Card pass (P2-3)
+# Translating in batches (P2-3)
 
 
 def items(n):
     return [{"id": f"c{i}-{i}", "term": f"word{i}", "line": "A line.", "prev": "", "next": ""} for i in range(n)]
 
 
-def test_items_carry_the_first_line_and_its_neighbours():
-    cues = [{"index": i, "text": t} for i, t in enumerate(["Before.", "I pulled it off.", "After."])]
-    candidates = [{"term": "pulled it off", "cue": 1}, {"term": "After", "cue": 2}]
-    assert items_for(candidates, cues) == [
-        {"id": "c1-0", "term": "pulled it off", "line": "I pulled it off.", "prev": "Before.", "next": "After."},
-        {"id": "c2-1", "term": "After", "line": "After.", "prev": "I pulled it off.", "next": ""},
-    ]
+def test_a_request_carries_the_line_and_its_neighbours():
+    text = {0: "Before.", 1: "I pulled it off.", 2: "After."}
+    assert card_request("7", "pulled it off", 1, text) == {
+        "id": "7", "term": "pulled it off", "line": "I pulled it off.", "prev": "Before.", "next": "After."}
+    assert card_request("8", "After", 2, text)["next"] == ""
 
 
 def test_batches_hold_at_most_25_and_fit_the_context():
-    assert [len(b) for b in batches(items(60), PROFILE, 100_000)] == [25, 25, 10]
-    small = batches(items(60), PROFILE, 4096)
+    batches = CardTranslator(mock_llm(None), LEARNER, 100_000).batches
+    assert [len(b) for b in batches(items(60))] == [25, 25, 10]
+    assert [len(b) for b in batches(items(60), first_size=5)] == [5, 25, 25, 5]
+    small = CardTranslator(mock_llm(None), LEARNER, 4096).batches(items(60))
     assert all(len(b) < BATCH_MAX for b in small) and sum(map(len, small)) == 60
-    assert [len(b) for b in batches(items(2), PROFILE, 10)] == [1, 1]  # never an empty batch
+    assert [len(b) for b in CardTranslator(mock_llm(None), LEARNER, 10).batches(items(2))] == [1, 1]  # never empty
 
 
 def run_batch(batch, *replies):
-    """card_batch against a fake server that answers with `replies` in turn (an int is an HTTP status)."""
+    """translate_batch against a fake server that answers with `replies` in turn (an int is an HTTP status)."""
     sent = []
 
     def handle(request):
@@ -130,8 +114,8 @@ def run_batch(batch, *replies):
             return httpx.Response(reply)
         return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(reply)}}]})
 
-    llm = LLM("http://m/v1", "m", transport=httpx.MockTransport(handle), sleep=lambda s: asyncio.sleep(0))
-    return asyncio.run(card_batch(llm, batch, PROFILE)), sent
+    translator = CardTranslator(mock_llm(handle, sleep=lambda s: asyncio.sleep(0)), LEARNER)
+    return asyncio.run(translator.translate_batch(batch)), sent
 
 
 def test_keep_false_is_dropped_and_missing_ids_are_retried_alone():

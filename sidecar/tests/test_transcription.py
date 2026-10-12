@@ -7,9 +7,8 @@ from types import SimpleNamespace as NS
 import pytest
 from fastapi.testclient import TestClient
 
-import main
-import transcribe
-from db import migrate
+from controllers.transcription_controller import whisper_track
+from services.speech import whisper_transcriber as transcribe
 
 
 def words(*spec):
@@ -58,15 +57,13 @@ class FakeModel:
 
 
 @pytest.fixture
-def client(tmp_path, monkeypatch):
+def client(app, tmp_path, monkeypatch):
     monkeypatch.setattr(transcribe, "WhisperModel", FakeModel)
     FakeModel.loads.clear()
     FakeModel.gate.clear()
-    db = tmp_path / "learnflex.sqlite"
-    migrate(db)
     video = tmp_path / "speech.mp4"
     video.write_bytes(b"x" * 100)
-    with TestClient(main.create_app("t", db), headers={"Authorization": "Bearer t"}) as c:
+    with TestClient(app, headers={"Authorization": "Bearer t"}) as c:
         c.video = str(video)
         c.media_id = c.post("/media/open", json={"path": c.video}).json()["media_id"]
         yield c
@@ -75,9 +72,8 @@ def client(tmp_path, monkeypatch):
 def test_progress_counts_up_with_time_left(client, tmp_path):
     FakeModel.gate.set()
     events = []
-    db = tmp_path / "learnflex.sqlite"
-    source = asyncio.run(transcribe.run(db, client.media_id, Path(client.video), "small", "en", tmp_path, events.append))
-    assert source == transcribe.source("small", "en")
+    cues = asyncio.run(transcribe.transcribe(Path(client.video), "small", "en", tmp_path, events.append))
+    assert [c["text"] for c in cues] == ["And so.", "Ask."]
     progress = [e for e in events if e["type"] == "progress"]
     assert [round(e["progress"], 2) for e in progress] == [0, 0.08, 0.77]
     assert all(isinstance(e["seconds_left"], int) for e in progress[1:])
@@ -92,7 +88,7 @@ def test_transcribed_subtitles_are_a_cached_source_with_word_timings(client):
     assert client.post("/transcribe", json={"media_id": mid}).json() == {"status": "running"}
     with client.stream("GET", f"/transcribe/{mid}/events") as s:  # done, or idle if it finished first
         last = [json.loads(l[6:]) for l in s.iter_lines() if l.startswith("data: ")][-1]
-    source = transcribe.source("small", "en")
+    source = whisper_track("small", "en")
     assert last in ({"type": "status", "status": "done", "source": source}, {"type": "status", "status": "idle"})
 
     assert source in client.post("/media/open", json={"path": client.video}).json()["subtitle_sources"]
