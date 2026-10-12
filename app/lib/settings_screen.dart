@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'core/error/failure.dart';
 import 'core/sidecar/sidecar_client.dart';
+import 'features/llm_tracing/presentation/bloc/llm_tracing_bloc.dart';
+import 'features/llm_tracing/presentation/widgets/llm_tracing_settings_tile.dart';
 import 'glass.dart';
 import 'theme.dart';
 
@@ -21,20 +24,31 @@ bool isRemote(String baseUrl) {
   return !{'localhost', '127.0.0.1', '::1', '0.0.0.0'}.contains(host);
 }
 
-Future<void> showProviderSettings(BuildContext context, SidecarClient sidecar) =>
-    showDialog(
-      context: context,
-      barrierColor: Colors.black54,
-      builder: (_) => Dialog(
-        backgroundColor: Colors.transparent,
-        child: ProviderSettings(sidecar: sidecar),
-      ),
-    );
+Future<void> showProviderSettings(
+  BuildContext context,
+  SidecarClient sidecar,
+  LlmTracingBloc llmTracingBloc,
+) => showDialog(
+  context: context,
+  barrierColor: Colors.black54,
+  builder: (_) => BlocProvider.value(
+    value: llmTracingBloc,
+    child: Dialog(
+      backgroundColor: Colors.transparent,
+      child: ProviderSettings(sidecar: sidecar, llmTracingBloc: llmTracingBloc),
+    ),
+  ),
+);
 
 class ProviderSettings extends StatefulWidget {
-  const ProviderSettings({super.key, required this.sidecar});
+  const ProviderSettings({
+    super.key,
+    required this.sidecar,
+    required this.llmTracingBloc,
+  });
 
   final SidecarClient sidecar;
+  final LlmTracingBloc llmTracingBloc;
 
   @override
   State<ProviderSettings> createState() => _ProviderSettingsState();
@@ -56,6 +70,7 @@ class _ProviderSettingsState extends State<ProviderSettings> {
   @override
   void initState() {
     super.initState();
+    widget.llmTracingBloc.add(const LlmTracingLoadRequested());
     url.addListener(
       () => setState(() {}),
     ); // the remote notice follows the URL as you type
@@ -251,6 +266,8 @@ class _ProviderSettingsState extends State<ProviderSettings> {
                   ),
                 ),
               ],
+              const Divider(height: 24),
+              const LlmTracingSettingsTile(),
               if (status != null) ...[
                 const SizedBox(height: 16),
                 Text(

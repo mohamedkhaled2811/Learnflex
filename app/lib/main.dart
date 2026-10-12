@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:learnflex/app_lifecycle.dart';
 import 'package:learnflex/core/di/injection.dart';
+import 'package:learnflex/features/llm_tracing/presentation/bloc/llm_tracing_bloc.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
@@ -576,10 +577,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   Future<void> openSettings() async {
     player.pause();
+    if (!mounted) return;
+    final llmTracingBloc = sl<LlmTracingBloc>();
     try {
-      if (mounted) await showProviderSettings(context, widget.sidecar);
+      await showProviderSettings(context, widget.sidecar, llmTracingBloc);
     } catch (e) {
       debugPrint('settings: $e');
+    } finally {
+      await llmTracingBloc.close();
     }
   }
 
