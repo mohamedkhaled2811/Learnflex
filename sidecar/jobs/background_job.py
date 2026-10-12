@@ -7,6 +7,7 @@ ones, and one final {"type": "status", "status": "done" | "failed" | "cancelled"
 import asyncio
 import json
 import logging
+from collections.abc import Callable
 
 from fastapi.responses import StreamingResponse
 
@@ -54,6 +55,32 @@ class BackgroundJob:
 
 def sse(event: dict) -> str:
     return f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+
+
+def poll_stream(state: Callable[[], dict], interval: float = 1.0) -> StreamingResponse:
+    """SSE that follows the stored state of work another process owns, until it is terminal.
+
+    Used when a deck belongs to a different sidecar instance: this process has no job to relay, so it
+    reads the shared database instead of leaving the app waiting forever.
+    """
+
+    async def events():
+        seen = -1
+        while True:
+            current = state()
+            cards = current.get("cards") or []
+            if len(cards) != seen:
+                seen = len(cards)
+                yield sse({"type": "cards", "cards": cards})
+            status = current["status"]
+            if status in {"done", "failed", "cancelled"}:
+                yield sse({"type": "status", "status": status})
+                return
+            yield sse({"type": "progress", "step": "cards", "progress": current.get("progress", 0),
+                       "cards": len(cards)})
+            await asyncio.sleep(interval)
+
+    return StreamingResponse(events(), media_type="text/event-stream")
 
 
 def event_stream(job: BackgroundJob | None, idle: dict) -> StreamingResponse:

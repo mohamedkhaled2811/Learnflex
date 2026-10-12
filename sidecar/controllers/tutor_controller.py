@@ -24,7 +24,7 @@ class TutorController:
         with self.sessions.begin() as s:
             if MediaRepository(s).get(media_id) is None:
                 raise NotFound("Unknown media id")
-        llm = self.settings.make_llm("chat")
+        llm = self.settings.make_llm("chat", caller="tutor", media_id=media_id)
         with self.sessions.begin() as s:
             media = MediaRepository(s).get(media_id)
             cues = SubtitleRepository(s).cues(source_id, until_ms=position_ms) if source_id is not None else []
