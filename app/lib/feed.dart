@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/typography_manager.dart';
 
 import 'glass.dart';
 import 'subtitles.dart';
-import 'theme.dart';
 
 /// The panel's one chronological stream of word cards and chat messages.
 sealed class FeedItem {}
@@ -34,15 +35,15 @@ class SeenChip extends StatelessWidget {
   Widget build(BuildContext context) => Align(
     alignment: Alignment.centerLeft,
     child: ActionChip(
-      avatar: const Icon(Icons.history_rounded, size: 16, color: Tokens.muted),
+      avatar: const Icon(Icons.history_rounded, size: 16, color: ColorManager.muted),
       label: Text(
         'Seen again · ${item.term.replaceAll('\n', ' ')} · ${clock(item.cue.start)}',
-        style: const TextStyle(fontSize: 13, color: Tokens.text),
+        style: const TextStyle(fontSize: 13, color: ColorManager.text),
       ),
       tooltip: 'Replay line',
       onPressed: onReplay,
       backgroundColor: Colors.white.withValues(alpha: .06),
-      side: BorderSide(color: Tokens.accentSoft.withValues(alpha: .4)),
+      side: BorderSide(color: ColorManager.accentSoft.withValues(alpha: .4)),
       shape: const StadiumBorder(),
     ),
   );
@@ -67,7 +68,7 @@ class ChatBubble extends StatelessWidget {
     final mine = item.role == 'user';
     final rtl = isRtlText(item.text);
     final style = rtl
-        ? Tokens.arabic.copyWith(fontSize: 17, height: 1.55)
+        ? AppText.arabic.copyWith(fontSize: 17, height: 1.55)
         : const TextStyle(fontSize: 15, height: 1.4);
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
@@ -76,7 +77,7 @@ class ChatBubble extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
           color: mine
-              ? Tokens.accent.withValues(alpha: .35)
+              ? ColorManager.accent.withValues(alpha: .35)
               : Colors.white.withValues(alpha: .06),
           borderRadius: BorderRadius.circular(18),
         ),
@@ -86,7 +87,7 @@ class ChatBubble extends StatelessWidget {
             if (item.text.isEmpty && item.streaming)
               const Text(
                 '…',
-                style: TextStyle(color: Tokens.muted, fontSize: 18),
+                style: TextStyle(color: ColorManager.muted, fontSize: 18),
               )
             else
               SelectableText(
@@ -162,7 +163,7 @@ class AskBox extends StatelessWidget {
                   style: const TextStyle(fontSize: 15, color: Colors.white),
                   decoration: const InputDecoration(
                     hintText: 'Ask anything about this scene',
-                    hintStyle: TextStyle(color: Tokens.muted),
+                    hintStyle: TextStyle(color: ColorManager.muted),
                     border: InputBorder.none,
                   ),
                 ),
@@ -170,7 +171,7 @@ class AskBox extends StatelessWidget {
               CtlButton(
                 label: 'Send',
                 onPressed: busy ? () {} : onSend,
-                background: busy ? Tokens.muted : Tokens.accent,
+                background: busy ? ColorManager.muted : ColorManager.accent,
                 child: const Icon(
                   Icons.arrow_forward_rounded,
                   size: 18,

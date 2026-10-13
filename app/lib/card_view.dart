@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/typography_manager.dart';
 
 import 'glass.dart';
 import 'subtitles.dart';
-import 'theme.dart';
 
 /// A word card in the panel: loading, failed, or the card from the card pass.
 /// Native-language fields (translation, meaning, explanation) are right to left.
@@ -33,8 +34,8 @@ class WordCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = card;
-    const muted = TextStyle(color: Tokens.muted);
-    final native = Tokens.arabic.copyWith(fontSize: 17, height: 1.5);
+    const muted = TextStyle(color: ColorManager.muted);
+    final native = AppText.arabic.copyWith(fontSize: 17, height: 1.5);
     final dir = nativeRtl ? TextDirection.rtl : TextDirection.ltr;
     Widget nativeText(String? text, {TextStyle? style}) =>
         text == null || text.isEmpty
@@ -49,7 +50,7 @@ class WordCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: .06),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Tokens.accentSoft.withValues(alpha: .5)),
+        border: Border.all(color: ColorManager.accentSoft.withValues(alpha: .5)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -103,12 +104,12 @@ class WordCard extends StatelessWidget {
           ] else ...[
             nativeText(
               c['translation'] as String?,
-              style: native.copyWith(fontSize: 22, color: Tokens.translation),
+              style: native.copyWith(fontSize: 22, color: ColorManager.translation),
             ),
             nativeText(c['meaning_in_context'] as String?),
             nativeText(
               c['explanation'] as String?,
-              style: native.copyWith(color: Tokens.muted),
+              style: native.copyWith(color: ColorManager.muted),
             ),
             if (c['example'] case final String ex when ex.isNotEmpty)
               Padding(
@@ -159,12 +160,12 @@ class _Tag extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
     decoration: BoxDecoration(
-      color: Tokens.expression.withValues(alpha: .15),
+      color: ColorManager.expression.withValues(alpha: .15),
       borderRadius: BorderRadius.circular(999),
     ),
     child: Text(
       text,
-      style: const TextStyle(fontSize: 12, color: Tokens.expression),
+      style: const TextStyle(fontSize: 12, color: ColorManager.expression),
     ),
   );
 }
