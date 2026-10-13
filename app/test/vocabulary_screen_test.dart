@@ -143,7 +143,7 @@ void main() {
 
   testWidgets('review: Space shows the answer, 3 grades Good', (tester) async {
     await pump(tester, ReviewScreen(sidecar: sidecar, nativeRtl: true));
-    expect(find.text('Review  ·  1 of 2'), findsOneWidget);
+    expect(find.text('REVIEW · 1 OF 2'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     await tester.pumpAndSettle();
     expect(find.text('3 days'), findsOneWidget); // the Good button's interval
@@ -151,7 +151,7 @@ void main() {
     await tester.pumpAndSettle();
     verify(() => sidecar.send('POST', '/review/1', {'rating': 'good'}))
         .called(1);
-    expect(find.text('Review  ·  2 of 2'), findsOneWidget);
+    expect(find.text('REVIEW · 2 OF 2'), findsOneWidget);
   });
 
   test('intervals read like a person would say them', () {

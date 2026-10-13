@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 
 import 'glass.dart';
@@ -14,7 +16,8 @@ const _avatarColors = [
   Color(0xFF3B82A0),
 ];
 
-Color avatarColor(Profile p) => _avatarColors[p.id % _avatarColors.length];
+Color avatarColor(Profile p) =>
+    _avatarColors[(p.id - 1) % _avatarColors.length];
 
 /// "Who's watching?": a tile per profile, plus a form to add one.
 /// [onPicked] runs after the choice is saved in the sidecar.
@@ -64,7 +67,7 @@ class _ProfilePickerState extends State<ProfilePicker> {
       children: [
         const Text(
           "Who's watching?",
-          style: TextStyle(fontSize: 28, fontWeight: FontWeight.w500),
+          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w500),
         ),
         const SizedBox(height: 28),
         Wrap(
@@ -77,9 +80,8 @@ class _ProfilePickerState extends State<ProfilePicker> {
                 selected: p.id == profiles.activeId,
                 autofocus: p.id == profiles.activeId,
                 onTap: busy ? null : () => pick(p),
-                avatar: CircleAvatar(
-                  radius: 32,
-                  backgroundColor: avatarColor(p),
+                avatar: _Avatar(
+                  color: avatarColor(p),
                   child: Text(
                     p.name.characters.first.toUpperCase(),
                     style: const TextStyle(
@@ -89,22 +91,65 @@ class _ProfilePickerState extends State<ProfilePicker> {
                     ),
                   ),
                 ),
-                title: p.name,
-                lines: [
-                  '${languageName(p.targetLang)} → ${languageName(p.nativeLang)}',
+                children: [
+                  Text(
+                    p.name,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  Text(
+                    '${languageName(p.targetLang)} → ${languageName(p.nativeLang)}',
+                    overflow: TextOverflow.ellipsis,
+                    style: Tokens.arabic.copyWith(
+                      fontSize: 13,
+                      color: Tokens.muted,
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Tokens.accent.withValues(alpha: .22),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      p.level,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: .7,
+                        color: Tokens.accentSoft,
+                      ),
+                    ),
+                  ),
                 ],
-                chip: p.level,
               ),
             _Tile(
+              dashed: true,
               selected: adding,
               onTap: busy ? null : () => setState(() => adding = true),
-              avatar: CircleAvatar(
-                radius: 32,
-                backgroundColor: Colors.white.withValues(alpha: .06),
-                child: const Icon(Icons.add_rounded, color: Tokens.muted),
+              avatar: _Avatar(
+                color: Colors.white.withValues(alpha: .06),
+                child: const Text(
+                  '+',
+                  style: TextStyle(
+                    fontSize: 32,
+                    fontWeight: FontWeight.w300,
+                    color: Tokens.muted,
+                  ),
+                ),
               ),
-              title: 'Add profile',
-              lines: const [],
+              children: const [
+                Text(
+                  'Add profile',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: Tokens.muted,
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -133,93 +178,120 @@ class _ProfilePickerState extends State<ProfilePicker> {
   }
 }
 
+class _Avatar extends StatelessWidget {
+  const _Avatar({required this.color, required this.child});
+
+  final Color color;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 64,
+    height: 64,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+    child: child,
+  );
+}
+
+/// A 150 px glass tile. Selected: accent border with a ring; dashed: the "Add profile" tile.
 class _Tile extends StatelessWidget {
   const _Tile({
     required this.selected,
     required this.onTap,
     required this.avatar,
-    required this.title,
-    required this.lines,
-    this.chip,
+    required this.children,
     this.autofocus = false,
+    this.dashed = false,
   });
 
   final bool selected;
   final VoidCallback? onTap;
   final Widget avatar;
-  final String title;
-  final List<String> lines;
-  final String? chip;
+  final List<Widget> children;
   final bool autofocus;
+  final bool dashed;
 
   @override
   Widget build(BuildContext context) {
     final shape = BorderRadius.circular(Tokens.panelRadius);
+    final content = Padding(
+      padding: const EdgeInsets.fromLTRB(14, 20, 14, 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          avatar,
+          for (final c in children) ...[const SizedBox(height: 10), c],
+        ],
+      ),
+    );
     return SizedBox(
       width: 150,
-      height: 190,
-      child: Material(
-        color: Tokens.glass,
-        shape: RoundedRectangleBorder(
-          borderRadius: shape,
-          side: BorderSide(
-            color: selected ? Tokens.accent : Tokens.glassBorder,
-            width: selected ? 2 : 1,
+      child: ClipRRect(
+        borderRadius: shape,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(
+            sigmaX: Tokens.glassBlur,
+            sigmaY: Tokens.glassBlur,
           ),
-        ),
-        child: InkWell(
-          borderRadius: shape,
-          autofocus: autofocus,
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                avatar,
-                const SizedBox(height: 10),
-                Text(
-                  title,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                for (final l in lines)
-                  Text(
-                    l,
-                    overflow: TextOverflow.ellipsis,
-                    style: Tokens.arabic.copyWith(
-                      fontSize: 13,
-                      color: Tokens.muted,
+          child: Material(
+            color: Tokens.glass,
+            shape: dashed
+                ? null
+                : RoundedRectangleBorder(
+                    borderRadius: shape,
+                    // Selected: the border plus a 1 px ring, as in the mockup.
+                    side: BorderSide(
+                      color: selected ? Tokens.accent : Tokens.glassBorder,
+                      width: selected ? 2 : 1,
                     ),
                   ),
-                if (chip != null) ...[
-                  const SizedBox(height: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Tokens.accent.withValues(alpha: .22),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      chip!,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Tokens.accentSoft,
-                      ),
-                    ),
-                  ),
-                ],
-              ],
+            borderRadius: dashed ? shape : null,
+            child: InkWell(
+              borderRadius: shape,
+              autofocus: autofocus,
+              onTap: onTap,
+              child: dashed
+                  ? CustomPaint(
+                      painter: _DashedBorder(selected),
+                      child: content,
+                    )
+                  : content,
             ),
           ),
         ),
       ),
     );
   }
+}
+
+class _DashedBorder extends CustomPainter {
+  _DashedBorder(this.selected);
+
+  final bool selected;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..color = selected ? Tokens.accent : Colors.white.withValues(alpha: .25);
+    final outline = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          Offset.zero & size,
+          const Radius.circular(Tokens.panelRadius),
+        ).deflate(.5),
+      );
+    for (final metric in outline.computeMetrics()) {
+      for (var d = 0.0; d < metric.length; d += 9) {
+        canvas.drawPath(metric.extractPath(d, d + 5), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBorder old) => old.selected != selected;
 }
 
 typedef NewProfile = ({
@@ -229,6 +301,43 @@ typedef NewProfile = ({
   String level,
   int knownTopN,
 });
+
+/// The mockup's field: a small muted label over a 40 px rounded box.
+InputDecoration boxField() => InputDecoration(
+  isDense: true,
+  filled: true,
+  fillColor: Colors.white.withValues(alpha: .05),
+  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+  border: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(12),
+    borderSide: const BorderSide(color: Tokens.glassBorder),
+  ),
+  enabledBorder: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(12),
+    borderSide: const BorderSide(color: Tokens.glassBorder),
+  ),
+  focusedBorder: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(12),
+    borderSide: const BorderSide(color: Tokens.accentSoft),
+  ),
+);
+
+class _Field extends StatelessWidget {
+  const _Field(this.label, this.child);
+
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(label, style: const TextStyle(fontSize: 13, color: Tokens.muted)),
+      const SizedBox(height: 6),
+      child,
+    ],
+  );
+}
 
 /// Name, the two languages, the level, and whether to mark common words known (P3-2).
 class NewProfileForm extends StatefulWidget {
@@ -260,21 +369,30 @@ class _NewProfileFormState extends State<NewProfileForm> {
     super.dispose();
   }
 
-  DropdownButtonFormField<String> _language(
+  Widget _language(
     String label,
     String value,
     ValueChanged<String> onChanged,
-  ) => DropdownButtonFormField<String>(
-    initialValue: value,
-    decoration: InputDecoration(labelText: label),
-    items: [
-      for (final MapEntry(:key, :value) in languageNames.entries)
-        DropdownMenuItem(
-          value: key,
-          child: Text(value, style: Tokens.arabic),
-        ),
-    ],
-    onChanged: (v) => setState(() => onChanged(v!)),
+  ) => _Field(
+    label,
+    DropdownButtonFormField<String>(
+      initialValue: value,
+      isDense: true,
+      isExpanded: true,
+      decoration: boxField(),
+      items: [
+        for (final MapEntry(:key, :value) in languageNames.entries)
+          DropdownMenuItem(
+            value: key,
+            child: Text(
+              value,
+              overflow: TextOverflow.ellipsis,
+              style: Tokens.arabic.copyWith(fontSize: 15),
+            ),
+          ),
+      ],
+      onChanged: (v) => setState(() => onChanged(v!)),
+    ),
   );
 
   @override
@@ -292,15 +410,20 @@ class _NewProfileFormState extends State<NewProfileForm> {
           children: [
             const Text(
               'New profile',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
             ),
-            TextField(
-              controller: name,
-              autofocus: true,
-              decoration: const InputDecoration(labelText: 'Name'),
-              onChanged: (_) => setState(() {}),
+            const SizedBox(height: 14),
+            _Field(
+              'Name',
+              TextField(
+                controller: name,
+                autofocus: true,
+                style: const TextStyle(fontSize: 15),
+                decoration: boxField(),
+                onChanged: (_) => setState(() {}),
+              ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 14),
             Row(
               children: [
                 Expanded(
@@ -325,50 +448,47 @@ class _NewProfileFormState extends State<NewProfileForm> {
                 padding: EdgeInsets.only(top: 6),
                 child: Text(
                   'Pick two different languages.',
-                  style: TextStyle(color: Tokens.expression),
+                  style: TextStyle(color: Tokens.expression, fontSize: 13),
                 ),
               ),
             const SizedBox(height: 14),
-            const Text('My level', style: TextStyle(color: Tokens.muted)),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 6,
-              children: [
-                for (final l in levels)
-                  ChoiceChip(
-                    label: Text(l),
-                    selected: level == l,
-                    onSelected: (_) => setState(() => level = l),
-                  ),
-              ],
+            _Field(
+              'My level',
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final l in levels)
+                    FilterPill(
+                      l,
+                      height: 30,
+                      on: level == l,
+                      onTap: () => setState(() => level = l),
+                    ),
+                ],
+              ),
             ),
             if (n > 0) ...[
-              const SizedBox(height: 10),
-              // Its own Material: the glass panel's fill would hide the tile's ink.
-              Material(
-                type: MaterialType.transparency,
-                child: CheckboxListTile(
-                  value: markCommon,
-                  onChanged: (v) => setState(() => markCommon = v!),
-                  contentPadding: EdgeInsets.zero,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  title: Text(
-                    'Mark the $n most common words as known, '
-                    "so easy words don't become cards",
-                  ),
-                ),
+              const SizedBox(height: 14),
+              _Bootstrap(
+                count: n,
+                lang: languageName(targetLang),
+                checked: markCommon,
+                onChanged: (v) => setState(() => markCommon = v),
               ),
             ],
             const SizedBox(height: 14),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                TextButton(
+                PillButton(
+                  label: 'Cancel',
+                  ghost: true,
                   onPressed: widget.onCancel,
-                  child: const Text('Cancel'),
                 ),
-                const SizedBox(width: 8),
-                FilledButton(
+                const SizedBox(width: 10),
+                PillButton(
+                  label: widget.busy ? 'Creating…' : 'Create profile',
                   onPressed: ready
                       ? () => widget.onCreate((
                           name: name.text.trim(),
@@ -378,11 +498,94 @@ class _NewProfileFormState extends State<NewProfileForm> {
                           knownTopN: markCommon ? n : 0,
                         ))
                       : null,
-                  child: Text(widget.busy ? 'Creating…' : 'Create profile'),
                 ),
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The blue box: "Mark the 8,000 most common English words as known…".
+class _Bootstrap extends StatelessWidget {
+  const _Bootstrap({
+    required this.count,
+    required this.lang,
+    required this.checked,
+    required this.onChanged,
+  });
+
+  final int count;
+  final String lang;
+  final bool checked;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = BorderRadius.circular(12);
+    final digits = '$count'.replaceAllMapped(
+      RegExp(r'\B(?=(\d{3})+$)'),
+      (_) => ',',
+    );
+    return Semantics(
+      checked: checked,
+      child: Material(
+        color: Tokens.progress.withValues(alpha: .08),
+        borderRadius: shape,
+        child: InkWell(
+          borderRadius: shape,
+          onTap: () => onChanged(!checked),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 18,
+                  height: 18,
+                  margin: const EdgeInsets.only(top: 2),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: checked ? Tokens.accent : Colors.transparent,
+                    borderRadius: BorderRadius.circular(5),
+                    border: checked ? null : Border.all(color: Tokens.muted),
+                  ),
+                  child: checked
+                      ? const Icon(Icons.check, size: 13, color: Colors.white)
+                      : null,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        color: Tokens.muted,
+                      ),
+                      children: [
+                        const TextSpan(text: 'Mark the '),
+                        TextSpan(
+                          text: digits,
+                          style: const TextStyle(
+                            color: Tokens.text,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        TextSpan(
+                          text:
+                              ' most common $lang words as known, so easy words '
+                              "don't show up as cards. You can also import a word "
+                              'list later from Vocabulary.',
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

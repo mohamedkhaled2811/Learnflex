@@ -96,12 +96,14 @@ class _LearnflexAppState extends State<LearnflexApp> {
     theme: cinemaGlassTheme(),
     home: picking
         ? Scaffold(
-            body: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(Tokens.inset),
-                child: ProfilePicker(
-                  profiles: widget.profiles,
-                  onPicked: (_) => setState(() => picking = false),
+            body: Backdrop(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(Tokens.inset),
+                  child: ProfilePicker(
+                    profiles: widget.profiles,
+                    onPicked: (_) => setState(() => picking = false),
+                  ),
                 ),
               ),
             ),

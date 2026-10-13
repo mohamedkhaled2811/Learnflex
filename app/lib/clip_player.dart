@@ -11,7 +11,8 @@ import 'vocabulary.dart';
 const clipLead = Duration(seconds: 2); // heard before the line starts
 const clipTail = Duration(seconds: 1); // so the last word isn't cut off
 
-/// The line a saved word came from, 2 s before it to 1 s after, in its own small player.
+/// The line a saved word came from, 2 s before it to 1 s after, in its own small player,
+/// with the line drawn over the bottom of the picture.
 /// A missing or unplayable file shows the line as text instead, never an error dialog.
 class ClipView extends StatefulWidget {
   const ClipView({super.key, required this.entry});
@@ -77,41 +78,63 @@ class _ClipViewState extends State<ClipView> {
   Widget build(BuildContext context) {
     final e = widget.entry;
     final playable = controller != null && !failed;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(14),
-          child: AspectRatio(
-            aspectRatio: 16 / 9,
-            child: playable
-                ? Video(controller: controller!, controls: NoVideoControls)
-                : ColoredBox(
-                    color: Colors.black26,
-                    child: Center(
-                      child: Text(
-                        failed
-                            ? "Can't play this clip"
-                            : 'The file has moved or been deleted',
-                        style: const TextStyle(color: Tokens.muted),
-                      ),
-                    ),
-                  ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        HighlightedLine(sentence: e.sentence, term: e.term),
-        if (playable)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(
-              onPressed: replay,
-              icon: const Icon(Icons.replay_rounded, size: 18),
-              label: const Text('Play again'),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(14),
+      child: AspectRatio(
+        aspectRatio: 16 / 7,
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF1C2238), Color(0xFF0D0F17)],
             ),
           ),
-      ],
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (playable)
+                Video(controller: controller!, controls: NoVideoControls)
+              else
+                Align(
+                  alignment: const Alignment(0, -.3),
+                  child: Text(
+                    failed
+                        ? "Can't play this clip"
+                        : 'The file has moved or been deleted',
+                    style: const TextStyle(color: Tokens.muted, fontSize: 13.5),
+                  ),
+                ),
+              Positioned(
+                left: 16,
+                right: 16,
+                bottom: 12,
+                child: HighlightedLine(
+                  sentence: '"${e.sentence}"',
+                  term: e.term,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    color: Colors.white,
+                    shadows: [Shadow(blurRadius: 6)],
+                  ),
+                ),
+              ),
+              if (playable)
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: CtlButton(
+                    label: 'Play again',
+                    onPressed: replay,
+                    background: Colors.black38,
+                    child: const Icon(Icons.replay_rounded, size: 18),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -123,18 +146,21 @@ class HighlightedLine extends StatelessWidget {
     required this.sentence,
     required this.term,
     this.style = const TextStyle(fontSize: 17),
+    this.textAlign = TextAlign.start,
   });
 
   final String sentence;
   final String term;
   final TextStyle style;
+  final TextAlign textAlign;
 
   @override
   Widget build(BuildContext context) {
     final text = sentence.replaceAll('\n', ' ');
     final at = text.toLowerCase().indexOf(term.toLowerCase());
-    if (at < 0) return Text(text, style: style);
+    if (at < 0) return Text(text, style: style, textAlign: textAlign);
     return Text.rich(
+      textAlign: textAlign,
       TextSpan(
         style: style,
         children: [
@@ -153,6 +179,7 @@ class HighlightedLine extends StatelessWidget {
   }
 }
 
+/// A small glass popup over the vocabulary list, so the learner stays in it.
 Future<void> showClip(BuildContext context, VocabEntry entry) => showDialog(
   context: context,
   barrierColor: Colors.black54,
@@ -162,7 +189,32 @@ Future<void> showClip(BuildContext context, VocabEntry entry) => showDialog(
       constraints: const BoxConstraints(maxWidth: 640),
       child: GlassPanel(
         padding: const EdgeInsets.all(18),
-        child: ClipView(entry: entry),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    entry.term,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                CtlButton(
+                  label: 'Close',
+                  onPressed: () => Navigator.pop(context),
+                  child: const Icon(Icons.close_rounded, size: 18),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            ClipView(entry: entry),
+          ],
+        ),
       ),
     ),
   ),

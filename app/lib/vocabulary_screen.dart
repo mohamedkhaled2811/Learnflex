@@ -14,16 +14,37 @@ import 'review_screen.dart';
 import 'theme.dart';
 import 'vocabulary.dart';
 
-const _statuses = [null, 'learning', 'known', 'unknown'];
-const _sorts = {
-  'newest': 'Newest',
-  'oldest': 'Oldest',
-  'az': 'A–Z',
-  'due': 'Due for review',
+const _statuses = {
+  null: 'All',
+  'learning': 'Learning',
+  'known': 'Known',
+  'unknown': 'Unknown',
 };
-const _since = {null: 'Any time', 7: 'Last 7 days', 30: 'Last 30 days'};
+const _sorts = {
+  'newest': 'newest',
+  'oldest': 'oldest',
+  'az': 'A–Z',
+  'due': 'due for review',
+};
+const _since = {null: 'any time', 7: 'last 7 days', 30: 'last 30 days'};
+const _months = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
 
 String kindLabel(String kind) => kind.replaceAll('_', ' ');
+
+const _line = BorderSide(color: Tokens.glassBorder);
 
 /// Every word the active learner saved: search, filters, play clip, notes, export, review.
 class VocabularyScreen extends StatefulWidget {
@@ -82,14 +103,8 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
     );
   }
 
-  void snack(String text, {SnackBarAction? action}) =>
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(text),
-          action: action,
-          duration: const Duration(seconds: 5),
-        ),
-      );
+  void snack(String text) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
   Future<void> toggleKnown(VocabEntry e) async {
     try {
@@ -138,23 +153,20 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
     }
   }
 
-  Future<void> export() async {
-    final written = await showDialog<String>(
-      context: context,
-      builder: (context) =>
-          _ExportDialog(model: model, initialFilm: model.mediaId),
-    );
-    if (written != null) snack(written);
-  }
-
-  Future<void> importKnown() async {
+  Future<void> onExportMenu(String choice) async {
     final result = await showDialog<String>(
       context: context,
-      builder: (_) => KnownWordsDialog(sidecar: widget.sidecar),
+      builder: (_) => choice == 'import'
+          ? KnownWordsDialog(sidecar: widget.sidecar)
+          : _ExportDialog(
+              model: model,
+              format: choice,
+              initialFilm: model.mediaId,
+            ),
     );
     if (result == null) return;
     snack(result);
-    model.refresh(); // statuses may have changed
+    if (choice == 'import') model.refresh(); // statuses may have changed
   }
 
   Future<void> review() async {
@@ -170,239 +182,260 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
     model.loadSummary();
   }
 
-  Widget _menu<T>({
-    required String label,
-    required T value,
-    required Map<T, String> options,
-    required ValueChanged<T> onSelected,
-  }) => PopupMenuButton<T>(
+  /// A filter pill that opens its choices ("Type: any ⌄").
+  Widget _menu<T>(
+    String label,
+    T value,
+    Map<T, String> options,
+    ValueChanged<T> onSelected,
+  ) => PopupMenuButton<T>(
     tooltip: label,
     initialValue: value,
     onSelected: onSelected,
+    borderRadius: BorderRadius.circular(999),
     itemBuilder: (_) => [
       for (final MapEntry(:key, :value) in options.entries)
         PopupMenuItem(value: key, child: Text(value)),
     ],
-    child: _Pill('$label: ${options[value]} ▾'),
+    child: FilterPill('$label: ${options[value]}', menu: true),
   );
 
-  @override
-  Widget build(BuildContext context) {
-    final nativeRtl = isRtl(widget.profiles.active.nativeLang);
-    return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(Tokens.inset),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget _header() => Padding(
+    padding: const EdgeInsets.fromLTRB(14, 14, 20, 14),
+    child: Row(
+      children: [
+        CtlButton(
+          label: 'Back to the player',
+          onPressed: () => Navigator.pop(context),
+          child: const Icon(Icons.chevron_left_rounded),
+        ),
+        const SizedBox(width: 6),
+        Text.rich(
+          TextSpan(
+            text: 'Vocabulary',
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
             children: [
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  CtlButton(
-                    label: 'Back to the player',
-                    onPressed: () => Navigator.pop(context),
-                    child: const Icon(Icons.chevron_left_rounded),
-                  ),
-                  Text.rich(
-                    TextSpan(
-                      text: 'Vocabulary',
-                      style: const TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      children: [
-                        TextSpan(
-                          text: '  ·  ${model.total} words',
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w400,
-                            color: Tokens.muted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(
-                    width: 320,
-                    child: TextField(
-                      controller: search,
-                      onChanged: onSearch,
-                      decoration: const InputDecoration(
-                        prefixIcon: Icon(Icons.search_rounded),
-                        hintText: 'Search words, translations, notes…',
-                      ),
-                    ),
-                  ),
-                  FilledButton.icon(
-                    onPressed: model.dueCount == 0 ? null : review,
-                    icon: const Icon(Icons.school_outlined, size: 18),
-                    label: Text('Review ${model.dueCount} due'),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: model.total == 0 ? null : export,
-                    icon: const Icon(Icons.ios_share_rounded, size: 18),
-                    label: const Text('Export'),
-                  ),
-                  TextButton.icon(
-                    onPressed: importKnown,
-                    icon: const Icon(
-                      Icons.playlist_add_check_rounded,
-                      size: 18,
-                    ),
-                    label: const Text('Import known words'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  PillTabs(
-                    labels: const ['All', 'Learning', 'Known', 'Unknown'],
-                    selected: _statuses.indexOf(model.status),
-                    onChanged: (i) => filter(() => model.status = _statuses[i]),
-                  ),
-                  _menu<String?>(
-                    label: 'Type',
-                    value: model.kind,
-                    options: {
-                      null: 'any',
-                      for (final k in kinds) k: kindLabel(k),
-                    },
-                    onSelected: (k) => filter(() => model.kind = k),
-                  ),
-                  _menu<String?>(
-                    label: 'Film',
-                    value: model.mediaId,
-                    options: {
-                      null: 'any',
-                      for (final f in model.films) f.mediaId: f.title,
-                    },
-                    onSelected: (m) => filter(() => model.mediaId = m),
-                  ),
-                  _menu<int?>(
-                    label: 'Added',
-                    value: model.sinceDays,
-                    options: _since,
-                    onSelected: (d) => filter(() => model.sinceDays = d),
-                  ),
-                  _menu<String>(
-                    label: 'Sort',
-                    value: model.sort,
-                    options: _sorts,
-                    onSelected: (s) => filter(() => model.sort = s),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              if (model.loading && model.entries.isEmpty)
-                const LinearProgressIndicator(minHeight: 2),
-              if (model.error != null)
-                Text(
-                  "Couldn't load the vocabulary: ${model.error}",
-                  style: const TextStyle(color: Colors.redAccent),
-                ),
-              Expanded(
-                child: GlassPanel(
-                  child: model.entries.isEmpty && !model.loading
-                      ? const Center(
-                          child: Padding(
-                            padding: EdgeInsets.all(24),
-                            child: Text(
-                              'No saved words here yet. Press Save on any card while watching.',
-                              style: TextStyle(color: Tokens.muted),
-                            ),
-                          ),
-                        )
-                      : ListView.separated(
-                          controller: scroll,
-                          itemCount: model.entries.length,
-                          separatorBuilder: (_, _) => const Divider(
-                            height: 1,
-                            color: Tokens.glassBorder,
-                          ),
-                          itemBuilder: (_, i) {
-                            final e = model.entries[i];
-                            return _VocabRow(
-                              entry: e,
-                              nativeRtl: nativeRtl,
-                              onPlay: () => showClip(context, e),
-                              onToggleKnown: () => toggleKnown(e),
-                              onNotes: () => editNotes(e),
-                              onDelete: () => delete(e),
-                            );
-                          },
-                        ),
+              TextSpan(
+                text: ' · ${model.total} words',
+                style: const TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w400,
+                  color: Tokens.muted,
                 ),
               ),
             ],
           ),
         ),
-      ),
+        const SizedBox(width: 24),
+        Expanded(
+          child: Container(
+            height: 40,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: .06),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.search_rounded, size: 18, color: Tokens.muted),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    controller: search,
+                    onChanged: onSearch,
+                    style: const TextStyle(fontSize: 14.5),
+                    decoration: const InputDecoration.collapsed(
+                      hintText: 'Search words, translations, notes…',
+                      hintStyle: TextStyle(color: Tokens.muted, fontSize: 14.5),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        PillButton(
+          label: 'Review ${model.dueCount} due',
+          onPressed: model.dueCount == 0 ? null : review,
+        ),
+        const SizedBox(width: 12),
+        PopupMenuButton<String>(
+          tooltip: 'Export and import',
+          onSelected: onExportMenu,
+          borderRadius: BorderRadius.circular(999),
+          itemBuilder: (_) => [
+            PopupMenuItem(
+              value: 'csv',
+              enabled: model.total > 0,
+              child: const Text('Export as CSV…'),
+            ),
+            PopupMenuItem(
+              value: 'obsidian',
+              enabled: model.total > 0,
+              child: const Text('Export as Obsidian collection…'),
+            ),
+            const PopupMenuDivider(),
+            const PopupMenuItem(
+              value: 'import',
+              child: Text('Import known words…'),
+            ),
+          ],
+          child: Container(
+            height: 40,
+            padding: const EdgeInsets.only(left: 18, right: 12),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: .07),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Export',
+                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
+                ),
+                SizedBox(width: 2),
+                Icon(Icons.keyboard_arrow_down_rounded, size: 20),
+              ],
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _filters() => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final MapEntry(:key, :value) in _statuses.entries)
+                FilterPill(
+                  value,
+                  on: model.status == key,
+                  onTap: () => filter(() => model.status = key),
+                ),
+              _menu<String?>('Type', model.kind, {
+                null: 'any',
+                for (final k in kinds) k: kindLabel(k),
+              }, (k) => filter(() => model.kind = k)),
+              _menu<String?>('Film', model.mediaId, {
+                null: 'any',
+                for (final f in model.films) f.mediaId: f.title,
+              }, (m) => filter(() => model.mediaId = m)),
+              _menu<int?>(
+                'Added',
+                model.sinceDays,
+                _since,
+                (d) => filter(() => model.sinceDays = d),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        _menu<String>(
+          'Sort',
+          model.sort,
+          _sorts,
+          (s) => filter(() => model.sort = s),
+        ),
+      ],
+    ),
+  );
+
+  Widget _list() {
+    final nativeRtl = isRtl(widget.profiles.active.nativeLang);
+    if (model.error != null) {
+      return _message(
+        "Couldn't load the vocabulary: ${model.error}",
+        color: Colors.redAccent,
+      );
+    }
+    if (model.entries.isEmpty) {
+      return model.loading
+          ? const Align(
+              alignment: Alignment.topCenter,
+              child: LinearProgressIndicator(minHeight: 2),
+            )
+          : _message(
+              'No saved words here yet. Press Save on any card while watching.',
+            );
+    }
+    return ListView.builder(
+      controller: scroll,
+      itemCount: model.entries.length,
+      itemBuilder: (_, i) {
+        final e = model.entries[i];
+        return _VocabRow(
+          entry: e,
+          last: i == model.entries.length - 1,
+          nativeRtl: nativeRtl,
+          onPlay: () => showClip(context, e),
+          onToggleKnown: () => toggleKnown(e),
+          onNotes: () => editNotes(e),
+          onDelete: () => delete(e),
+        );
+      },
     );
   }
-}
 
-class _Pill extends StatelessWidget {
-  const _Pill(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    height: 36,
-    padding: const EdgeInsets.symmetric(horizontal: 14),
-    alignment: Alignment.center,
-    decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: .06),
-      borderRadius: BorderRadius.circular(999),
-    ),
-    child: Text(
-      text,
-      style: const TextStyle(color: Tokens.muted, fontWeight: FontWeight.w500),
+  Widget _message(String text, {Color color = Tokens.muted}) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Text(text, style: TextStyle(color: color)),
     ),
   );
-}
-
-class _Tag extends StatelessWidget {
-  const _Tag(this.text, this.color);
-
-  final String text;
-  final Color color;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
-    decoration: BoxDecoration(
-      color: color.withValues(alpha: .16),
-      borderRadius: BorderRadius.circular(999),
-    ),
-    child: Text(
-      text.toUpperCase(),
-      style: TextStyle(
-        fontSize: 11,
-        fontWeight: FontWeight.w600,
-        letterSpacing: .5,
-        color: color,
+  Widget build(BuildContext context) => Scaffold(
+    body: Backdrop(
+      child: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1080),
+            child: Padding(
+              padding: const EdgeInsets.all(Tokens.inset),
+              child: GlassPanel(
+                radius: 18,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _header(),
+                    const Divider(height: 1, color: Tokens.glassBorder),
+                    _filters(),
+                    const Divider(height: 1, color: Tokens.glassBorder),
+                    Expanded(child: _list()),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     ),
   );
 }
 
-Color statusColor(String status) => switch (status) {
-  'known' => Tokens.good,
-  'learning' => Tokens.expression,
-  _ => Tokens.muted,
+(Color, Color) kindColors(String kind) => kind == 'word'
+    ? (Tokens.accentSoft, Tokens.accentSoft.withValues(alpha: .14))
+    : (Tokens.expression, Tokens.expression.withValues(alpha: .14));
+
+(Color, Color) statusColors(String status) => switch (status) {
+  'known' => (const Color(0xFF6FD391), Tokens.good.withValues(alpha: .18)),
+  'learning' => (Tokens.expression, Tokens.expression.withValues(alpha: .16)),
+  _ => (Tokens.muted, Colors.white.withValues(alpha: .08)),
 };
 
 class _VocabRow extends StatelessWidget {
   const _VocabRow({
     required this.entry,
+    required this.last,
     required this.nativeRtl,
     required this.onPlay,
     required this.onToggleKnown,
@@ -411,6 +444,7 @@ class _VocabRow extends StatelessWidget {
   });
 
   final VocabEntry entry;
+  final bool last;
   final bool nativeRtl;
   final VoidCallback onPlay, onToggleKnown, onNotes, onDelete;
 
@@ -418,7 +452,10 @@ class _VocabRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final e = entry;
     const muted = TextStyle(color: Tokens.muted);
-    final saved = MaterialLocalizations.of(context).formatShortDate(e.savedAt);
+    final dir = nativeRtl ? TextDirection.rtl : TextDirection.ltr;
+    final (kindFg, kindBg) = kindColors(e.kind);
+    final (statusFg, statusBg) = statusColors(e.status);
+    final saved = '${e.savedAt.day} ${_months[e.savedAt.month - 1]}';
     final details = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -429,106 +466,136 @@ class _VocabRow extends StatelessWidget {
           children: [
             Text(
               e.term,
-              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
             ),
             if (e.ipa case final String ipa when ipa.isNotEmpty)
-              Text(ipa, style: muted),
-            _Tag(
-              kindLabel(e.kind),
-              e.kind == 'word' ? Tokens.accentSoft : Tokens.expression,
-            ),
-            _Tag(e.status, statusColor(e.status)),
+              Text(ipa, style: muted.copyWith(fontSize: 13.5)),
+            Tag(kindLabel(e.kind), color: kindFg, fill: kindBg),
+            Tag(e.status, color: statusFg, fill: statusBg),
           ],
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 6),
         Text(
           e.translation,
-          textDirection: nativeRtl ? TextDirection.rtl : TextDirection.ltr,
+          textDirection: dir,
           style: Tokens.arabic.copyWith(
             fontSize: 17,
             color: Tokens.translation,
           ),
         ),
-        if (e.explanation.isNotEmpty)
+        if (e.explanation.isNotEmpty) ...[
+          const SizedBox(height: 6),
           Text(
             e.explanation,
-            textDirection: nativeRtl ? TextDirection.rtl : TextDirection.ltr,
-            style: Tokens.arabic.copyWith(color: Tokens.muted),
+            textDirection: dir,
+            style: Tokens.arabic.copyWith(fontSize: 14.5, color: Tokens.muted),
           ),
+        ],
         const SizedBox(height: 6),
-        HighlightedLine(
-          sentence: '“${e.sentence}”',
-          term: e.term,
-          style: const TextStyle(fontStyle: FontStyle.italic),
+        Container(
+          padding: const EdgeInsetsDirectional.only(start: 12),
+          decoration: const BoxDecoration(
+            border: BorderDirectional(
+              start: BorderSide(color: Tokens.glassBorder, width: 2),
+            ),
+          ),
+          child: HighlightedLine(
+            sentence: '"${e.sentence}"',
+            term: e.term,
+            style: const TextStyle(fontSize: 14.5, fontStyle: FontStyle.italic),
+          ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 6),
         Text(
           [
             e.mediaTitle ?? 'Unknown film',
             if (e.start != null) clock(e.start!),
             'saved $saved',
-          ].join('  ·  '),
-          style: muted.copyWith(fontSize: 13),
+          ].join(' · '),
+          style: muted.copyWith(
+            fontSize: 13,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
         ),
-        if (e.notes case final String notes when notes.isNotEmpty)
+        if (e.notes case final String notes when notes.isNotEmpty) ...[
+          const SizedBox(height: 6),
           Container(
-            margin: const EdgeInsets.only(top: 6),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: .04),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Text(notes),
+            child: Text('Note: $notes', style: const TextStyle(fontSize: 13)),
           ),
+        ],
       ],
     );
-    final actions = Wrap(
-      spacing: 4,
-      runSpacing: 4,
-      alignment: WrapAlignment.end,
-      children: [
-        Tooltip(
-          message: e.canPlay ? '' : 'The file has moved or been deleted',
-          child: FilledButton.tonalIcon(
-            onPressed: e.canPlay ? onPlay : null,
-            icon: const Icon(Icons.play_arrow_rounded, size: 18),
-            label: Text(e.canPlay ? 'Play clip' : 'File missing'),
-          ),
+    final actions = [
+      if (e.canPlay)
+        ActionPill(
+          icon: Icons.play_arrow_rounded,
+          label: 'Play clip',
+          primary: true,
+          onPressed: onPlay,
+        )
+      else ...[
+        const ActionPill(
+          icon: Icons.play_arrow_rounded,
+          label: 'File missing',
+          tooltip: 'The file has moved or been deleted',
+          onPressed: null,
         ),
-        TextButton.icon(
-          onPressed: onToggleKnown,
-          icon: Icon(
-            e.status == 'known' ? Icons.undo_rounded : Icons.check_rounded,
-            size: 18,
-          ),
-          label: Text(e.status == 'known' ? 'Learning' : 'Mark known'),
-        ),
-        TextButton.icon(
-          onPressed: onNotes,
-          icon: const Icon(Icons.edit_note_rounded, size: 18),
-          label: const Text('Note'),
-        ),
-        IconButton(
-          tooltip: 'Delete',
-          onPressed: onDelete,
-          icon: const Icon(Icons.delete_outline_rounded, size: 20),
+        const Text(
+          'Shows text only',
+          style: TextStyle(fontSize: 12, color: Tokens.expression),
         ),
       ],
-    );
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      ActionPill(
+        icon: e.status == 'known' ? Icons.undo_rounded : Icons.check_rounded,
+        label: e.status == 'known' ? 'Learning' : 'Mark known',
+        onPressed: onToggleKnown,
+      ),
+      ActionPill(icon: Icons.edit_outlined, label: 'Note', onPressed: onNotes),
+      ActionPill(
+        icon: Icons.delete_outline_rounded,
+        tooltip: 'Delete',
+        onPressed: onDelete,
+      ),
+    ];
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+      decoration: BoxDecoration(
+        border: last ? null : const Border(bottom: _line),
+      ),
       child: LayoutBuilder(
-        builder: (context, box) => box.maxWidth < 640
+        builder: (context, box) => box.maxWidth < 560
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [details, const SizedBox(height: 8), actions],
+                children: [
+                  details,
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: actions,
+                  ),
+                ],
               )
             : Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(child: details),
                   const SizedBox(width: 16),
-                  SizedBox(width: 240, child: actions),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      for (final (i, a) in actions.indexed) ...[
+                        if (i > 0) const SizedBox(height: 8),
+                        a,
+                      ],
+                    ],
+                  ),
                 ],
               ),
       ),
@@ -571,13 +638,14 @@ class _NotesDialogState extends State<_NotesDialog> {
       ),
     ),
     actions: [
-      TextButton(
+      PillButton(
+        label: 'Cancel',
+        ghost: true,
         onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
       ),
-      FilledButton(
+      PillButton(
+        label: 'Save',
         onPressed: () => Navigator.pop(context, text.text.trim()),
-        child: const Text('Save'),
       ),
     ],
   );
@@ -585,9 +653,14 @@ class _NotesDialogState extends State<_NotesDialog> {
 
 /// CSV or an Obsidian collection, of everything or one film. Pops with the result message.
 class _ExportDialog extends StatefulWidget {
-  const _ExportDialog({required this.model, required this.initialFilm});
+  const _ExportDialog({
+    required this.model,
+    required this.format,
+    required this.initialFilm,
+  });
 
   final VocabularyModel model;
+  final String format; // csv | obsidian
   final String? initialFilm;
 
   @override
@@ -595,14 +668,15 @@ class _ExportDialog extends StatefulWidget {
 }
 
 class _ExportDialogState extends State<_ExportDialog> {
-  String format = 'csv';
   late String? film = widget.initialFilm;
   bool busy = false;
   String? error;
 
+  bool get csv => widget.format == 'csv';
+
   Future<void> run() async {
     String? path;
-    if (format == 'csv') {
+    if (csv) {
       path = (await getSaveLocation(
         suggestedName: 'learnflex-vocabulary.csv',
         acceptedTypeGroups: const [
@@ -620,7 +694,7 @@ class _ExportDialogState extends State<_ExportDialog> {
       error = null;
     });
     try {
-      final n = await widget.model.export(format, path, mediaId: film);
+      final n = await widget.model.export(widget.format, path, mediaId: film);
       if (mounted) Navigator.pop(context, 'Exported $n words to $path');
     } catch (e) {
       if (mounted) {
@@ -633,78 +707,58 @@ class _ExportDialogState extends State<_ExportDialog> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final films = widget.model.films;
-    return AlertDialog(
-      title: const Text('Export vocabulary'),
-      content: SizedBox(
-        width: 440,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Format', style: TextStyle(color: Tokens.muted)),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              children: [
-                ChoiceChip(
-                  label: const Text('CSV'),
-                  selected: format == 'csv',
-                  onSelected: (_) => setState(() => format = 'csv'),
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(csv ? 'Export as CSV' : 'Export as Obsidian collection'),
+    content: SizedBox(
+      width: 440,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Words', style: TextStyle(color: Tokens.muted)),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilterPill(
+                'All vocabulary',
+                on: film == null,
+                onTap: () => setState(() => film = null),
+              ),
+              for (final f in widget.model.films)
+                FilterPill(
+                  '${f.title} (${f.count})',
+                  on: film == f.mediaId,
+                  onTap: () => setState(() => film = f.mediaId),
                 ),
-                ChoiceChip(
-                  label: const Text('Obsidian collection'),
-                  selected: format == 'obsidian',
-                  onSelected: (_) => setState(() => format = 'obsidian'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<String?>(
-              initialValue: film,
-              decoration: const InputDecoration(labelText: 'Words'),
-              items: [
-                const DropdownMenuItem(
-                  value: null,
-                  child: Text('All vocabulary'),
-                ),
-                for (final f in films)
-                  DropdownMenuItem(
-                    value: f.mediaId,
-                    child: Text(
-                      '${f.title} (${f.count})',
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-              ],
-              onChanged: (v) => setState(() => film = v),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              format == 'csv'
-                  ? 'One spreadsheet file. Opens in Excel, Numbers or Google Sheets.'
-                  : 'A note per word plus an index note, in a "Learnflex" folder inside '
-                        'the folder you pick. Notes with the same name there are replaced.',
-              style: const TextStyle(color: Tokens.muted),
-            ),
-            if (error != null) ...[
-              const SizedBox(height: 10),
-              Text(error!, style: const TextStyle(color: Colors.redAccent)),
             ],
+          ),
+          const SizedBox(height: 14),
+          Text(
+            csv
+                ? 'One spreadsheet file. Opens in Excel, Numbers or Google Sheets.'
+                : 'A note per word plus an index note, in a "Learnflex" folder inside '
+                      'the folder you pick. Notes with the same name there are replaced.',
+            style: const TextStyle(color: Tokens.muted),
+          ),
+          if (error != null) ...[
+            const SizedBox(height: 10),
+            Text(error!, style: const TextStyle(color: Colors.redAccent)),
           ],
-        ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: busy ? null : run,
-          child: Text(busy ? 'Exporting…' : 'Choose where…'),
-        ),
-      ],
-    );
-  }
+    ),
+    actions: [
+      PillButton(
+        label: 'Cancel',
+        ghost: true,
+        onPressed: () => Navigator.pop(context),
+      ),
+      PillButton(
+        label: busy ? 'Exporting…' : 'Choose where…',
+        onPressed: busy ? null : run,
+      ),
+    ],
+  );
 }

@@ -134,130 +134,123 @@ class _ReviewScreenState extends State<ReviewScreen> {
   Widget build(BuildContext context) {
     final e = current;
     final dir = widget.nativeRtl ? TextDirection.rtl : TextDirection.ltr;
-    return Scaffold(
-      body: Focus(
-        autofocus: true,
-        onKeyEvent: onKey,
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(Tokens.inset),
-            child: Column(
+    final Widget card;
+    if (loading) {
+      card = const LinearProgressIndicator(minHeight: 2);
+    } else if (error != null) {
+      card = Text(
+        "Couldn't load the review: $error",
+        style: const TextStyle(color: Colors.redAccent),
+      );
+    } else if (e == null) {
+      card = _Done(reviewed: done);
+    } else {
+      card = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Eyebrow('Review · ${done + 1} of ${done + due.length}'),
+          ),
+          const SizedBox(height: 18),
+          ClipView(key: ValueKey(e.id), entry: e),
+          const SizedBox(height: 18),
+          if (!revealed)
+            Center(
+              child: PillButton(
+                label: 'Show answer  (Space)',
+                onPressed: reveal,
+              ),
+            )
+          else ...[
+            Text(
+              e.term,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
+            ),
+            if (e.ipa case final String ipa when ipa.isNotEmpty)
+              Text(
+                ipa,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Tokens.muted, fontSize: 13.5),
+              ),
+            const SizedBox(height: 4),
+            Text(
+              e.translation,
+              textAlign: TextAlign.center,
+              textDirection: dir,
+              style: Tokens.arabic.copyWith(
+                fontSize: 17,
+                color: Tokens.translation,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              e.explanation,
+              textAlign: TextAlign.center,
+              textDirection: dir,
+              style: Tokens.arabic.copyWith(
+                fontSize: 14.5,
+                color: Tokens.muted,
+              ),
+            ),
+            const SizedBox(height: 18),
+            Row(
               children: [
-                Row(
-                  children: [
-                    CtlButton(
+                for (final (i, (id, label, color)) in _grades.indexed) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  Expanded(
+                    child: _GradeButton(
+                      label: label,
+                      color: color,
+                      hint: preview?[id] is int
+                          ? interval(preview![id] as int)
+                          : 'key ${i + 1}',
+                      onPressed: grading ? null : () => grade(id),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 18),
+            const Text(
+              'Intervals come from FSRS: each word gets its own.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Tokens.muted, fontSize: 12.5),
+            ),
+          ],
+        ],
+      );
+    }
+    return Scaffold(
+      body: Backdrop(
+        child: Focus(
+          autofocus: true,
+          onKeyEvent: onKey,
+          child: SafeArea(
+            child: Stack(
+              children: [
+                Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(Tokens.inset),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 560),
+                      child: GlassPanel(
+                        padding: const EdgeInsets.all(26),
+                        child: card,
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: Tokens.inset,
+                  left: Tokens.inset,
+                  child: GlassPanel(
+                    radius: 22,
+                    child: CtlButton(
                       label: 'Back to vocabulary',
                       onPressed: () => Navigator.pop(context),
                       child: const Icon(Icons.chevron_left_rounded),
-                    ),
-                    const SizedBox(width: 12),
-                    Text(
-                      e == null
-                          ? 'Review'
-                          : 'Review  ·  ${done + 1} of ${done + due.length}',
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-                Expanded(
-                  child: Center(
-                    child: SingleChildScrollView(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 640),
-                        child: GlassPanel(
-                          padding: const EdgeInsets.all(26),
-                          child: loading
-                              ? const LinearProgressIndicator(minHeight: 2)
-                              : error != null
-                              ? Text(
-                                  "Couldn't load the review: $error",
-                                  style: const TextStyle(
-                                    color: Colors.redAccent,
-                                  ),
-                                )
-                              : e == null
-                              ? _Done(reviewed: done)
-                              : Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    ClipView(key: ValueKey(e.id), entry: e),
-                                    const SizedBox(height: 18),
-                                    if (!revealed)
-                                      FilledButton(
-                                        onPressed: reveal,
-                                        child: const Text(
-                                          'Show answer  (Space)',
-                                        ),
-                                      )
-                                    else ...[
-                                      Text(
-                                        e.term,
-                                        textAlign: TextAlign.center,
-                                        style: const TextStyle(
-                                          fontSize: 26,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                      if (e.ipa case final String ipa
-                                          when ipa.isNotEmpty)
-                                        Text(
-                                          ipa,
-                                          textAlign: TextAlign.center,
-                                          style: const TextStyle(
-                                            color: Tokens.muted,
-                                          ),
-                                        ),
-                                      const SizedBox(height: 6),
-                                      Text(
-                                        e.translation,
-                                        textAlign: TextAlign.center,
-                                        textDirection: dir,
-                                        style: Tokens.arabic.copyWith(
-                                          fontSize: 22,
-                                          color: Tokens.translation,
-                                        ),
-                                      ),
-                                      Text(
-                                        e.explanation,
-                                        textAlign: TextAlign.center,
-                                        textDirection: dir,
-                                        style: Tokens.arabic.copyWith(
-                                          color: Tokens.muted,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 20),
-                                      Row(
-                                        children: [
-                                          for (final (i, (id, label, color))
-                                              in _grades.indexed) ...[
-                                            if (i > 0) const SizedBox(width: 8),
-                                            Expanded(
-                                              child: _GradeButton(
-                                                label: label,
-                                                color: color,
-                                                hint: preview?[id] is int
-                                                    ? interval(
-                                                        preview![id] as int,
-                                                      )
-                                                    : '${i + 1}',
-                                                onPressed: grading
-                                                    ? null
-                                                    : () => grade(id),
-                                              ),
-                                            ),
-                                          ],
-                                        ],
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                        ),
-                      ),
                     ),
                   ),
                 ),
@@ -284,21 +277,44 @@ class _GradeButton extends StatelessWidget {
   final VoidCallback? onPressed;
 
   @override
-  Widget build(BuildContext context) => OutlinedButton(
-    onPressed: onPressed,
-    style: OutlinedButton.styleFrom(
-      foregroundColor: color,
-      side: BorderSide(color: color.withValues(alpha: .4)),
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-    ),
-    child: Column(
-      children: [
-        Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
-        Text(hint, style: const TextStyle(fontSize: 12, color: Tokens.muted)),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final shape = BorderRadius.circular(14);
+    return Material(
+      color: Colors.white.withValues(alpha: .04),
+      shape: RoundedRectangleBorder(
+        borderRadius: shape,
+        side: const BorderSide(color: Tokens.glassBorder),
+      ),
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: shape,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+          child: Column(
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  color: color,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14.5,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                hint,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: Tokens.muted,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _Done extends StatelessWidget {
