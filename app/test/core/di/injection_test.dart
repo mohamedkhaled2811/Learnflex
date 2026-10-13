@@ -19,5 +19,4 @@ void main() {
 
     expect(sl.isRegistered<int>(), isFalse);
   });
-
 }

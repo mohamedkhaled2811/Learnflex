@@ -21,6 +21,11 @@ def list_vocabulary(request: Request, q: str = "", status: Literal["unknown", "l
                                              sort=sort, limit=limit, offset=offset)
 
 
+@router.get("/vocabulary/films")
+def vocabulary_films(request: Request):
+    return {"films": request.app.state.vocabulary.films()}
+
+
 @router.patch("/vocabulary/{entry_id}")
 def update_notes(entry_id: int, body: UpdateNotes, request: Request):
     return request.app.state.vocabulary.update_notes(entry_id, body.notes)

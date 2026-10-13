@@ -13,6 +13,8 @@ abstract final class Tokens {
   static const progress = Color(0xFF66C0F4);
   static const translation = Color(0xFF9FD8FF);
   static const expression = Color(0xFFF0B232);
+  static const again = Color(0xFFF2555A); // review grades and the known status
+  static const good = Color(0xFF3BA55C);
 
   static const panelWidth = 420.0;
   static const panelRadius = 26.0;

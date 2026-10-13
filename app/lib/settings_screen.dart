@@ -20,15 +20,17 @@ bool isRemote(String baseUrl) {
   return !{'localhost', '127.0.0.1', '::1', '0.0.0.0'}.contains(host);
 }
 
-Future<void> showProviderSettings(BuildContext context, SidecarClient sidecar) =>
-    showDialog(
-      context: context,
-      barrierColor: Colors.black54,
-      builder: (_) => Dialog(
-        backgroundColor: Colors.transparent,
-        child: ProviderSettings(sidecar: sidecar),
-      ),
-    );
+Future<void> showProviderSettings(
+  BuildContext context,
+  SidecarClient sidecar,
+) => showDialog(
+  context: context,
+  barrierColor: Colors.black54,
+  builder: (_) => Dialog(
+    backgroundColor: Colors.transparent,
+    child: ProviderSettings(sidecar: sidecar),
+  ),
+);
 
 class ProviderSettings extends StatefulWidget {
   const ProviderSettings({super.key, required this.sidecar});

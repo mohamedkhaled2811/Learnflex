@@ -23,6 +23,7 @@ import 'core/sidecar/sidecar_client.dart';
 import 'speech.dart';
 import 'subtitles.dart';
 import 'theme.dart';
+import 'vocabulary_screen.dart';
 
 const videoExtensions = [
   'mkv',
@@ -615,6 +616,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
+  Future<void> openVocabulary() async {
+    player.pause();
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => VocabularyScreen(
+          sidecar: widget.sidecar,
+          profiles: widget.profiles,
+        ),
+      ),
+    );
+  }
+
   /// Another learner: the open file starts over for them (new deck, cards and languages).
   Future<void> switchProfile() async {
     player.pause();
@@ -680,6 +693,26 @@ class _PlayerScreenState extends State<PlayerScreen> {
       if (mounted) changeFeed(() => item.card = card);
     } catch (e) {
       if (mounted) setState(() => item.error = '$e');
+    }
+  }
+
+  /// Save: the card and its line go into the vocabulary (the sidecar copies them).
+  Future<void> saveCard(CardItem item) async {
+    final id = sourceId, card = item.card;
+    if (id == null || card == null) return;
+    setState(() => item.saved = true);
+    try {
+      await widget.sidecar.send('POST', '/vocabulary', {
+        'source_id': id,
+        'cue_index': item.cue.index,
+        'card': card,
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => item.saved = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("Couldn't save “${item.word}”: $e")),
+      );
     }
   }
 
@@ -879,6 +912,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     label: 'Settings',
                     onPressed: openSettings,
                     child: const Icon(Icons.tune_rounded, size: 20),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                GlassPanel(
+                  radius: 22,
+                  child: CtlButton(
+                    label: 'Vocabulary',
+                    onPressed: openVocabulary,
+                    child: const Icon(Icons.bookmarks_outlined, size: 20),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -1138,6 +1180,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                                   'known',
                                                 )
                                               : null,
+                                          onSave: item.card == null
+                                              ? null
+                                              : () => saveCard(item),
+                                          saved: item.saved,
                                           onRetry: () => loadCard(
                                             item,
                                             sourceId!,

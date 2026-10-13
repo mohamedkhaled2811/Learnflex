@@ -18,6 +18,8 @@ class WordCard extends StatelessWidget {
     required this.onRetry,
     required this.onAskMore,
     this.onKnown,
+    this.onSave,
+    this.saved = false,
   });
 
   final Cue cue;
@@ -29,6 +31,8 @@ class WordCard extends StatelessWidget {
   final VoidCallback onRetry;
   final VoidCallback onAskMore;
   final VoidCallback? onKnown; // "I know this": marks the lemma known
+  final VoidCallback? onSave; // adds the card to the vocabulary
+  final bool saved;
 
   @override
   Widget build(BuildContext context) {
@@ -136,6 +140,17 @@ class WordCard extends StatelessWidget {
                 icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
                 label: const Text('Ask more'),
               ),
+              if (onSave != null)
+                TextButton.icon(
+                  onPressed: saved ? null : onSave,
+                  icon: Icon(
+                    saved
+                        ? Icons.bookmark_added_rounded
+                        : Icons.bookmark_add_outlined,
+                    size: 18,
+                  ),
+                  label: Text(saved ? 'Saved' : 'Save'),
+                ),
               if (onKnown != null)
                 TextButton.icon(
                   onPressed: onKnown,
