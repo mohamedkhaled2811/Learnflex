@@ -65,7 +65,10 @@ class WordPicker:
                 )
             if (word := groups[t["lemma"]]) is not None:
                 word["occurrences"].append({k: t[k] for k in ("cue", "start", "end", "text")})
-        return spread(sorted((w for w in groups.values() if w), key=lambda w: w["cue"]), self.cap)
+        threshold = self.zipf_thresholds[level]
+        words = sorted((w for w in groups.values() if w), key=lambda w: w["cue"])
+        # Hardest first: rarer, and said more often in this film, so worth more to the learner.
+        return spread(words, self.cap, key=lambda w: -len(w["occurrences"]) * (threshold - w["zipf"]))
 
     def count_content(self, tokens: list[dict], level: str) -> tuple[int, dict[str, int]]:
         """(number of content words, {rare lemma: occurrences}) for the comprehension estimate.
@@ -87,13 +90,14 @@ def _is_content(t: dict) -> bool:
     return t["alpha"] and not t["stop"] and not t["num"] and t["pos"] not in DROP_POS and t["ent"] not in DROP_ENTS
 
 
-def spread(words: list[dict], cap: int) -> list[dict]:
-    """The rarest `cap` words, taken in turn from each tenth of the runtime so no part is left bare."""
+def spread(words: list[dict], cap: int, key=lambda w: w["zipf"]) -> list[dict]:
+    """The best `cap` words by `key` (lowest first; default rarest), taken in turn from each tenth of the
+    runtime so no part is left bare."""
     if len(words) <= cap:
         return words
     last = words[-1]["cue"] + 1
     slices = [[] for _ in range(SLICES)]
-    for w in sorted(words, key=lambda w: w["zipf"]):
+    for w in sorted(words, key=key):
         slices[w["cue"] * SLICES // last].append(w)
     picked = [w for turn in itertools.zip_longest(*slices) for w in turn if w][:cap]
     return sorted(picked, key=lambda w: w["cue"])
