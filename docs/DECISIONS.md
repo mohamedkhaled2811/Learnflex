@@ -312,3 +312,8 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 - "Start watching" and "Skip quiz" both end the quiz: preparing stops, and the words marked unknown so far are translated. Unanswered cards are never translated, so skipping with no answers translates nothing and the feed stays empty unless the learner asks.
 - Deck status: `preparing` → `quiz` → `translating` → `done` (or `failed` / `cancelled`). Reopening a film whose deck isn't `done` goes back to the quiz with the unanswered cards.
 - The card prompt no longer has `keep` (the model judging the learner already knows a term): the learner said they don't. `PROMPT_VERSION` is 2, so old decks are rebuilt.
+
+## 2026-10-13 · Design managers (ARCH-058/059)
+
+- `app/lib/theme.dart` (`Tokens`) is gone. Design values live in `app/lib/core/design/`: `ColorManager` (color_manager.dart), `AppSize` (sizing_manager.dart), `AppRadii` (radii_manager.dart), `AppText` + `FontConstants` (typography_manager.dart), `cinemaGlassTheme` (theme_manager.dart). Importers use `package:learnflex/core/design/...`. Every rename kept its value.
+- `glassBlur` (22.0) is declared as `ColorManager.glassBlurSigma` for now; ARCH-059 moves it to `AppBlur.panelSigma` in a new blur manager.
