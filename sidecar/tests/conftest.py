@@ -37,10 +37,10 @@ def use_llm(app, monkeypatch, handle):
     monkeypatch.setattr(app.state.settings, "make_llm", lambda purpose: mock_llm(handle))
 
 
-def open_with_subtitles(client, tmp_path, srt: str, name: str = "Movie") -> tuple[str, int]:
+def open_with_subtitles(client, tmp_path, srt: str, name: str = "Movie", content: bytes = b"x" * 100) -> tuple[str, int]:
     """Opens a fake video with `srt` next to it and loads it: (media id, source id)."""
     video = tmp_path / f"{name}.mkv"
-    video.write_bytes(b"x" * 100)
+    video.write_bytes(content)
     (tmp_path / f"{name}.srt").write_text(srt)
     media = client.post("/media/open", json={"path": str(video)}).json()
     [track] = media["subtitle_sources"]

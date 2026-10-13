@@ -5,11 +5,13 @@ from .deck_controller import DeckController
 from .errors import Invalid, NotFound, NotReady
 from .media_controller import MediaController
 from .profile_controller import ProfileController
+from .review_controller import ReviewController
 from .settings_controller import SettingsController
 from .subtitle_controller import SubtitleController
 from .transcription_controller import TranscriptionController
 from .tutor_controller import TutorController
+from .vocabulary_controller import VocabularyController
 
 __all__ = ["CardController", "DeckController", "Invalid", "MediaController", "NotFound", "NotReady",
-           "ProfileController", "SettingsController", "SubtitleController", "TranscriptionController",
-           "TutorController"]
+           "ProfileController", "ReviewController", "SettingsController", "SubtitleController",
+           "TranscriptionController", "TutorController", "VocabularyController"]

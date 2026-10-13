@@ -9,6 +9,7 @@ dependencies = [
     "en-core-web-sm",
     "fastapi>=0.142.4",
     "faster-whisper>=1.2.1",
+    "fsrs>=6.3.2",
     "httpx2>=2.13.1",
     "jsonschema>=4.26.0",
     "keyring>=25.7.0",

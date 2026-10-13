@@ -36,6 +36,9 @@ class SubtitleRepository:
         )
         return source
 
+    def cue(self, source_id: int, cue_index: int) -> Cue | None:
+        return self.session.get(Cue, (source_id, cue_index))
+
     def cues(self, source_id: int, until_ms: int | None = None) -> list[dict]:
         """The source's cues in order, as the parser makes them; only those starting by `until_ms` if given."""
         query = select(Cue).filter_by(source_id=source_id).order_by(Cue.idx)

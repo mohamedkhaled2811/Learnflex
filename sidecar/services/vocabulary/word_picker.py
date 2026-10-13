@@ -28,6 +28,12 @@ def _spacy_pipeline(lang: str):
     return spacy.blank(lang)
 
 
+def lemmatize(lang: str, words: list[str]) -> set[str]:
+    """The lemmas of single words, the same way the picker lemmatizes lines, so "went" matches "go"."""
+    docs = _spacy_pipeline(lang).pipe(w.strip() for w in words if w.strip())
+    return {(t.lemma_ or t.text).lower() for doc in docs for t in doc if t.is_alpha}
+
+
 class WordPicker:
     """`zipf_thresholds`: per CEFR level, words rarer than this are worth a card. `cap`: most words per film."""
 

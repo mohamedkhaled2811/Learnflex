@@ -6,7 +6,8 @@ from .media_repository import MediaRepository
 from .profile_repository import ProfileRepository
 from .settings_repository import SettingsRepository
 from .subtitle_repository import SubtitleRepository
+from .vocabulary_repository import VocabularyRepository
 from .word_status_repository import WordStatusRepository
 
 __all__ = ["ChatRepository", "DeckRepository", "MediaRepository", "ProfileRepository", "SettingsRepository",
-           "SubtitleRepository", "WordStatusRepository"]
+           "SubtitleRepository", "VocabularyRepository", "WordStatusRepository"]

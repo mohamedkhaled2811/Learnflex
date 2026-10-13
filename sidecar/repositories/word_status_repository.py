@@ -17,3 +17,6 @@ class WordStatusRepository:
     def known_lemmas(self, profile_id: int, lang: str) -> set[str]:
         return set(self.session.scalars(
             select(WordStatus.lemma).filter_by(profile_id=profile_id, lang=lang, status="known")))
+
+    def lemmas_with_status(self, profile_id: int, lang: str) -> set[str]:
+        return set(self.session.scalars(select(WordStatus.lemma).filter_by(profile_id=profile_id, lang=lang)))
