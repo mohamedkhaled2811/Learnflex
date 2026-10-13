@@ -27,7 +27,7 @@ def card(id_, **kw):
     return {
         "id": id_, "term": "pulled it off", "lemma": "pull off", "type": "phrasal_verb",
         "translation": "نجحت في ذلك", "meaning_in_context": "نجحت رغم الصعوبة",
-        "explanation": "يقال عند إنجاز شيء صعب.", "register": "informal", "difficulty": "B2", "keep": True, **kw,
+        "explanation": "يقال عند إنجاز شيء صعب.", "register": "informal", "difficulty": "B2", **kw,
     }
 
 
@@ -48,10 +48,10 @@ def setup(app, client, tmp_path, monkeypatch):
 
 def test_card_for_a_clicked_word_uses_its_line_and_neighbours(setup):
     client, source_id, sent, use_model = setup
-    use_model({"items": [card("c1", keep=False)]})
+    use_model({"items": [card("c1")]})
     r = client.post("/cards/single", json={"source_id": source_id, "cue_index": 1, "term": "pulled"})
     assert r.status_code == 200
-    assert r.json()["translation"] == "نجحت في ذلك"  # keep:false is ignored on demand
+    assert r.json()["translation"] == "نجحت في ذلك"
 
     system, user = sent[0]["messages"][:2]
     assert "Arabic-speaking learner at level B1" in system["content"]
@@ -118,14 +118,14 @@ def run_batch(batch, *replies):
     return asyncio.run(translator.translate_batch(batch)), sent
 
 
-def test_keep_false_is_dropped_and_missing_ids_are_retried_alone():
+def test_missing_ids_are_retried_alone():
     batch = items(3)
     out, sent = run_batch(
         batch,
-        {"items": [card("c0-0"), card("c1-1", keep=False), card("zzz")]},  # c2-2 missing, zzz unknown
+        {"items": [card("c0-0"), card("c1-1"), card("zzz")]},  # c2-2 missing, zzz unknown
         {"items": [card("c2-2")]},
     )
-    assert out == {"c0-0": card("c0-0"), "c1-1": None, "c2-2": card("c2-2")}
+    assert out == {"c0-0": card("c0-0"), "c1-1": card("c1-1"), "c2-2": card("c2-2")}
     assert json.loads(sent[1]["messages"][1]["content"]) == [batch[2]]
 
 

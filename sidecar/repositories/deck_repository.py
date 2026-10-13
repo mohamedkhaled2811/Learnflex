@@ -1,19 +1,17 @@
 import time
 
-from sqlalchemy import and_, exists, func, not_, or_, select, update
+from sqlalchemy import and_, exists, func, select, update
 from sqlalchemy.orm import Session
 
 from database.tables import Card, CardOccurrence, Cue, Deck, DeckChunk, DeckRareLemma, Media, SubtitleSource, WordStatus
 from services.vocabulary import CARD_FIELDS
 
 
-def _has_pending_cards():
-    return exists().where(Card.deck_id == DeckChunk.deck_id, Card.chunk_idx == DeckChunk.idx,
-                          Card.translation_status == "pending")
-
-
-# A chunk is finished once its expressions are found and none of its cards wait for translation.
-_UNFINISHED = or_(not_(DeckChunk.expressions_found), _has_pending_cards())
+def _wanted(deck: Deck, lang: str):
+    """Pending cards the learner said they don't know. Only these are translated."""
+    return and_(Card.deck_id == deck.id, Card.translation_status == "pending",
+                exists().where(WordStatus.profile_id == deck.profile_id, WordStatus.lang == lang,
+                               WordStatus.lemma == Card.lemma, WordStatus.status.in_(("unknown", "learning"))))
 
 
 class DeckRepository:
@@ -30,7 +28,7 @@ class DeckRepository:
 
     def create(self, profile_id: int, source_id: int, cache_key: str, model: str, prompt_version: int) -> Deck:
         deck = Deck(profile_id=profile_id, source_id=source_id, cache_key=cache_key, model=model,
-                    prompt_version=prompt_version, status="running", created_at=int(time.time()))
+                    prompt_version=prompt_version, status="preparing", created_at=int(time.time()))
         self.session.add(deck)
         self.session.flush()
         return deck
@@ -75,64 +73,67 @@ class DeckRepository:
     def lemmas(self, deck_id: int) -> set[str]:
         return set(self.session.scalars(select(Card.lemma).filter_by(deck_id=deck_id)))
 
-    # --- translation work
+    # --- expressions, before the quiz
 
     def chunk_count(self, deck_id: int) -> int:
         return self.session.scalar(select(func.count()).select_from(DeckChunk).filter_by(deck_id=deck_id))
 
-    def next_chunk(self, deck_id: int, playhead_cue: int) -> DeckChunk | None:
-        """The first unfinished chunk at or after the playhead; when none is left ahead, the first one before it."""
-        unfinished = select(DeckChunk).where(DeckChunk.deck_id == deck_id, _UNFINISHED).order_by(DeckChunk.idx)
-        return (self.session.scalar(unfinished.where(DeckChunk.end_cue_idx > playhead_cue).limit(1))
-                or self.session.scalar(unfinished.limit(1)))
-
-    def unfinished_chunk_count(self, deck_id: int) -> int:
+    def chunks_without_expressions(self, deck_id: int) -> int:
         return self.session.scalar(select(func.count()).select_from(DeckChunk)
-                                   .where(DeckChunk.deck_id == deck_id, _UNFINISHED))
+                                   .filter_by(deck_id=deck_id, expressions_found=False))
+
+    def is_prepared(self, deck: Deck) -> bool:
+        """Words picked and expressions found everywhere: the quiz has every card."""
+        return deck.content_word_count is not None and self.chunks_without_expressions(deck.id) == 0
+
+    def next_chunk_without_expressions(self, deck_id: int, playhead_cue: int) -> DeckChunk | None:
+        return self._next_chunk(select(DeckChunk).filter_by(deck_id=deck_id, expressions_found=False),
+                                playhead_cue)
 
     def mark_expressions_found(self, deck_id: int, chunk_idx: int):
         self.session.get(DeckChunk, (deck_id, chunk_idx)).expressions_found = True
 
-    def pending_cards(self, deck_id: int, chunk_idx: int) -> list[Card]:
-        return list(self.session.scalars(select(Card).filter_by(deck_id=deck_id, chunk_idx=chunk_idx,
-                                                                translation_status="pending").order_by(Card.id)))
+    # --- translation, after the quiz
 
-    def save_translations(self, cards: dict[int, dict | None], asked: list[int]):
-        """`cards`: card id → the model's card, or None when it's one the learner knows (dropped).
-        Ids in `asked` but not in `cards` failed."""
+    def next_chunk_to_translate(self, deck: Deck, lang: str, playhead_cue: int) -> DeckChunk | None:
+        wanted = exists().where(_wanted(deck, lang), Card.chunk_idx == DeckChunk.idx)
+        return self._next_chunk(select(DeckChunk).where(DeckChunk.deck_id == deck.id, wanted), playhead_cue)
+
+    def _next_chunk(self, chunks, playhead_cue: int) -> DeckChunk | None:
+        """The first of `chunks` at or after the playhead; when none is left ahead, the first one before it."""
+        chunks = chunks.order_by(DeckChunk.idx)
+        return (self.session.scalar(chunks.where(DeckChunk.end_cue_idx > playhead_cue).limit(1))
+                or self.session.scalar(chunks.limit(1)))
+
+    def cards_to_translate(self, deck: Deck, lang: str, chunk_idx: int) -> list[Card]:
+        return list(self.session.scalars(select(Card).where(_wanted(deck, lang), Card.chunk_idx == chunk_idx)
+                                         .order_by(Card.id)))
+
+    def save_translations(self, cards: dict[int, dict], asked: list[int]):
+        """`cards`: card id → the model's card. Ids in `asked` but not in `cards` failed."""
         for card_id in asked:
             row = self.session.get(Card, card_id)
             if card_id not in cards:
                 row.translation_status = "failed"
-            elif cards[card_id] is None:
-                row.translation_status = "dropped"
             else:
                 row.translation_status = "translated"
                 for field in CARD_FIELDS:
                     setattr(row, field, cards[card_id].get(field))
-
-    def has_failed_cards(self, deck_id: int) -> bool:
-        return self.session.scalar(select(Card.id).filter_by(deck_id=deck_id, translation_status="failed")
-                                   .limit(1)) is not None
 
     def retry_failed(self, deck_id: int):
         """Failed cards become pending again, so a new run asks for them once more."""
         self.session.execute(update(Card).filter_by(deck_id=deck_id, translation_status="failed")
                              .values(translation_status="pending"))
 
-    def translated_count(self, deck_id: int) -> int:
-        return self.session.scalar(select(func.count()).select_from(Card)
-                                   .filter_by(deck_id=deck_id, translation_status="translated"))
-
     # --- what the app reads
 
-    def translated_cards(self, deck: Deck, lang: str, card_ids: list[int] | None = None) -> list[dict]:
-        """Translated cards in time order, with the learner's word status (None if never set) and the lines
-        they occur in: {"cue_idx", "start_ms"}."""
+    def cards(self, deck: Deck, lang: str, card_ids: list[int] | None = None) -> list[dict]:
+        """Cards in time order, translated or not (`translated`; the card fields are None until then), with
+        the learner's word status (None if never set) and the lines they occur in: {"cue_idx", "start_ms"}."""
         status = (select(WordStatus.status)
                   .where(WordStatus.profile_id == deck.profile_id, WordStatus.lang == lang,
                          WordStatus.lemma == Card.lemma).scalar_subquery())
-        query = (select(Card, status).filter_by(deck_id=deck.id, translation_status="translated")
+        query = (select(Card, status).filter_by(deck_id=deck.id)
                  .order_by(Card.first_cue_idx, Card.id))
         if card_ids is not None:
             query = query.where(Card.id.in_(card_ids))
@@ -149,7 +150,8 @@ class DeckRepository:
 
         return [
             {"id": card.id, "term": card.term, "lemma": card.lemma, "type": card.type,
-             "first_cue_idx": card.first_cue_idx, **{f: getattr(card, f) for f in CARD_FIELDS},
+             "first_cue_idx": card.first_cue_idx, "translated": card.translation_status == "translated",
+             **{f: getattr(card, f) for f in CARD_FIELDS},
              "status": word_status, "occurrences": occurrences.get(card.id, [])}
             for card, word_status in rows
         ]

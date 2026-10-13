@@ -22,7 +22,7 @@ DEFAULT_SETTINGS = {
     "timeout_analysis": 120,
     "timeout_chat": 60,
     # Word picking: keep lemmas rarer than this Zipf frequency for the level, at most this many per film.
-    "zipf_thresholds": {"A1": 5.5, "A2": 5.0, "B1": 4.5, "B2": 4.0, "C1": 3.5, "C2": 3.0},
+    "zipf_thresholds": {"A1": 4.5, "A2": 4.0, "B1": 3.5, "B2": 3.0, "C1": 2.5, "C2": 2.0},
     "candidate_cap": 150,
     "pause_on_unknown": False,  # player: pause at the start of a line with an unknown word
     "whisper_model": "small",  # speech recognition: small, medium or large-v3

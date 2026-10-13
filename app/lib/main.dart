@@ -352,14 +352,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final a = analysis;
     if (a == null) return const [];
     return [
-      for (final c in a.cards)
-        if (!a.isKnown(c['lemma'] as String))
-          for (final o in c['occurrences'] as List)
-            (
-              at: Duration(milliseconds: o['start_ms'] as int) + offset,
-              term: c['term'] as String,
-              expression: c['type'] != 'word',
-            ),
+      for (final c in a.shown)
+        for (final o in c['occurrences'] as List)
+          (
+            at: Duration(milliseconds: o['start_ms'] as int) + offset,
+            term: c['term'] as String,
+            expression: c['type'] != 'word',
+          ),
     ];
   }
 
@@ -378,10 +377,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final a = analysis;
     if (a == null) return;
     final here = [
-      for (final c in a.cards)
-        if (!a.isKnown(c['lemma'] as String) &&
-            (c['occurrences'] as List).any((o) => o['cue_idx'] == cue.index))
-          c,
+      for (final c in a.shown)
+        if ((c['occurrences'] as List).any((o) => o['cue_idx'] == cue.index)) c,
     ];
     if (here.isEmpty) return;
     if (pauseOnUnknown && player.state.playing) player.pause();
@@ -455,7 +452,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void answerQuiz(Map<String, dynamic> card, bool known) =>
       analysis?.setStatus(card['lemma'] as String, known ? 'known' : 'unknown');
 
+  /// Start watching or Skip quiz: either way the quiz is over, so the words marked unknown
+  /// get translated and nothing else.
   void startWatching() {
+    analysis?.translate();
     setState(() => prewatch = false);
     player.play();
   }

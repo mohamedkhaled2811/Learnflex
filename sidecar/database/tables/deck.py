@@ -15,13 +15,13 @@ class Deck(Base):
     cache_key: Mapped[str] = mapped_column(unique=True)  # controllers.deck_controller.cache_key
     model: Mapped[str]
     prompt_version: Mapped[int]
-    status: Mapped[str]  # "running" | "done" | "failed" | "cancelled"
+    status: Mapped[str]  # "preparing" | "quiz" | "translating" | "done" | "failed" | "cancelled"
     content_word_count: Mapped[int | None]  # None until words are picked
     created_at: Mapped[int]  # Unix seconds
 
 
 class DeckChunk(Base):
-    """A run of consecutive cues; the deck builder translates one chunk at a time."""
+    """A run of consecutive cues; the deck builder finds expressions and translates one chunk at a time."""
 
     __tablename__ = "deck_chunks"
 
@@ -45,7 +45,7 @@ class Card(Base):
     lemma: Mapped[str]
     type: Mapped[str]  # "word" | "phrasal_verb" | "idiom" | "slang" | "expression"
     first_cue_idx: Mapped[int]
-    translation_status: Mapped[str] = mapped_column(default="pending")  # pending | translated | dropped | failed
+    translation_status: Mapped[str] = mapped_column(default="pending")  # pending | translated | failed
     translation: Mapped[str | None]
     meaning_in_context: Mapped[str | None]
     explanation: Mapped[str | None]

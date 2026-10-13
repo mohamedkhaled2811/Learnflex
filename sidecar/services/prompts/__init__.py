@@ -9,7 +9,7 @@ PROMPTS = Path(__file__).parent
 SCHEMAS = Path(__file__).parents[3] / "shared/schemas"
 
 # Part of every deck's cache key: bump it when a prompt or schema changes, so old decks are rebuilt.
-PROMPT_VERSION = 1
+PROMPT_VERSION = 2
 
 LANGUAGE_NAMES = {"en": "English", "ar": "Arabic", "fr": "French", "de": "German", "es": "Spanish"}
 

@@ -57,7 +57,7 @@ class PreWatch extends StatelessWidget {
                 onModel: onWhisperModel,
               )
             else ...[
-              if (!a.finished) ...[
+              if (a.preparing) ...[
                 const SizedBox(height: 8),
                 LinearProgressIndicator(
                   value: a.status == 'starting' ? null : a.progress,
@@ -117,7 +117,7 @@ class PreWatch extends StatelessWidget {
                 )
               else
                 Text(
-                  a.status == 'done' || a.status == 'failed'
+                  !a.preparing
                       ? (a.cards.isEmpty
                             ? 'No new words found.'
                             : 'All words answered.')
