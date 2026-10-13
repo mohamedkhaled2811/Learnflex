@@ -3,7 +3,9 @@ import time
 from sqlalchemy import and_, exists, func, select, update
 from sqlalchemy.orm import Session
 
-from database.tables import Card, CardOccurrence, Cue, Deck, DeckChunk, DeckRareLemma, Media, SubtitleSource, WordStatus
+from database.tables import (
+    Card, CardOccurrence, Cue, Deck, DeckChunk, DeckRareLemma, Media, SubtitleSource, VocabularyEntry, WordStatus,
+)
 from services.vocabulary import CARD_FIELDS
 
 
@@ -129,11 +131,14 @@ class DeckRepository:
 
     def cards(self, deck: Deck, lang: str, card_ids: list[int] | None = None) -> list[dict]:
         """Cards in time order, translated or not (`translated`; the card fields are None until then), with
-        the learner's word status (None if never set) and the lines they occur in: {"cue_idx", "start_ms"}."""
+        the learner's word status (None if never set), whether it is in their vocabulary (`saved`), and the
+        lines they occur in: {"cue_idx", "start_ms"}."""
         status = (select(WordStatus.status)
                   .where(WordStatus.profile_id == deck.profile_id, WordStatus.lang == lang,
                          WordStatus.lemma == Card.lemma).scalar_subquery())
-        query = (select(Card, status).filter_by(deck_id=deck.id)
+        saved = exists().where(VocabularyEntry.profile_id == deck.profile_id, VocabularyEntry.lang == lang,
+                               VocabularyEntry.lemma == Card.lemma)
+        query = (select(Card, status, saved).filter_by(deck_id=deck.id)
                  .order_by(Card.first_cue_idx, Card.id))
         if card_ids is not None:
             query = query.where(Card.id.in_(card_ids))
@@ -143,7 +148,7 @@ class DeckRepository:
         for card_id, cue_idx, start_ms in self.session.execute(
             select(CardOccurrence.card_id, CardOccurrence.cue_idx, Cue.start_ms)
             .join(Cue, and_(Cue.source_id == deck.source_id, Cue.idx == CardOccurrence.cue_idx))
-            .where(CardOccurrence.card_id.in_([card.id for card, _ in rows]))
+            .where(CardOccurrence.card_id.in_([card.id for card, _, _ in rows]))
             .order_by(CardOccurrence.cue_idx)
         ):
             occurrences.setdefault(card_id, []).append({"cue_idx": cue_idx, "start_ms": start_ms})
@@ -152,8 +157,8 @@ class DeckRepository:
             {"id": card.id, "term": card.term, "lemma": card.lemma, "type": card.type,
              "first_cue_idx": card.first_cue_idx, "translated": card.translation_status == "translated",
              **{f: getattr(card, f) for f in CARD_FIELDS},
-             "status": word_status, "occurrences": occurrences.get(card.id, [])}
-            for card, word_status in rows
+             "status": word_status, "saved": in_vocabulary, "occurrences": occurrences.get(card.id, [])}
+            for card, word_status, in_vocabulary in rows
         ]
 
     def rare_lemma_counts(self, deck_id: int) -> dict[str, int]:

@@ -14,7 +14,6 @@ class CardItem extends FeedItem {
   final String word;
   Map<String, dynamic>? card;
   String? error;
-  bool saved = false; // in the vocabulary
 }
 
 /// A later occurrence of a card already in the feed: a small chip, not the full card.

@@ -61,6 +61,16 @@ def test_card_for_a_clicked_word_uses_its_line_and_neighbours(setup):
     }]
 
 
+def test_a_clicked_word_card_says_whether_it_is_saved(setup):
+    client, source_id, sent, use_model = setup
+    use_model({"items": [card("c1")]}, {"items": [card("c1")]})
+    first = client.post("/cards/single", json={"source_id": source_id, "cue_index": 1, "term": "pulled"}).json()
+    assert first["saved"] is False
+    client.post("/vocabulary", json={"source_id": source_id, "cue_index": 1, "card": first})
+    again = client.post("/cards/single", json={"source_id": source_id, "cue_index": 1, "term": "pulled"}).json()
+    assert again["saved"] is True
+
+
 def test_a_card_for_another_id_is_an_error(setup):
     client, source_id, _, use_model = setup
     use_model({"items": [card("c9-1")]})

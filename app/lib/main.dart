@@ -699,10 +699,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   /// Save: the card and its line go into the vocabulary (the sidecar copies them).
+  /// The flag goes on the card itself, which deck cards and the card cache share,
+  /// so every place showing this card says Saved; the sidecar sends it on cards too.
   Future<void> saveCard(CardItem item) async {
     final id = sourceId, card = item.card;
     if (id == null || card == null) return;
-    setState(() => item.saved = true);
+    setState(() => card['saved'] = true);
     try {
       await widget.sidecar.send('POST', '/vocabulary', {
         'source_id': id,
@@ -711,7 +713,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => item.saved = false);
+      setState(() => card['saved'] = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text("Couldn't save “${item.word}”: $e")),
       );
@@ -1185,7 +1187,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                           onSave: item.card == null
                                               ? null
                                               : () => saveCard(item),
-                                          saved: item.saved,
+                                          saved: item.card?['saved'] == true,
                                           onRetry: () => loadCard(
                                             item,
                                             sourceId!,
