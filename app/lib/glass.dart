@@ -1,17 +1,18 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:media_kit/media_kit.dart';
 
 import 'markers.dart';
-import 'theme.dart';
 
 /// Frosted panel: blur behind, dark translucent fill, hairline border.
 class GlassPanel extends StatelessWidget {
   const GlassPanel({
     super.key,
     required this.child,
-    this.radius = Tokens.panelRadius,
+    this.radius = AppRadii.panel,
     this.padding = EdgeInsets.zero,
   });
 
@@ -26,14 +27,14 @@ class GlassPanel extends StatelessWidget {
       borderRadius: shape,
       child: BackdropFilter(
         filter: ImageFilter.blur(
-          sigmaX: Tokens.glassBlur,
-          sigmaY: Tokens.glassBlur,
+          sigmaX: ColorManager.glassBlurSigma,
+          sigmaY: ColorManager.glassBlurSigma,
         ),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: Tokens.glass,
+            color: ColorManager.glass,
             borderRadius: shape,
-            border: Border.all(color: Tokens.glassBorder),
+            border: Border.all(color: ColorManager.glassBorder),
           ),
           child: Padding(padding: padding, child: child),
         ),
@@ -76,9 +77,9 @@ class PillTabs extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   shape: const StadiumBorder(),
                   backgroundColor: i == selected
-                      ? Tokens.accent
+                      ? ColorManager.accent
                       : Colors.transparent,
-                  foregroundColor: i == selected ? Colors.white : Tokens.muted,
+                  foregroundColor: i == selected ? Colors.white : ColorManager.muted,
                   textStyle: const TextStyle(
                     fontFamily: 'Outfit',
                     fontSize: 14,
@@ -116,7 +117,7 @@ class CtlButton extends StatelessWidget {
       onPressed: onPressed ?? () {},
       style: IconButton.styleFrom(
         fixedSize: const Size.square(44),
-        foregroundColor: Tokens.text,
+        foregroundColor: ColorManager.text,
         backgroundColor: background,
         hoverColor: Colors.white.withValues(alpha: .12),
       ),
@@ -191,7 +192,7 @@ class ControlBar extends StatelessWidget {
     final (a, b) = loop;
     const muted = TextStyle(
       fontSize: 14,
-      color: Tokens.muted,
+      color: ColorManager.muted,
       fontFeatures: [FontFeature.tabularFigures()],
     );
     return GlassPanel(
@@ -247,7 +248,7 @@ class ControlBar extends StatelessWidget {
                     ? 'Set loop end'
                     : 'Clear loop',
                 onPressed: onAbLoop,
-                background: a == null ? null : Tokens.accent,
+                background: a == null ? null : ColorManager.accent,
                 child: Text(
                   b != null ? 'A-B' : (a != null ? 'A-' : 'A-B'),
                   style: const TextStyle(
@@ -295,13 +296,13 @@ class ControlBar extends StatelessWidget {
                     ? 'Stop pausing on unknown words'
                     : 'Pause on unknown words',
                 onPressed: onPauseOnUnknown,
-                background: pauseOnUnknown ? Tokens.accent : null,
+                background: pauseOnUnknown ? ColorManager.accent : null,
                 child: const Icon(Icons.front_hand_outlined, size: 19),
               ),
               CtlButton(
                 label: blur ? 'Show subtitles (B)' : 'Blur subtitles (B)',
                 onPressed: onBlur,
-                background: blur ? Tokens.accent : null,
+                background: blur ? ColorManager.accent : null,
                 child: Icon(
                   blur
                       ? Icons.visibility_off_outlined
@@ -393,7 +394,7 @@ class _TracksMenu extends StatelessWidget {
   static PopupMenuEntry<Object> _header(String text) => PopupMenuItem(
     enabled: false,
     height: 32,
-    child: Text(text, style: const TextStyle(color: Tokens.muted)),
+    child: Text(text, style: const TextStyle(color: ColorManager.muted)),
   );
 
   Future<void> _open(BuildContext context) async {
@@ -514,7 +515,7 @@ class _Volume extends StatelessWidget {
               trackHeight: 3,
               thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
               overlayShape: SliderComponentShape.noOverlay,
-              activeTrackColor: Tokens.text,
+              activeTrackColor: ColorManager.text,
               inactiveTrackColor: Colors.white.withValues(alpha: .16),
               thumbColor: Colors.white,
             ),
@@ -673,7 +674,7 @@ class _MarkerList extends StatelessWidget {
         decoration: BoxDecoration(
           color: const Color(0xF016181F),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Tokens.glassBorder),
+          border: Border.all(color: ColorManager.glassBorder),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -682,16 +683,16 @@ class _MarkerList extends StatelessWidget {
             for (final t in terms.take(8))
               Text(
                 t.replaceAll('\n', ' '),
-                style: const TextStyle(fontSize: 14, color: Tokens.text),
+                style: const TextStyle(fontSize: 14, color: ColorManager.text),
               ),
             if (terms.length > 8)
               Text(
                 '+${terms.length - 8} more',
-                style: const TextStyle(fontSize: 12, color: Tokens.muted),
+                style: const TextStyle(fontSize: 12, color: ColorManager.muted),
               ),
             Text(
               clock(c.first),
-              style: const TextStyle(fontSize: 12, color: Tokens.muted),
+              style: const TextStyle(fontSize: 12, color: ColorManager.muted),
             ),
           ],
         ),
@@ -714,7 +715,7 @@ class _TimelinePainter extends CustomPainter {
     if (loopA != null && loopB != null) {
       canvas.drawRect(
         Rect.fromLTRB(size.width * loopA!, y - 4, size.width * loopB!, y + 4),
-        Paint()..color = Tokens.expression.withValues(alpha: .35),
+        Paint()..color = ColorManager.expression.withValues(alpha: .35),
       );
     }
     for (final f in [loopA, loopB]) {
@@ -725,7 +726,7 @@ class _TimelinePainter extends CustomPainter {
             width: 2,
             height: 14,
           ),
-          Paint()..color = Tokens.expression,
+          Paint()..color = ColorManager.expression,
         );
       }
     }
@@ -743,7 +744,7 @@ class _TimelinePainter extends CustomPainter {
     final x = size.width * progress.clamp(0, 1);
     canvas.drawRRect(
       RRect.fromLTRBR(0, y - 2, x, y + 2, const Radius.circular(2)),
-      Paint()..color = Tokens.progress,
+      Paint()..color = ColorManager.progress,
     );
     for (final c in clusters) {
       _marker(canvas, Offset(c.x, y), c);
@@ -752,7 +753,7 @@ class _TimelinePainter extends CustomPainter {
       Offset(x, y),
       9,
       Paint()
-        ..color = Tokens.progress.withValues(alpha: .6)
+        ..color = ColorManager.progress.withValues(alpha: .6)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
     );
     canvas.drawCircle(Offset(x, y), 7, Paint()..color = Colors.white);
@@ -763,7 +764,7 @@ class _TimelinePainter extends CustomPainter {
   static void _marker(Canvas canvas, Offset at, MarkerCluster c) {
     final n = c.markers.length;
     final paint = Paint()
-      ..color = c.expression ? Tokens.expression : Tokens.accentSoft;
+      ..color = c.expression ? ColorManager.expression : ColorManager.accentSoft;
     final r = n == 1 ? 3.5 : 7.0;
     if (c.expression) {
       canvas.drawPath(
@@ -785,7 +786,7 @@ class _TimelinePainter extends CustomPainter {
         style: const TextStyle(
           fontSize: 8.5,
           fontWeight: FontWeight.w700,
-          color: Tokens.bg,
+          color: ColorManager.bg,
         ),
       ),
       textDirection: TextDirection.ltr,
