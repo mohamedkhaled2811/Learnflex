@@ -16,6 +16,8 @@ import 'languages.dart';
 import 'markers.dart';
 import 'overlay.dart';
 import 'prewatch.dart';
+import 'profile.dart';
+import 'profile_picker.dart';
 import 'settings_screen.dart';
 import 'core/sidecar/sidecar_client.dart';
 import 'speech.dart';
@@ -52,21 +54,31 @@ Future<void> main(List<String> args) async {
     LearnflexApp(
       initialPath: args.isEmpty ? null : args.first,
       sidecar: sl<SidecarClient>(),
+      profiles: sl<Profiles>(),
     ),
   );
 }
 
 class LearnflexApp extends StatefulWidget {
-  const LearnflexApp({super.key, this.initialPath, required this.sidecar});
+  const LearnflexApp({
+    super.key,
+    this.initialPath,
+    required this.sidecar,
+    required this.profiles,
+  });
 
   final String? initialPath;
   final SidecarClient sidecar;
+  final Profiles profiles;
 
   @override
   State<LearnflexApp> createState() => _LearnflexAppState();
 }
 
 class _LearnflexAppState extends State<LearnflexApp> {
+  // SPEC: pick a profile at launch, unless there is only one.
+  late bool picking = widget.profiles.all.length > 1;
+
   @override
   void dispose() {
     unawaited(
@@ -81,17 +93,36 @@ class _LearnflexAppState extends State<LearnflexApp> {
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
     theme: cinemaGlassTheme(),
-    home: PlayerScreen(
-      sidecar: widget.sidecar,
-      initialPath: widget.initialPath,
-    ),
+    home: picking
+        ? Scaffold(
+            body: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(Tokens.inset),
+                child: ProfilePicker(
+                  profiles: widget.profiles,
+                  onPicked: (_) => setState(() => picking = false),
+                ),
+              ),
+            ),
+          )
+        : PlayerScreen(
+            sidecar: widget.sidecar,
+            profiles: widget.profiles,
+            initialPath: widget.initialPath,
+          ),
   );
 }
 
 class PlayerScreen extends StatefulWidget {
-  const PlayerScreen({super.key, required this.sidecar, this.initialPath});
+  const PlayerScreen({
+    super.key,
+    required this.sidecar,
+    required this.profiles,
+    this.initialPath,
+  });
 
   final SidecarClient sidecar;
+  final Profiles profiles;
   final String? initialPath;
 
   @override
@@ -267,11 +298,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
         offset = Duration(milliseconds: media['subtitle_offset_ms'] as int);
         rotate = media['rotate'] as int;
       });
-      final pick = defaultSource(sources, targetLang);
+      final learner = widget.profiles.active;
+      final pick = defaultSource(sources, learner.targetLang);
       if (pick != null) selectSource(pick);
       final second = defaultSource(
         sources.where((x) => !sameSource(x, pick)).toList(),
-        nativeLang,
+        learner.nativeLang,
         untaggedCounts: false,
       );
       if (second != null) selectNative(second);
@@ -583,6 +615,21 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
+  /// Another learner: the open file starts over for them (new deck, cards and languages).
+  Future<void> switchProfile() async {
+    player.pause();
+    final before = widget.profiles.activeId;
+    final picked = await showProfilePicker(context, widget.profiles);
+    if (picked == null || picked.id == before || !mounted) return;
+    cardCache.clear(); // cards are written for a learner's languages and level
+    final path = this.path;
+    if (path != null) {
+      open(path);
+    } else {
+      setState(() {});
+    }
+  }
+
   /// Changes the feed and keeps it scrolled to the end, unless the reader scrolled up.
   void changeFeed(VoidCallback change) {
     final stick =
@@ -834,6 +881,27 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     child: const Icon(Icons.tune_rounded, size: 20),
                   ),
                 ),
+                const SizedBox(width: 8),
+                GlassPanel(
+                  radius: 22,
+                  child: CtlButton(
+                    label: 'Profile: ${widget.profiles.active.name}',
+                    onPressed: switchProfile,
+                    child: CircleAvatar(
+                      radius: 13,
+                      backgroundColor: avatarColor(widget.profiles.active),
+                      child: Text(
+                        widget.profiles.active.name.characters.first
+                            .toUpperCase(),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -956,7 +1024,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     player: player,
                     cues: cues,
                     native: showNative ? nativeCues : const [],
-                    nativeRtl: isRtl(nativeLang),
+                    nativeRtl: isRtl(widget.profiles.active.nativeLang),
                     offset: offset,
                     blur: blur,
                     selected: selectedWords.keys.toSet(),
@@ -1060,7 +1128,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                           word: item.word,
                                           card: item.card,
                                           error: item.error,
-                                          nativeRtl: isRtl(nativeLang),
+                                          nativeRtl: isRtl(
+                                            widget.profiles.active.nativeLang,
+                                          ),
                                           onReplay: () => replayCue(item.cue),
                                           onKnown: item.card?['lemma'] is String
                                               ? () => analysis?.setStatus(

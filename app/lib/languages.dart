@@ -1,7 +1,21 @@
-/// Target language until profiles exist.
-// ponytail: fixed to English; the profile's target language replaces it in P3-1.
-const targetLang = 'en';
-const nativeLang = 'ar';
+/// Languages a profile can pick, each named in itself.
+const languageNames = {
+  'en': 'English',
+  'ar': 'العربية',
+  'fr': 'Français',
+  'de': 'Deutsch',
+  'es': 'Español',
+  'it': 'Italiano',
+  'pt': 'Português',
+  'ru': 'Русский',
+  'tr': 'Türkçe',
+  'nl': 'Nederlands',
+  'ja': '日本語',
+  'ko': '한국어',
+  'zh': '中文',
+};
+
+String languageName(String code) => languageNames[code] ?? code;
 
 /// Right-to-left scripts, for the native-language line.
 bool isRtl(String lang) => const {'ar', 'fa', 'he', 'ur'}.contains(lang);
