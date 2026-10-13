@@ -8,11 +8,12 @@ from fastapi.responses import JSONResponse
 
 from controllers import (
     CardController, DeckController, Invalid, MediaController, NotFound, NotReady, ProfileController,
-    SettingsController, SubtitleController, TranscriptionController, TutorController,
+    ReviewController, SettingsController, SubtitleController, TranscriptionController, TutorController,
+    VocabularyController,
 )
 from database.engine import make_engine, make_sessions
 from database.migrate import upgrade
-from routes import decks, health, media, settings, subtitles, tutor
+from routes import decks, health, media, settings, subtitles, tutor, vocabulary
 from services.llm import LLMError
 
 ERROR_STATUS = {NotFound: 404, NotReady: 409, Invalid: 422, LLMError: 502}
@@ -39,11 +40,13 @@ def create_app(token: str, database_url: str, data_dir: Path) -> FastAPI:
     state.decks = DeckController(sessions, state.settings, state.profiles)
     state.cards = CardController(sessions, state.settings, state.profiles)
     state.tutor = TutorController(sessions, state.settings, state.profiles)
+    state.vocabulary = VocabularyController(sessions)
+    state.review = ReviewController(sessions)
     state.transcriptions = TranscriptionController(sessions, data_dir / "whisper", state.settings, state.profiles)
 
     for error, status in ERROR_STATUS.items():
         app.add_exception_handler(error, _responder(status))
-    for module in (health, media, subtitles, decks, tutor, settings):
+    for module in (health, media, subtitles, decks, tutor, settings, vocabulary):
         app.include_router(module.router)
     return app
 

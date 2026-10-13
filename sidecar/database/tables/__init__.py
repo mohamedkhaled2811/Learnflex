@@ -7,10 +7,10 @@ from .media import Media
 from .profile import Profile
 from .setting import Setting
 from .subtitle import Cue, SubtitleSource
-from .vocabulary import VocabularyEntry
+from .vocabulary import ReviewLog, VocabularyEntry
 from .word_status import WordStatus
 
 __all__ = [
     "Base", "Card", "CardOccurrence", "ChatMessage", "Cue", "Deck", "DeckChunk", "DeckRareLemma",
-    "Media", "Profile", "Setting", "SubtitleSource", "VocabularyEntry", "WordStatus",
+    "Media", "Profile", "ReviewLog", "Setting", "SubtitleSource", "VocabularyEntry", "WordStatus",
 ]
