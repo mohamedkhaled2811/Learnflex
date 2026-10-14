@@ -6,7 +6,7 @@ import 'package:learnflex/core/design/typography_manager.dart';
 
 import 'clip_player.dart';
 import 'core/sidecar/sidecar_client.dart';
-import 'glass.dart';
+import 'package:learnflex/core/widgets/glass.dart';
 import 'vocabulary.dart';
 
 const _grades = [

@@ -5,7 +5,7 @@ import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/typography_manager.dart';
 
-import 'glass.dart';
+import 'package:learnflex/core/widgets/glass.dart';
 import 'languages.dart';
 import 'profile.dart';
 

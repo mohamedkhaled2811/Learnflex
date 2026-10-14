@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/typography_manager.dart';
+import 'package:learnflex/core/format/clock.dart';
 
-import 'glass.dart';
 import 'subtitles.dart';
 
 /// A word card in the panel: loading, failed, or the card from the card pass.
@@ -54,7 +54,9 @@ class WordCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: .06),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: ColorManager.accentSoft.withValues(alpha: .5)),
+        border: Border.all(
+          color: ColorManager.accentSoft.withValues(alpha: .5),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -108,7 +110,10 @@ class WordCard extends StatelessWidget {
           ] else ...[
             nativeText(
               c['translation'] as String?,
-              style: native.copyWith(fontSize: 22, color: ColorManager.translation),
+              style: native.copyWith(
+                fontSize: 22,
+                color: ColorManager.translation,
+              ),
             ),
             nativeText(c['meaning_in_context'] as String?),
             nativeText(

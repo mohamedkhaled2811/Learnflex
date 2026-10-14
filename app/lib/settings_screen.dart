@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/widgets/glass.dart';
 
 import 'core/sidecar/sidecar_client.dart';
-import 'glass.dart';
 
 /// A preset only fills in the base URL (SPEC › LLM provider layer).
 const presets = {

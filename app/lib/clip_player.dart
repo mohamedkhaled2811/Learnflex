@@ -5,7 +5,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import 'core/design/color_manager.dart';
-import 'glass.dart';
+import 'package:learnflex/core/widgets/glass.dart';
 import 'vocabulary.dart';
 
 const clipLead = Duration(seconds: 2); // heard before the line starts

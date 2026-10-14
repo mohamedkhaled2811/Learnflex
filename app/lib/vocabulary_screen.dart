@@ -6,10 +6,11 @@ import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/typography_manager.dart';
+import 'package:learnflex/core/format/clock.dart';
 
 import 'clip_player.dart';
 import 'core/sidecar/sidecar_client.dart';
-import 'glass.dart';
+import 'package:learnflex/core/widgets/glass.dart';
 import 'known_words_dialog.dart';
 import 'languages.dart';
 import 'profile.dart';

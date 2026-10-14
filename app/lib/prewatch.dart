@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/widgets/glass.dart';
 
 import 'analysis.dart';
-import 'glass.dart';
 import 'speech.dart';
 import 'subtitles.dart';
 
@@ -245,7 +245,9 @@ class _QuizCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color:
-              (card['type'] == 'word' ? ColorManager.accentSoft : ColorManager.expression)
+              (card['type'] == 'word'
+                      ? ColorManager.accentSoft
+                      : ColorManager.expression)
                   .withValues(alpha: .5),
         ),
       ),

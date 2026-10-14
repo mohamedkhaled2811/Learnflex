@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/typography_manager.dart';
+import 'package:learnflex/core/format/clock.dart';
+import 'package:learnflex/core/widgets/glass.dart';
 
-import 'glass.dart';
 import 'subtitles.dart';
 
 /// The panel's one chronological stream of word cards and chat messages.
@@ -35,7 +36,11 @@ class SeenChip extends StatelessWidget {
   Widget build(BuildContext context) => Align(
     alignment: Alignment.centerLeft,
     child: ActionChip(
-      avatar: const Icon(Icons.history_rounded, size: 16, color: ColorManager.muted),
+      avatar: const Icon(
+        Icons.history_rounded,
+        size: 16,
+        color: ColorManager.muted,
+      ),
       label: Text(
         'Seen again · ${item.term.replaceAll('\n', ' ')} · ${clock(item.cue.start)}',
         style: const TextStyle(fontSize: 13, color: ColorManager.text),
