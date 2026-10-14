@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
-import 'package:learnflex/core/design/typography_manager.dart';
+import 'package:learnflex/core/design/font_manager.dart';
+import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/widgets/clip_view.dart';
 import 'package:learnflex/core/widgets/glass.dart';
@@ -26,10 +27,7 @@ Future<void> showClipDialog(BuildContext context, VocabEntry entry) =>
                     Expanded(
                       child: Text(
                         entry.term,
-                        style: const TextStyle(
-                          fontSize: AppFontSize.s18,
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: AppTextStyles.semiBold(size: AppFontSize.s18),
                       ),
                     ),
                     CtlButton(

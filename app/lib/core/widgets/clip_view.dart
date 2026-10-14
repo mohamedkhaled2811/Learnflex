@@ -2,8 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
-import 'package:learnflex/core/design/typography_manager.dart';
+import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/core/widgets/highlighted_line.dart';
@@ -112,10 +113,7 @@ class _ClipViewState extends State<ClipView> {
                     failed
                         ? "Can't play this clip"
                         : 'The file has moved or been deleted',
-                    style: const TextStyle(
-                      color: ColorManager.muted,
-                      fontSize: AppFontSize.s13_5,
-                    ),
+                    style: AppTextStyles.mutedAt(AppFontSize.s13_5),
                   ),
                 ),
               Positioned(
@@ -126,11 +124,7 @@ class _ClipViewState extends State<ClipView> {
                   sentence: '"${widget.sentence}"',
                   term: widget.term,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: AppFontSize.s16,
-                    color: ColorManager.white,
-                    shadows: [Shadow(blurRadius: 6)],
-                  ),
+                  style: AppTextStyles.onPicture(size: AppFontSize.s16),
                 ),
               ),
               if (playable)

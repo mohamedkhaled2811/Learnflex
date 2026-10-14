@@ -3,8 +3,9 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
-import 'package:learnflex/core/design/typography_manager.dart';
+import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:media_kit/media_kit.dart';
 
@@ -149,15 +150,11 @@ class _SubtitleOverlayState extends State<SubtitleOverlay> {
   }
 }
 
-const _main = TextStyle(
-  fontSize: AppFontSize.s30,
-  height: AppLineHeight.tight,
-  fontWeight: FontWeight.w500,
-  color: ColorManager.white,
-  shadows: [Shadow(blurRadius: 6)],
-);
+final _main = AppTextStyles.onPicture(
+  size: AppFontSize.s30,
+).copyWith(height: AppLineHeight.tight, fontWeight: FontWeightManager.medium);
 
-final _native = AppText.arabic.copyWith(
+final _native = AppTextStyles.arabic.copyWith(
   fontSize: AppFontSize.s23,
   height: AppLineHeight.base,
   color: ColorManager.translation,

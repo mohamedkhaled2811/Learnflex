@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
-import 'package:learnflex/core/design/typography_manager.dart';
+import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/format/clock.dart';
 
@@ -40,8 +41,7 @@ class WordCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = card;
-    const muted = TextStyle(color: ColorManager.muted);
-    final native = AppText.arabic.copyWith(
+    final native = AppTextStyles.arabic.copyWith(
       fontSize: AppFontSize.s17,
       height: AppLineHeight.relaxed,
     );
@@ -73,15 +73,12 @@ class WordCard extends StatelessWidget {
               Flexible(
                 child: Text(
                   c?['term'] as String? ?? word,
-                  style: const TextStyle(
-                    fontSize: AppFontSize.s24,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: AppTextStyles.semiBold(size: AppFontSize.s24),
                 ),
               ),
               if (c?['ipa'] case final String ipa when ipa.isNotEmpty) ...[
                 const SizedBox(width: AppScale.s10),
-                Text(ipa, style: muted),
+                Text(ipa, style: AppTextStyles.muted),
               ],
             ],
           ),
@@ -99,7 +96,7 @@ class WordCard extends StatelessWidget {
             ),
           if (error != null) ...[
             const SizedBox(height: AppScale.s10),
-            Text(error!, style: const TextStyle(color: ColorManager.error)),
+            Text(error!, style: AppTextStyles.error),
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: TextButton(
@@ -111,7 +108,7 @@ class WordCard extends StatelessWidget {
             const SizedBox(height: AppScale.s12),
             const LinearProgressIndicator(minHeight: AppScale.s2),
             const SizedBox(height: AppScale.s8),
-            Text('Making a card for “$word”…', style: muted),
+            Text('Making a card for “$word”…', style: AppTextStyles.muted),
           ] else ...[
             nativeText(
               c['translation'] as String?,
@@ -128,16 +125,13 @@ class WordCard extends StatelessWidget {
             if (c['example'] case final String ex when ex.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: AppScale.s10),
-                child: Text(
-                  '“$ex”',
-                  style: const TextStyle(fontStyle: FontStyle.italic),
-                ),
+                child: Text('“$ex”', style: AppTextStyles.italic),
               ),
           ],
           const SizedBox(height: AppScale.s10),
           Text(
             '${clock(cue.start)} · ${cue.text.replaceAll('\n', ' ')}',
-            style: muted,
+            style: AppTextStyles.muted,
           ),
           Wrap(
             children: [
@@ -196,8 +190,8 @@ class _Tag extends StatelessWidget {
     ),
     child: Text(
       text,
-      style: const TextStyle(
-        fontSize: AppFontSize.s12,
+      style: AppTextStyles.sized(
+        AppFontSize.s12,
         color: ColorManager.expression,
       ),
     ),

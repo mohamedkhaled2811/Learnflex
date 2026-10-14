@@ -1,7 +1,7 @@
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/di/injection.dart';
 import 'package:learnflex/features/profiles/domain/known_words.dart';
@@ -71,7 +71,7 @@ class _KnownWordsDialogState extends State<KnownWordsDialog> {
               const Text(
                 "Words you already know won't become cards. Words you are "
                 'learning keep that status.',
-                style: TextStyle(color: ColorManager.muted),
+                style: AppTextStyles.muted,
               ),
               const SizedBox(height: AppScale.s12),
               TextField(
@@ -100,12 +100,12 @@ class _KnownWordsDialogState extends State<KnownWordsDialog> {
                   const Spacer(),
                   Text(
                     fileName == null ? '$n words' : '$n words from $fileName',
-                    style: const TextStyle(color: ColorManager.muted),
+                    style: AppTextStyles.muted,
                   ),
                 ],
               ),
               if (state.error case final String error)
-                Text(error, style: const TextStyle(color: ColorManager.error)),
+                Text(error, style: AppTextStyles.error),
             ],
           ),
         ),

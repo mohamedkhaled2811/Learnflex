@@ -1,9 +1,19 @@
 import 'package:flutter/material.dart';
 
+/// The families the app draws with.
 abstract final class FontConstants {
   static const primary = 'Outfit';
   static const arabicFallback = 'NotoNaskhArabic';
   static const mono = 'monospace';
+}
+
+/// The weights the app uses. A text style takes its weight from here.
+abstract final class FontWeightManager {
+  static const light = FontWeight.w300;
+  static const regular = FontWeight.w400;
+  static const medium = FontWeight.w500;
+  static const semiBold = FontWeight.w600;
+  static const bold = FontWeight.w700;
 }
 
 /// Font sizes. A size serves several roles, so the names stay numeric.
@@ -48,12 +58,4 @@ abstract final class AppLetterSpacing {
 
   /// The section eyebrow.
   static const eyebrow = 1.4;
-}
-
-abstract final class AppText {
-  /// Outfit has no Arabic letters, so they fall back to Naskh; Latin words inside stay in Outfit.
-  static const arabic = TextStyle(
-    fontFamily: FontConstants.primary,
-    fontFamilyFallback: [FontConstants.arabicFallback],
-  );
 }

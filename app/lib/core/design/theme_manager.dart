@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'color_manager.dart';
-import 'typography_manager.dart';
+import 'font_manager.dart';
 
 ThemeData cinemaGlassTheme() {
   final base = ThemeData(

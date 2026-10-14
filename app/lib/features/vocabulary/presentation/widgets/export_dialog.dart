@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/features/vocabulary/presentation/cubit/vocabulary_cubit.dart';
@@ -78,7 +78,7 @@ class _ExportDialogState extends State<ExportDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Words', style: TextStyle(color: ColorManager.muted)),
+            const Text('Words', style: AppTextStyles.muted),
             const SizedBox(height: AppScale.s8),
             Wrap(
               spacing: AppScale.s8,
@@ -103,11 +103,11 @@ class _ExportDialogState extends State<ExportDialog> {
                   ? 'One spreadsheet file. Opens in Excel, Numbers or Google Sheets.'
                   : 'A note per word plus an index note, in a "Learnflex" folder inside '
                         'the folder you pick. Notes with the same name there are replaced.',
-              style: const TextStyle(color: ColorManager.muted),
+              style: AppTextStyles.muted,
             ),
             if (error case final String message) ...[
               const SizedBox(height: AppScale.s10),
-              Text(message, style: const TextStyle(color: ColorManager.error)),
+              Text(message, style: AppTextStyles.error),
             ],
           ],
         ),

@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
-import 'package:learnflex/core/design/typography_manager.dart';
+import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/format/clock.dart';
 import 'package:learnflex/core/widgets/glass.dart';
@@ -49,11 +50,7 @@ class PillTabs extends StatelessWidget {
                   foregroundColor: i == selected
                       ? ColorManager.white
                       : ColorManager.muted,
-                  textStyle: const TextStyle(
-                    fontFamily: FontConstants.primary,
-                    fontSize: AppFontSize.s14,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  textStyle: AppTextStyles.semiBold(size: AppFontSize.s14),
                 ),
                 child: Text(labels[i]),
               ),
@@ -120,11 +117,7 @@ class ControlBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = player.stream;
     final (a, b) = loop;
-    const muted = TextStyle(
-      fontSize: AppFontSize.s14,
-      color: ColorManager.muted,
-      fontFeatures: [FontFeature.tabularFigures()],
-    );
+    final muted = AppTextStyles.readout(size: AppFontSize.s14);
     return GlassPanel(
       radius: AppRadii.control,
       padding: const EdgeInsets.fromLTRB(
@@ -169,12 +162,9 @@ class ControlBar extends StatelessWidget {
               CtlButton(
                 label: 'Replay line at 0.75× (S)',
                 onPressed: onReplaySlow,
-                child: const Text(
+                child: Text(
                   '.75×',
-                  style: TextStyle(
-                    fontSize: AppFontSize.s13,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: AppTextStyles.bold(size: AppFontSize.s13),
                 ),
               ),
               CtlButton(
@@ -195,10 +185,7 @@ class ControlBar extends StatelessWidget {
                 background: a == null ? null : ColorManager.accent,
                 child: Text(
                   b != null ? 'A-B' : (a != null ? 'A-' : 'A-B'),
-                  style: const TextStyle(
-                    fontSize: AppFontSize.s12,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: AppTextStyles.bold(size: AppFontSize.s12),
                 ),
               ),
               const SizedBox(width: AppScale.s6),
@@ -341,7 +328,7 @@ class _TracksMenu extends StatelessWidget {
   static PopupMenuEntry<Object> _header(String text) => PopupMenuItem(
     enabled: false,
     height: AppScale.s32,
-    child: Text(text, style: const TextStyle(color: ColorManager.muted)),
+    child: Text(text, style: AppTextStyles.muted),
   );
 
   Future<void> _open(BuildContext context) async {
@@ -635,26 +622,17 @@ class _MarkerList extends StatelessWidget {
             for (final t in terms.take(8))
               Text(
                 t.replaceAll('\n', ' '),
-                style: const TextStyle(
-                  fontSize: AppFontSize.s14,
+                style: AppTextStyles.sized(
+                  AppFontSize.s14,
                   color: ColorManager.text,
                 ),
               ),
             if (terms.length > 8)
               Text(
                 '+${terms.length - 8} more',
-                style: const TextStyle(
-                  fontSize: AppFontSize.s12,
-                  color: ColorManager.muted,
-                ),
+                style: AppTextStyles.mutedAt(AppFontSize.s12),
               ),
-            Text(
-              clock(c.first),
-              style: const TextStyle(
-                fontSize: AppFontSize.s12,
-                color: ColorManager.muted,
-              ),
-            ),
+            Text(clock(c.first), style: AppTextStyles.mutedAt(AppFontSize.s12)),
           ],
         ),
       ),
@@ -747,9 +725,8 @@ class _TimelinePainter extends CustomPainter {
     final label = TextPainter(
       text: TextSpan(
         text: n > 99 ? '99+' : '$n',
-        style: const TextStyle(
-          fontSize: AppFontSize.s8_5,
-          fontWeight: FontWeight.w700,
+        style: AppTextStyles.bold(
+          size: AppFontSize.s8_5,
           color: ColorManager.bg,
         ),
       ),

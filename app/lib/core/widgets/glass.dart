@@ -2,9 +2,10 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
-import 'package:learnflex/core/design/typography_manager.dart';
+import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 
 /// Frosted panel: blur behind, dark translucent fill, hairline border.
@@ -135,11 +136,7 @@ class PillButton extends StatelessWidget {
       foregroundColor: ghost ? ColorManager.text : ColorManager.white,
       disabledBackgroundColor: ColorManager.fillSoft,
       disabledForegroundColor: ColorManager.muted,
-      textStyle: const TextStyle(
-        fontFamily: FontConstants.primary,
-        fontSize: AppFontSize.s14_5,
-        fontWeight: FontWeight.w600,
-      ),
+      textStyle: AppTextStyles.semiBold(size: AppFontSize.s14_5),
     ),
     child: Text(label),
   );
@@ -181,11 +178,7 @@ class FilterPill extends StatelessWidget {
         children: [
           Text(
             label,
-            style: TextStyle(
-              fontSize: AppFontSize.s13_5,
-              fontWeight: FontWeight.w500,
-              color: color,
-            ),
+            style: AppTextStyles.medium(size: AppFontSize.s13_5, color: color),
           ),
           if (menu) ...[
             const SizedBox(width: AppScale.s2),
@@ -246,11 +239,7 @@ class ActionPill extends StatelessWidget {
           disabledBackgroundColor: primary
               ? ColorManager.accent
               : ColorManager.fill,
-          textStyle: const TextStyle(
-            fontFamily: FontConstants.primary,
-            fontSize: AppFontSize.s13,
-            fontWeight: FontWeight.w500,
-          ),
+          textStyle: AppTextStyles.medium(size: AppFontSize.s13),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -287,12 +276,7 @@ class Tag extends StatelessWidget {
     ),
     child: Text(
       text.toUpperCase(),
-      style: TextStyle(
-        fontSize: AppFontSize.s11,
-        fontWeight: FontWeight.w600,
-        letterSpacing: AppLetterSpacing.tag,
-        color: color,
-      ),
+      style: AppTextStyles.tag.copyWith(color: color),
     ),
   );
 }
@@ -304,13 +288,6 @@ class Eyebrow extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => Text(
-    text.toUpperCase(),
-    style: const TextStyle(
-      fontSize: AppFontSize.s12,
-      fontWeight: FontWeight.w600,
-      letterSpacing: AppLetterSpacing.eyebrow,
-      color: ColorManager.accentSoft,
-    ),
-  );
+  Widget build(BuildContext context) =>
+      Text(text.toUpperCase(), style: AppTextStyles.eyebrow);
 }

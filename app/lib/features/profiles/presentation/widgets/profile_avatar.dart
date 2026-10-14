@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
-import 'package:learnflex/core/design/typography_manager.dart';
+import 'package:learnflex/core/design/font_manager.dart';
+import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/features/profiles/domain/entities/profile.dart';
 
@@ -27,11 +28,7 @@ class ProfileAvatar extends StatelessWidget {
     backgroundColor: avatarColor(profile),
     child: Text(
       profile.name.characters.first.toUpperCase(),
-      style: TextStyle(
-        fontSize: fontSize,
-        fontWeight: FontWeight.w600,
-        color: ColorManager.white,
-      ),
+      style: AppTextStyles.semiBold(size: fontSize, color: ColorManager.white),
     ),
   );
 }

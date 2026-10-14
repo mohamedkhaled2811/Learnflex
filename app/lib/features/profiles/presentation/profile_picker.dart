@@ -3,8 +3,9 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
-import 'package:learnflex/core/design/typography_manager.dart';
+import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/features/profiles/domain/entities/profile.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
@@ -46,12 +47,9 @@ class _ProfilePickerState extends State<ProfilePicker> {
     builder: (context, state) => Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Text(
+        Text(
           "Who's watching?",
-          style: TextStyle(
-            fontSize: AppFontSize.s24,
-            fontWeight: FontWeight.w500,
-          ),
+          style: AppTextStyles.medium(size: AppFontSize.s24),
         ),
         const SizedBox(height: AppScale.s28),
         Wrap(
@@ -73,12 +71,12 @@ class _ProfilePickerState extends State<ProfilePicker> {
                   Text(
                     p.name,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+                    style: AppTextStyles.semiBold(),
                   ),
                   Text(
                     '${languageName(p.targetLang)} → ${languageName(p.nativeLang)}',
                     overflow: TextOverflow.ellipsis,
-                    style: AppText.arabic.copyWith(
+                    style: AppTextStyles.arabic.copyWith(
                       fontSize: AppFontSize.s13,
                       color: ColorManager.muted,
                     ),
@@ -92,15 +90,7 @@ class _ProfilePickerState extends State<ProfilePicker> {
                       color: ColorManager.accent.withValues(alpha: .22),
                       borderRadius: BorderRadius.circular(AppRadii.pill),
                     ),
-                    child: Text(
-                      p.level,
-                      style: const TextStyle(
-                        fontSize: AppFontSize.s11_5,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: AppLetterSpacing.level,
-                        color: ColorManager.accentSoft,
-                      ),
-                    ),
+                    child: Text(p.level, style: AppTextStyles.levelTag),
                   ),
                 ],
               ),
@@ -109,13 +99,10 @@ class _ProfilePickerState extends State<ProfilePicker> {
               selected: adding,
               onTap: state.busy ? null : () => setState(() => adding = true),
               avatar: const _AddAvatar(),
-              children: const [
+              children: [
                 Text(
                   'Add profile',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: ColorManager.muted,
-                  ),
+                  style: AppTextStyles.semiBold(color: ColorManager.muted),
                 ),
               ],
             ),
@@ -140,7 +127,7 @@ class _ProfilePickerState extends State<ProfilePicker> {
         ],
         if (state.error case final String error) ...[
           const SizedBox(height: AppScale.s16),
-          Text(error, style: const TextStyle(color: ColorManager.error)),
+          Text(error, style: AppTextStyles.error),
         ],
       ],
     ),
@@ -157,11 +144,10 @@ class _AddAvatar extends StatelessWidget {
     height: AppScale.s64,
     alignment: Alignment.center,
     decoration: BoxDecoration(color: ColorManager.fill, shape: BoxShape.circle),
-    child: const Text(
+    child: Text(
       '+',
-      style: TextStyle(
-        fontSize: AppFontSize.s32,
-        fontWeight: FontWeight.w300,
+      style: AppTextStyles.light(
+        size: AppFontSize.s32,
         color: ColorManager.muted,
       ),
     ),

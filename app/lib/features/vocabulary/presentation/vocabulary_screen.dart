@@ -3,9 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
-import 'package:learnflex/core/design/typography_manager.dart';
+import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
@@ -186,16 +187,12 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
         Text.rich(
           TextSpan(
             text: 'Vocabulary',
-            style: const TextStyle(
-              fontSize: AppFontSize.s20,
-              fontWeight: FontWeight.w600,
-            ),
+            style: AppTextStyles.semiBold(size: AppFontSize.s20),
             children: [
               TextSpan(
                 text: ' · ${state.total} words',
-                style: const TextStyle(
-                  fontSize: AppFontSize.s14_5,
-                  fontWeight: FontWeight.w400,
+                style: AppTextStyles.regular(
+                  size: AppFontSize.s14_5,
                   color: ColorManager.muted,
                 ),
               ),
@@ -223,13 +220,10 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
                   child: TextField(
                     controller: search,
                     onChanged: onSearch,
-                    style: const TextStyle(fontSize: AppFontSize.s14_5),
-                    decoration: const InputDecoration.collapsed(
+                    style: AppTextStyles.sized(AppFontSize.s14_5),
+                    decoration: InputDecoration.collapsed(
                       hintText: 'Search words, translations, notes…',
-                      hintStyle: TextStyle(
-                        color: ColorManager.muted,
-                        fontSize: AppFontSize.s14_5,
-                      ),
+                      hintStyle: AppTextStyles.mutedAt(AppFontSize.s14_5),
                     ),
                   ),
                 ),
@@ -274,15 +268,12 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
               color: ColorManager.fillStrong,
               borderRadius: BorderRadius.circular(AppRadii.pill),
             ),
-            child: const Row(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   'Export',
-                  style: TextStyle(
-                    fontSize: AppFontSize.s14_5,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: AppTextStyles.semiBold(size: AppFontSize.s14_5),
                 ),
                 SizedBox(width: AppScale.s2),
                 Icon(Icons.keyboard_arrow_down_rounded, size: AppScale.s20),

@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
-import 'package:learnflex/core/design/typography_manager.dart';
+import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/format/clock.dart';
 import 'package:learnflex/core/widgets/glass.dart';
@@ -46,10 +47,7 @@ class SeenChip extends StatelessWidget {
       ),
       label: Text(
         'Seen again · ${item.term.replaceAll('\n', ' ')} · ${clock(item.cue.start)}',
-        style: const TextStyle(
-          fontSize: AppFontSize.s13,
-          color: ColorManager.text,
-        ),
+        style: AppTextStyles.sized(AppFontSize.s13, color: ColorManager.text),
       ),
       tooltip: 'Replay line',
       onPressed: onReplay,
@@ -79,14 +77,11 @@ class ChatBubble extends StatelessWidget {
     final mine = item.role == 'user';
     final rtl = isRtlText(item.text);
     final style = rtl
-        ? AppText.arabic.copyWith(
+        ? AppTextStyles.arabic.copyWith(
             fontSize: AppFontSize.s17,
             height: AppLineHeight.loose,
           )
-        : const TextStyle(
-            fontSize: AppFontSize.s15,
-            height: AppLineHeight.base,
-          );
+        : AppTextStyles.sized(AppFontSize.s15, height: AppLineHeight.base);
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
@@ -105,13 +100,7 @@ class ChatBubble extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (item.text.isEmpty && item.streaming)
-              const Text(
-                '…',
-                style: TextStyle(
-                  color: ColorManager.muted,
-                  fontSize: AppFontSize.s18,
-                ),
-              )
+              Text('…', style: AppTextStyles.mutedAt(AppFontSize.s18))
             else
               SelectableText(
                 item.text,
@@ -121,10 +110,7 @@ class ChatBubble extends StatelessWidget {
             if (item.error != null)
               Padding(
                 padding: const EdgeInsets.only(top: AppScale.s6),
-                child: Text(
-                  item.error!,
-                  style: const TextStyle(color: ColorManager.error),
-                ),
+                child: Text(item.error!, style: AppTextStyles.error),
               ),
           ],
         ),
@@ -188,13 +174,13 @@ class AskBox extends StatelessWidget {
                     onSend();
                     focusNode.requestFocus(); // Enter unfocuses; stay for the follow-up
                   },
-                  style: const TextStyle(
-                    fontSize: AppFontSize.s15,
+                  style: AppTextStyles.sized(
+                    AppFontSize.s15,
                     color: ColorManager.white,
                   ),
                   decoration: const InputDecoration(
                     hintText: 'Ask anything about this scene',
-                    hintStyle: TextStyle(color: ColorManager.muted),
+                    hintStyle: AppTextStyles.muted,
                     border: InputBorder.none,
                   ),
                 ),

@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
-import 'package:learnflex/core/design/typography_manager.dart';
+import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 
@@ -168,12 +169,9 @@ class _ProviderSettingsState extends State<ProviderSettings> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
+              Text(
                 'Language model',
-                style: TextStyle(
-                  fontSize: AppFontSize.s22,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: AppTextStyles.semiBold(size: AppFontSize.s22),
               ),
               const SizedBox(height: AppScale.s16),
               Wrap(
@@ -242,19 +240,14 @@ class _ProviderSettingsState extends State<ProviderSettings> {
                 const SizedBox(height: AppScale.s16),
                 Text(
                   status!,
-                  style: TextStyle(
-                    color: failed ? ColorManager.error : ColorManager.muted,
-                  ),
+                  style: failed ? AppTextStyles.error : AppTextStyles.muted,
                 ),
               ],
               if (hint != null)
                 Row(
                   children: [
                     Expanded(
-                      child: SelectableText(
-                        hint!,
-                        style: const TextStyle(fontFamily: FontConstants.mono),
-                      ),
+                      child: SelectableText(hint!, style: AppTextStyles.mono),
                     ),
                     CtlButton(
                       label: 'Copy',

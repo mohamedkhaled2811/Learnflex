@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
-import 'package:learnflex/core/design/typography_manager.dart';
+import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/widgets/clip_view.dart';
 import 'package:learnflex/core/widgets/glass.dart';
@@ -103,7 +104,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     if (state.error case final String error) {
       return Text(
         "Couldn't load the review: $error",
-        style: const TextStyle(color: ColorManager.error),
+        style: AppTextStyles.error,
       );
     }
     if (e == null) return _Done(reviewed: state.done);
@@ -138,26 +139,20 @@ class _ReviewScreenState extends State<ReviewScreen> {
           Text(
             e.term,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: AppFontSize.s22,
-              fontWeight: FontWeight.w600,
-            ),
+            style: AppTextStyles.semiBold(size: AppFontSize.s22),
           ),
           if (e.ipa case final String ipa when ipa.isNotEmpty)
             Text(
               ipa,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: ColorManager.muted,
-                fontSize: AppFontSize.s13_5,
-              ),
+              style: AppTextStyles.mutedAt(AppFontSize.s13_5),
             ),
           const SizedBox(height: AppScale.s4),
           Text(
             e.translation,
             textAlign: TextAlign.center,
             textDirection: dir,
-            style: AppText.arabic.copyWith(
+            style: AppTextStyles.arabic.copyWith(
               fontSize: AppFontSize.s17,
               color: ColorManager.translation,
             ),
@@ -167,7 +162,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
             e.explanation,
             textAlign: TextAlign.center,
             textDirection: dir,
-            style: AppText.arabic.copyWith(
+            style: AppTextStyles.arabic.copyWith(
               fontSize: AppFontSize.s14_5,
               color: ColorManager.muted,
             ),
@@ -192,13 +187,10 @@ class _ReviewScreenState extends State<ReviewScreen> {
             ],
           ),
           const SizedBox(height: AppScale.s18),
-          const Text(
+          Text(
             'Intervals come from FSRS: each word gets its own.',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              color: ColorManager.muted,
-              fontSize: AppFontSize.s12_5,
-            ),
+            style: AppTextStyles.mutedAt(AppFontSize.s12_5),
           ),
         ],
       ],
@@ -240,21 +232,13 @@ class _GradeButton extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: TextStyle(
+                style: AppTextStyles.semiBold(
+                  size: AppFontSize.s14_5,
                   color: color,
-                  fontWeight: FontWeight.w600,
-                  fontSize: AppFontSize.s14_5,
                 ),
               ),
               const SizedBox(height: AppScale.s2),
-              Text(
-                hint,
-                style: const TextStyle(
-                  fontSize: AppFontSize.s12,
-                  color: ColorManager.muted,
-                  fontFeatures: [FontFeature.tabularFigures()],
-                ),
-              ),
+              Text(hint, style: AppTextStyles.readout(size: AppFontSize.s12)),
             ],
           ),
         ),
@@ -282,15 +266,12 @@ class _Done extends StatelessWidget {
         reviewed == 0
             ? 'Nothing is due right now.'
             : 'Done for now: $reviewed reviewed.',
-        style: const TextStyle(
-          fontSize: AppFontSize.s18,
-          fontWeight: FontWeight.w600,
-        ),
+        style: AppTextStyles.semiBold(size: AppFontSize.s18),
       ),
       const SizedBox(height: AppScale.s4),
       const Text(
         'Words come back when they are due again.',
-        style: TextStyle(color: ColorManager.muted),
+        style: AppTextStyles.muted,
       ),
     ],
   );

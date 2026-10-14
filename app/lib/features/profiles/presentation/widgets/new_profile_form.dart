@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
-import 'package:learnflex/core/design/typography_manager.dart';
+import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/features/profiles/domain/known_words.dart';
@@ -49,13 +50,7 @@ class _Field extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Text(
-        label,
-        style: const TextStyle(
-          fontSize: AppFontSize.s13,
-          color: ColorManager.muted,
-        ),
-      ),
+      Text(label, style: AppTextStyles.mutedAt(AppFontSize.s13)),
       const SizedBox(height: AppScale.s6),
       child,
     ],
@@ -110,7 +105,7 @@ class _NewProfileFormState extends State<NewProfileForm> {
             child: Text(
               value,
               overflow: TextOverflow.ellipsis,
-              style: AppText.arabic.copyWith(fontSize: AppFontSize.s15),
+              style: AppTextStyles.arabic.copyWith(fontSize: AppFontSize.s15),
             ),
           ),
       ],
@@ -131,12 +126,9 @@ class _NewProfileFormState extends State<NewProfileForm> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
+            Text(
               'New profile',
-              style: TextStyle(
-                fontSize: AppFontSize.s17,
-                fontWeight: FontWeight.w600,
-              ),
+              style: AppTextStyles.semiBold(size: AppFontSize.s17),
             ),
             const SizedBox(height: AppScale.s14),
             _Field(
@@ -144,7 +136,7 @@ class _NewProfileFormState extends State<NewProfileForm> {
               TextField(
                 controller: name,
                 autofocus: true,
-                style: const TextStyle(fontSize: AppFontSize.s15),
+                style: AppTextStyles.sized(AppFontSize.s15),
                 decoration: boxField(),
                 onChanged: (_) => setState(() {}),
               ),
@@ -170,13 +162,13 @@ class _NewProfileFormState extends State<NewProfileForm> {
               ],
             ),
             if (targetLang == nativeLang)
-              const Padding(
-                padding: EdgeInsets.only(top: AppScale.s6),
+              Padding(
+                padding: const EdgeInsets.only(top: AppScale.s6),
                 child: Text(
                   'Pick two different languages.',
-                  style: TextStyle(
+                  style: AppTextStyles.sized(
+                    AppFontSize.s13,
                     color: ColorManager.expression,
-                    fontSize: AppFontSize.s13,
                   ),
                 ),
               ),
@@ -298,17 +290,13 @@ class _Bootstrap extends StatelessWidget {
                 Expanded(
                   child: Text.rich(
                     TextSpan(
-                      style: const TextStyle(
-                        fontSize: AppFontSize.s13_5,
-                        color: ColorManager.muted,
-                      ),
+                      style: AppTextStyles.mutedAt(AppFontSize.s13_5),
                       children: [
                         const TextSpan(text: 'Mark the '),
                         TextSpan(
                           text: digits,
-                          style: const TextStyle(
+                          style: AppTextStyles.semiBold(
                             color: ColorManager.text,
-                            fontWeight: FontWeight.w600,
                           ),
                         ),
                         TextSpan(

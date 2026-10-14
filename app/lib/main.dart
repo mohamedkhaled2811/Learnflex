@@ -6,10 +6,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/app_lifecycle.dart';
 import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
+import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/theme_manager.dart';
-import 'package:learnflex/core/design/typography_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/di/injection.dart';
 import 'package:learnflex/core/error/failure_mapper.dart';
@@ -990,9 +991,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       Text(
                         path?.split(RegExp(r'[/\\]')).last ?? 'No file open',
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: AppFontSize.s20,
-                          fontWeight: FontWeight.w600,
+                        style: AppTextStyles.semiBold(
+                          size: AppFontSize.s20,
                           color: ColorManager.white,
                         ),
                       ),
@@ -1000,7 +1000,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         Text(
                           subtitleStatus!,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: ColorManager.muted),
+                          style: AppTextStyles.muted,
                         ),
                     ],
                   ),
@@ -1203,7 +1203,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                 Text(
                                   'Click a word in the subtitles for its card, '
                                   'or ask anything below. Shift+click picks several words.',
-                                  style: TextStyle(color: ColorManager.muted),
+                                  style: AppTextStyles.muted,
                                 ),
                               ],
                             )
@@ -1306,7 +1306,7 @@ class PlaybackError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const muted = TextStyle(color: ColorManager.muted);
+    const muted = AppTextStyles.muted;
     final p = probe;
     final streams = (p?['streams'] as List?)?.cast<Map<String, dynamic>>();
     return ConstrainedBox(
@@ -1317,12 +1317,9 @@ class PlaybackError extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               "Can't play this file",
-              style: TextStyle(
-                fontSize: AppFontSize.s20,
-                fontWeight: FontWeight.w600,
-              ),
+              style: AppTextStyles.semiBold(size: AppFontSize.s20),
             ),
             const SizedBox(height: AppScale.s6),
             Text(message, style: muted),
@@ -1418,8 +1415,7 @@ class _DemoJobState extends State<DemoJob> {
             LinearProgressIndicator(value: progress),
             Text('${(progress! * 100).round()}%', textAlign: TextAlign.end),
           ],
-          if (error != null)
-            Text(error!, style: const TextStyle(color: ColorManager.error)),
+          if (error != null) Text(error!, style: AppTextStyles.error),
         ],
       ),
     );

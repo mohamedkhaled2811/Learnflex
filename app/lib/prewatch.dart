@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
-import 'package:learnflex/core/design/typography_manager.dart';
+import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 
@@ -36,7 +37,6 @@ class PreWatch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const muted = TextStyle(color: ColorManager.muted);
     final a = analysis;
     final next = a?.unanswered.firstOrNull;
     final left = a?.unanswered.length ?? 0;
@@ -49,12 +49,9 @@ class PreWatch extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
+            Text(
               'Before you watch',
-              style: TextStyle(
-                fontSize: AppFontSize.s22,
-                fontWeight: FontWeight.w600,
-              ),
+              style: AppTextStyles.semiBold(size: AppFontSize.s22),
             ),
             const SizedBox(height: AppScale.s4),
             if (a == null)
@@ -73,13 +70,13 @@ class PreWatch extends StatelessWidget {
                 const SizedBox(height: AppScale.s6),
                 Text(
                   'Finding words you may not know… ${(a.progress * 100).round()}% · ${a.cards.length} cards',
-                  style: muted,
+                  style: AppTextStyles.muted,
                 ),
               ],
               if (a.status == 'failed') ...[
                 Text(
                   a.error ?? 'The analysis stopped.',
-                  style: const TextStyle(color: ColorManager.error),
+                  style: AppTextStyles.error,
                 ),
                 Wrap(
                   spacing: AppScale.s8,
@@ -104,8 +101,7 @@ class PreWatch extends StatelessWidget {
                       const TextSpan(text: 'You know about '),
                       TextSpan(
                         text: '${(estimate * 100).toStringAsFixed(1)}%',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w600,
+                        style: AppTextStyles.semiBold(
                           color: ColorManager.progress,
                         ),
                       ),
@@ -129,7 +125,7 @@ class PreWatch extends StatelessWidget {
                             ? 'No new words found.'
                             : 'All words answered.')
                       : 'Words will show up here as they are found.',
-                  style: muted,
+                  style: AppTextStyles.muted,
                 ),
             ],
             const SizedBox(height: AppScale.s18),
@@ -172,7 +168,6 @@ class _SpeechOffer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const muted = TextStyle(color: ColorManager.muted);
     final s = speech;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -180,7 +175,7 @@ class _SpeechOffer extends StatelessWidget {
         const Text(
           'This file has no subtitles in the language you are learning. '
           'Speech recognition can make them from the audio, on this computer.',
-          style: muted,
+          style: AppTextStyles.muted,
         ),
         const SizedBox(height: AppScale.s14),
         if (s != null && s.running) ...[
@@ -191,7 +186,7 @@ class _SpeechOffer extends StatelessWidget {
           const SizedBox(height: AppScale.s6),
           Row(
             children: [
-              Expanded(child: Text(s.label, style: muted)),
+              Expanded(child: Text(s.label, style: AppTextStyles.muted)),
               TextButton(onPressed: s.cancel, child: const Text('Cancel')),
             ],
           ),
@@ -222,7 +217,7 @@ class _SpeechOffer extends StatelessWidget {
         if (s?.error case final String e)
           Padding(
             padding: const EdgeInsets.only(top: AppScale.s6),
-            child: Text(e, style: const TextStyle(color: ColorManager.error)),
+            child: Text(e, style: AppTextStyles.error),
           ),
       ],
     );
@@ -264,23 +259,17 @@ class _QuizCard extends StatelessWidget {
           Text(
             '$left left',
             textAlign: TextAlign.end,
-            style: const TextStyle(
-              color: ColorManager.muted,
-              fontSize: AppFontSize.s13,
-            ),
+            style: AppTextStyles.mutedAt(AppFontSize.s13),
           ),
           Text(
             term.replaceAll('\n', ' '),
-            style: const TextStyle(
-              fontSize: AppFontSize.s30,
-              fontWeight: FontWeight.w600,
-            ),
+            style: AppTextStyles.semiBold(size: AppFontSize.s30),
           ),
           const SizedBox(height: AppScale.s10),
           Text.rich(
             highlight(line, term),
-            style: const TextStyle(
-              fontSize: AppFontSize.s17,
+            style: AppTextStyles.sized(
+              AppFontSize.s17,
               height: AppLineHeight.base,
             ),
           ),
@@ -329,10 +318,7 @@ TextSpan highlight(String line, String term) {
       TextSpan(text: line.substring(0, m.start)),
       TextSpan(
         text: m[0],
-        style: const TextStyle(
-          color: ColorManager.accentSoft,
-          fontWeight: FontWeight.w600,
-        ),
+        style: AppTextStyles.semiBold(color: ColorManager.accentSoft),
       ),
       TextSpan(text: line.substring(m.end)),
     ],

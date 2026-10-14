@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
-import 'package:learnflex/core/design/typography_manager.dart';
+import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/format/clock.dart';
 import 'package:learnflex/core/widgets/glass.dart';
@@ -32,7 +33,6 @@ class VocabRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final e = entry;
-    const muted = TextStyle(color: ColorManager.muted);
     final dir = nativeRtl ? TextDirection.rtl : TextDirection.ltr;
     final (kindFg, kindBg) = kindColors(e.kind);
     final (statusFg, statusBg) = statusColors(e.status);
@@ -44,15 +44,9 @@ class VocabRow extends StatelessWidget {
           runSpacing: AppScale.s4,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Text(
-              e.term,
-              style: const TextStyle(
-                fontSize: AppFontSize.s18,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+            Text(e.term, style: AppTextStyles.semiBold(size: AppFontSize.s18)),
             if (e.ipa case final String ipa when ipa.isNotEmpty)
-              Text(ipa, style: muted.copyWith(fontSize: AppFontSize.s13_5)),
+              Text(ipa, style: AppTextStyles.mutedAt(AppFontSize.s13_5)),
             Tag(kindLabel(e.kind), color: kindFg, fill: kindBg),
             Tag(e.status, color: statusFg, fill: statusBg),
           ],
@@ -61,7 +55,7 @@ class VocabRow extends StatelessWidget {
         Text(
           e.translation,
           textDirection: dir,
-          style: AppText.arabic.copyWith(
+          style: AppTextStyles.arabic.copyWith(
             fontSize: AppFontSize.s17,
             color: ColorManager.translation,
           ),
@@ -71,7 +65,7 @@ class VocabRow extends StatelessWidget {
           Text(
             e.explanation,
             textDirection: dir,
-            style: AppText.arabic.copyWith(
+            style: AppTextStyles.arabic.copyWith(
               fontSize: AppFontSize.s14_5,
               color: ColorManager.muted,
             ),
@@ -91,10 +85,7 @@ class VocabRow extends StatelessWidget {
           child: HighlightedLine(
             sentence: '"${e.sentence}"',
             term: e.term,
-            style: const TextStyle(
-              fontSize: AppFontSize.s14_5,
-              fontStyle: FontStyle.italic,
-            ),
+            style: AppTextStyles.italic.copyWith(fontSize: AppFontSize.s14_5),
           ),
         ),
         const SizedBox(height: AppScale.s6),
@@ -104,10 +95,7 @@ class VocabRow extends StatelessWidget {
             if (e.start != null) clock(e.start!),
             'saved ${savedOn(e.savedAt)}',
           ].join(' · '),
-          style: muted.copyWith(
-            fontSize: AppFontSize.s13,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
+          style: AppTextStyles.readout(size: AppFontSize.s13),
         ),
         if (e.notes case final String notes when notes.isNotEmpty) ...[
           const SizedBox(height: AppScale.s6),
@@ -122,7 +110,7 @@ class VocabRow extends StatelessWidget {
             ),
             child: Text(
               'Note: $notes',
-              style: const TextStyle(fontSize: AppFontSize.s13),
+              style: AppTextStyles.sized(AppFontSize.s13),
             ),
           ),
         ],
@@ -143,10 +131,10 @@ class VocabRow extends StatelessWidget {
           tooltip: 'The file has moved or been deleted',
           onPressed: null,
         ),
-        const Text(
+        Text(
           'Shows text only',
-          style: TextStyle(
-            fontSize: AppFontSize.s12,
+          style: AppTextStyles.sized(
+            AppFontSize.s12,
             color: ColorManager.expression,
           ),
         ),
