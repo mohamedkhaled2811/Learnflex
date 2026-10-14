@@ -317,3 +317,33 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 
 - `app/lib/theme.dart` (`Tokens`) is gone. Design values live in `app/lib/core/design/`: `ColorManager` (color_manager.dart), `AppSize` (sizing_manager.dart), `AppRadii` (radii_manager.dart), `AppText` + `FontConstants` (typography_manager.dart), `cinemaGlassTheme` (theme_manager.dart). Importers use `package:learnflex/core/design/...`. Every rename kept its value.
 - `glassBlur` (22.0) is declared as `ColorManager.glassBlurSigma` for now; ARCH-059 moves it to `AppBlur.panelSigma` in a new blur manager.
+
+## 2026-10-14 · Feature-first app layout, DI modules and Bloc state
+
+- The app's features live in `app/lib/features/<name>/{domain,data,presentation}`: `profiles`, `vocabulary`, `review`. Code that is not a feature goes to `app/lib/core/`: `widgets/` holds the clip player and the highlighted line (both used by two features), `state/unset.dart` holds the sentinel that lets a `copyWith` tell "keep" from "clear".
+- Inside a feature's `domain/`, `entities/` holds its value types and `repositories/` its interfaces; any other domain code — a parser, a level-to-count table — sits at the `domain/` root, one concept per file. `profiles/domain/known_words.dart` is what that feature means by known words (`wordsFrom`, `knownWordsByLevel`).
+- The levels are declared once. `profileLevels` is gone: the keys of `knownWordsByLevel` are the levels a learner can pick, and a screen reads them from there. What actually validates a level is the sidecar's `LEVELS` (a bad one is a 422), so the app's copy is a UI list, not the authority.
+- Each feature registers itself in its own module (`registerProfilesFeature(sl)`, …) and `core/di/injection.dart` composes them. The sidecar's module is `core/sidecar/sidecar_di.dart` (`registerSidecar(sl)`), beside the launcher and client it registers; it imports no feature, so core does not depend on any of them.
+- A registration module is named after the thing it wires and sits next to it (`features/review/review_di.dart`, `core/sidecar/sidecar_di.dart`). `core/di/injection.dart` is the one exception: the composition root that calls every module.
+- State is Bloc. `ProfilesCubit` is provided once, above `MaterialApp`, so pushed routes and dialogs see the same active learner; `VocabularyCubit`, `ReviewCubit` and `KnownWordsCubit` belong to one screen and are created by its route (`vocabularyRoute()`, `reviewRoute()`). A dialog is built on the app's navigator rather than under its screen, so the export dialog gets its cubit through `BlocProvider.value`.
+- Inside a feature's `presentation/`: state holders and their states sit in `cubit/` (`profiles_cubit.dart` with `profiles_state.dart`, one pair per cubit, the state class in its own file), widgets that are not a screen sit in `widgets/`, and the screen with its display helpers stays at the `presentation/` root. The folder names follow the Bloc tutorials: `cubit/` for a cubit, `bloc/` with events for a Bloc. Tests stay flat under `test/features/<name>/`, named after the file they cover.
+- Features talk through interfaces they declare — `ProfilesRepository`, `VocabularyRepository`, `ReviewRepository` — implemented in `data/` over `SidecarClient`. Those implementations map transport errors with `toFailure`, and `messageFor` turns any error into the single line a screen shows. Review reads the vocabulary's `VocabEntry`; the vocabulary cubit takes the review repository for its due count. Neither replaces the other's implementation.
+- Two kinds of failure, told apart on purpose: a list that will not load is state (`VocabularyState.error`, shown in place of the list), while a single action that fails returns its message for a snackbar, so one bad tap does not take the list away. The export dialog keeps its own error, because it stays open.
+- No screen builds its own model or sends HTTP any more, including the player's Save, which now goes through `VocabularyRepository`.
+- `VocabEntry` and the cubit states are immutable (`copyWith`), so an optimistic status change is a new value rather than a mutated field.
+- Tests moved with the code to `app/test/features/...`, with cubit and repository tests next to the screen tests; `bloc_test` is in use.
+- Not moved: the player's own widgets (`glass.dart`, `card_view.dart`, `feed.dart`, `overlay.dart`, `prewatch.dart`, `analysis.dart`, `subtitles.dart`, `speech.dart`, `settings_screen.dart`, `markers.dart`, `languages.dart`) stay at `app/lib/`. They are the player's, and folding them into `core/`/`features/` is a change of its own.
+
+## 2026-10-14 · Comment convention
+
+- A comment says what the code is and, where it helps, what goes in and what comes out. It does not say how it was written, why the author chose it, or what other code should do.
+- No reference to another file, task id or spec section unless the reader needs it to use the thing being documented (`[playable]`, "the API takes"). No "as in the mockup", no "(P3-2)", no "ponytail:".
+
+## 2026-10-14 · Import order
+
+- `directives_ordering` is enabled: `dart:` imports, then `package:`, then relative ones, alphabetical inside each run. The tree already passes; the rule keeps the order honest while imports are edited across many files.
+
+## 2026-10-14 · Shared glass and clock out of the player file
+
+- `glass.dart` is split: the surface widgets the features use (`GlassPanel`, `CtlButton`, `Backdrop`, `PillButton`, `FilterPill`, `ActionPill`, `Tag`, `Eyebrow`) live in `core/widgets/glass.dart`. `lib/glass.dart` keeps the player's own pieces (`PillTabs`, `ControlBar` and its timeline, `SubSource`, `sameSource`, `speeds`) and imports the core file, so features and `core/` no longer import a root player file.
+- `clock(Duration)` moved to `core/format/clock.dart`: the player, `card_view`, `feed` and the vocabulary row all show cue times.
