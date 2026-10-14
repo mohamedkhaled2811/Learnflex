@@ -347,3 +347,9 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 
 - `glass.dart` is split: the surface widgets the features use (`GlassPanel`, `CtlButton`, `Backdrop`, `PillButton`, `FilterPill`, `ActionPill`, `Tag`, `Eyebrow`) live in `core/widgets/glass.dart`. `lib/glass.dart` keeps the player's own pieces (`PillTabs`, `ControlBar` and its timeline, `SubSource`, `sameSource`, `speeds`) and imports the core file, so features and `core/` no longer import a root player file.
 - `clock(Duration)` moved to `core/format/clock.dart`: the player, `card_view`, `feed` and the vocabulary row all show cue times.
+
+## 2026-10-14 · No hard-coded design values in the app
+
+- The app's screens pass no raw color, radius, font size, gap or size to a widget. Everything comes from `core/design/`: `ColorManager`, `AppScale`, `AppSize`, `AppRadii`, `AppFontSize`, `AppLineHeight`, `AppLetterSpacing` and `AppOpacity`.
+- `ColorManager` gained the backdrop and clip placeholder gradients, the avatar palette, the known-status green, the white fills (`.04`–`.08`), the extra scrims and the popup surface the marker list uses. `AppFontSize`, `AppLineHeight` and `AppLetterSpacing` are the type scale; `AppScale` grew the raw steps the screens used.
+- Still literal on purpose: gradient geometry (centers, radii, stops), blur sigmas (they wait for the blur manager), alphas derived from a semantic color (`accentSoft` at 50%, …), and text-behavior numbers such as `minLines`/`maxLines`.
