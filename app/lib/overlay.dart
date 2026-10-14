@@ -2,10 +2,11 @@ import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/typography_manager.dart';
 import 'package:media_kit/media_kit.dart';
 
 import 'subtitles.dart';
-import 'theme.dart';
 
 /// The subtitle line(s) on screen, drawn by the app so every word is clickable.
 /// Rebuilds only when the set of lines on screen changes, not on every position tick.
@@ -151,10 +152,10 @@ const _main = TextStyle(
   shadows: [Shadow(blurRadius: 6)],
 );
 
-final _native = Tokens.arabic.copyWith(
+final _native = AppText.arabic.copyWith(
   fontSize: 23,
   height: 1.4,
-  color: Tokens.translation,
+  color: ColorManager.translation,
 );
 
 String wordKey(Cue cue, int line, int token) => '${cue.index}:$line:$token';
@@ -184,10 +185,10 @@ class _WordState extends State<_Word> {
         widget.text,
         style: widget.selected
             ? _main.copyWith(
-                backgroundColor: Tokens.accent.withValues(alpha: .55),
+                backgroundColor: ColorManager.accent.withValues(alpha: .55),
               )
             : hover
-            ? _main.copyWith(color: Tokens.accentSoft)
+            ? _main.copyWith(color: ColorManager.accentSoft)
             : _main,
       ),
     ),

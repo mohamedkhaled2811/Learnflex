@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:learnflex/core/design/color_manager.dart';
 
 import 'analysis.dart';
 import 'glass.dart';
 import 'speech.dart';
 import 'subtitles.dart';
-import 'theme.dart';
 
 /// The pre-watch screen (SPEC › Player UI): analysis progress, the quiz one card at a time,
 /// the comprehension estimate, and the way out (Skip quiz, Start watching).
@@ -32,7 +32,7 @@ class PreWatch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const muted = TextStyle(color: Tokens.muted);
+    const muted = TextStyle(color: ColorManager.muted);
     final a = analysis;
     final next = a?.unanswered.firstOrNull;
     final left = a?.unanswered.length ?? 0;
@@ -99,7 +99,7 @@ class PreWatch extends StatelessWidget {
                         text: '${(estimate * 100).toStringAsFixed(1)}%',
                         style: const TextStyle(
                           fontWeight: FontWeight.w600,
-                          color: Tokens.progress,
+                          color: ColorManager.progress,
                         ),
                       ),
                       const TextSpan(text: ' of the words in this film.'),
@@ -165,7 +165,7 @@ class _SpeechOffer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const muted = TextStyle(color: Tokens.muted);
+    const muted = TextStyle(color: ColorManager.muted);
     final s = speech;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -245,7 +245,7 @@ class _QuizCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color:
-              (card['type'] == 'word' ? Tokens.accentSoft : Tokens.expression)
+              (card['type'] == 'word' ? ColorManager.accentSoft : ColorManager.expression)
                   .withValues(alpha: .5),
         ),
       ),
@@ -255,7 +255,7 @@ class _QuizCard extends StatelessWidget {
           Text(
             '$left left',
             textAlign: TextAlign.end,
-            style: const TextStyle(color: Tokens.muted, fontSize: 13),
+            style: const TextStyle(color: ColorManager.muted, fontSize: 13),
           ),
           Text(
             term.replaceAll('\n', ' '),
@@ -273,8 +273,8 @@ class _QuizCard extends StatelessWidget {
                 child: OutlinedButton(
                   onPressed: () => onAnswer(false),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: Tokens.text,
-                    side: const BorderSide(color: Tokens.muted),
+                    foregroundColor: ColorManager.text,
+                    side: const BorderSide(color: ColorManager.muted),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                   child: const Text("← I don't know  (D)"),
@@ -312,7 +312,7 @@ TextSpan highlight(String line, String term) {
       TextSpan(
         text: m[0],
         style: const TextStyle(
-          color: Tokens.accentSoft,
+          color: ColorManager.accentSoft,
           fontWeight: FontWeight.w600,
         ),
       ),
