@@ -179,11 +179,20 @@ class PlayerScreen extends StatefulWidget {
     required this.sidecar,
     required this.vocabulary,
     this.initialPath,
+    this.resume,
+    this.prewatch = true,
   });
 
   final SidecarClient sidecar;
   final VocabularyRepository vocabulary;
   final String? initialPath;
+
+  /// For [initialPath]: true to go on from its saved position, false to start
+  /// over, null to ask.
+  final bool? resume;
+
+  /// For [initialPath]: false to skip the pre-watch screen and play at once.
+  final bool prewatch;
 
   @override
   State<PlayerScreen> createState() => _PlayerScreenState();
@@ -244,6 +253,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
       <int>{}; // analysis cards already in the feed as full cards
   final postedOccurrences = <String>{}; // '$cardId:$cueIndex' already posted
   late final StreamSubscription<Duration> cueWatch;
+  // How the first file starts, as the library asked; register uses it once.
+  late bool? startResume = widget.resume;
 
   NativePlayer get mpv => player.platform as NativePlayer;
 
@@ -281,7 +292,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
           }
         })
         .catchError((Object e) => debugPrint('settings: $e'));
-    if (widget.initialPath != null) open(widget.initialPath!);
+    if (widget.initialPath != null) {
+      open(widget.initialPath!);
+      if (!widget.prewatch) prewatch = false;
+    }
   }
 
   @override
@@ -342,6 +356,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// Tells the sidecar about the file and offers its saved position. Playback never waits for this.
   Future<void> register(String path) async {
     final learner = context.read<ProfilesCubit>().state.active;
+    final start = startResume;
+    startResume = null;
     try {
       final sidecar = widget.sidecar;
       final media = await sidecar.send('POST', '/media/open', {'path': path});
@@ -351,11 +367,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
         mediaId = media['media_id'] as String;
         speech = Speech(sidecar, mediaId!, context.l10n, onSpeechDone)
           ..addListener(onSpeechProgress);
-        if (saved > const Duration(seconds: 5)) resumeAt = saved;
+        if (saved > const Duration(seconds: 5) && start == null) {
+          resumeAt = saved;
+        }
         sources = (media['subtitle_sources'] as List).cast<SubSource>();
         offset = Duration(milliseconds: media['subtitle_offset_ms'] as int);
         rotate = media['rotate'] as int;
       });
+      if (start == true && saved > const Duration(seconds: 5)) {
+        await seekWhenLoaded(saved);
+      }
+      if (start != null && !prewatch && mounted) player.play();
       final pick = defaultSource(sources, learner.targetLang);
       if (pick != null) selectSource(pick);
       final second = defaultSource(
@@ -367,6 +389,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
     } catch (e) {
       debugPrint('media/open failed: $e');
     }
+  }
+
+  /// Seeks once the file is loaded: a seek before that is lost.
+  Future<void> seekWhenLoaded(Duration to) async {
+    if (player.state.duration == Duration.zero) {
+      await player.stream.duration.firstWhere((d) => d > Duration.zero);
+    }
+    await player.seek(to);
   }
 
   Future<(int, List<Cue>)> fetchCues(SubSource s) async {
@@ -433,7 +463,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
       if (mounted) setState(() {});
     });
     setState(() => analysis = a);
-    a.start();
+    // Started past the pre-watch screen: the quiz is over, so translate as
+    // Start watching would have.
+    a.start().then((_) {
+      if (!prewatch && a.status != 'done') a.translate();
+    });
   }
 
   /// A marker at every occurrence of every card whose word isn't known, at player time.
@@ -588,17 +622,29 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
-  void savePosition() {
+  /// Saves where playback is; done when the returned future completes.
+  Future<void> savePosition() async {
     final id = mediaId;
     final s = player.state;
     // Not before the user answered the resume offer, or we'd overwrite the saved spot.
     if (id == null || resumeAt != null || s.duration == Duration.zero) return;
     final finished = s.duration - s.position < const Duration(seconds: 10);
     final ms = finished ? 0 : s.position.inMilliseconds;
-    _reportSidecarFailure(
-      widget.sidecar.send('PUT', '/media/$id/position', {'position_ms': ms}),
-      'save position failed',
-    );
+    try {
+      await widget.sidecar.send('PUT', '/media/$id/position', {
+        'position_ms': ms,
+        'finished': finished,
+      });
+    } catch (error) {
+      debugPrint('save position failed: $error');
+    }
+  }
+
+  /// Back to the library once the position is saved, so the library shows it.
+  Future<void> backToLibrary() async {
+    player.pause();
+    await savePosition();
+    if (mounted) await Navigator.of(context).maybePop();
   }
 
   void answerResume(bool resume) {
@@ -963,6 +1009,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   radius: AppRadii.control,
                   child: CtlButton(
                     label: context.l10n.backToLibrary,
+                    onPressed: backToLibrary,
                     child: const Icon(Icons.chevron_left_rounded),
                   ),
                 ),
