@@ -35,3 +35,36 @@ abstract final class AppSize {
   static const subtitleBottom = AppScale.s140;
   static const feedItemGap = AppScale.s12;
 }
+
+/// The library page.
+abstract final class LibrarySize {
+  /// The widest the page's content gets.
+  static const contentMax = AppScale.s1360;
+
+  /// The side gutter at its narrowest and widest.
+  static const gutterMin = AppScale.s16;
+  static const gutterMax = AppScale.s48;
+
+  /// The hero, header included, is at least this tall.
+  static const heroMinHeight = AppScale.s640;
+  static const heroTextMin = AppScale.s520;
+  static const heroTextMax = AppScale.s680;
+  static const heroProgressMax = AppScale.s460;
+  static const asideWidth = AppScale.s360;
+
+  /// From this width the header keeps to one row.
+  static const headerRow = AppScale.s880;
+  static const searchWidth = AppScale.s260;
+
+  /// A video tile is at least this wide.
+  static const tileMin = AppScale.s280;
+  static const menuWidth = AppScale.s260;
+
+  static const logo = AppScale.s32;
+  static const bigButton = AppScale.s52;
+  static const playDisc = AppScale.s56;
+  static const tick = AppScale.s30;
+
+  /// How far a hovered thumbnail rises.
+  static const lift = AppScale.s4;
+}

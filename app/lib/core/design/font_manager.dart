@@ -35,8 +35,11 @@ abstract final class AppFontSize {
   static const s22 = 22.0;
   static const s23 = 23.0;
   static const s24 = 24.0;
+  static const s28 = 28.0;
   static const s30 = 30.0;
   static const s32 = 32.0;
+  static const s44 = 44.0;
+  static const s72 = 72.0;
 }
 
 /// Line-height multipliers for multi-line text.
