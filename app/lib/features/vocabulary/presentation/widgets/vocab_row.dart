@@ -6,6 +6,7 @@ import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/format/clock.dart';
+import 'package:learnflex/core/strings/translations.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/core/widgets/highlighted_line.dart';
 import 'package:learnflex/features/vocabulary/domain/entities/vocab_entry.dart';
@@ -91,9 +92,9 @@ class VocabRow extends StatelessWidget {
         const SizedBox(height: AppScale.s6),
         Text(
           [
-            e.mediaTitle ?? 'Unknown film',
+            e.mediaTitle ?? tr(AppStrings.unknownFilm),
             if (e.start != null) clock(e.start!),
-            'saved ${savedOn(e.savedAt)}',
+            tr(AppStrings.savedOn, values: {'date': savedOn(e.savedAt)}),
           ].join(' · '),
           style: AppTextStyles.readout(size: AppFontSize.s13),
         ),
@@ -109,7 +110,7 @@ class VocabRow extends StatelessWidget {
               borderRadius: BorderRadius.circular(AppRadii.note),
             ),
             child: Text(
-              'Note: $notes',
+              tr(AppStrings.noteLine, values: {'notes': notes}),
               style: AppTextStyles.sized(AppFontSize.s13),
             ),
           ),
@@ -120,19 +121,19 @@ class VocabRow extends StatelessWidget {
       if (e.canPlay)
         ActionPill(
           icon: Icons.play_arrow_rounded,
-          label: 'Play clip',
+          label: tr(AppStrings.playClip),
           primary: true,
           onPressed: onPlay,
         )
       else ...[
-        const ActionPill(
+        ActionPill(
           icon: Icons.play_arrow_rounded,
-          label: 'File missing',
-          tooltip: 'The file has moved or been deleted',
+          label: tr(AppStrings.fileMissing),
+          tooltip: tr(AppStrings.fileMoved),
           onPressed: null,
         ),
         Text(
-          'Shows text only',
+          tr(AppStrings.textOnly),
           style: AppTextStyles.sized(
             AppFontSize.s12,
             color: ColorManager.expression,
@@ -141,13 +142,21 @@ class VocabRow extends StatelessWidget {
       ],
       ActionPill(
         icon: e.status == 'known' ? Icons.undo_rounded : Icons.check_rounded,
-        label: e.status == 'known' ? 'Learning' : 'Mark known',
+        label: tr(
+          e.status == 'known'
+              ? AppStrings.statusLearning
+              : AppStrings.markKnown,
+        ),
         onPressed: onToggleKnown,
       ),
-      ActionPill(icon: Icons.edit_outlined, label: 'Note', onPressed: onNotes),
+      ActionPill(
+        icon: Icons.edit_outlined,
+        label: tr(AppStrings.note),
+        onPressed: onNotes,
+      ),
       ActionPill(
         icon: Icons.delete_outline_rounded,
-        tooltip: 'Delete',
+        tooltip: tr(AppStrings.delete),
         onPressed: onDelete,
       ),
     ];

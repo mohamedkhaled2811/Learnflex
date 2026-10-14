@@ -5,6 +5,7 @@ import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/strings/languages_manager.dart';
+import 'package:learnflex/core/strings/translations.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/features/profiles/domain/known_words.dart';
 
@@ -127,12 +128,12 @@ class _NewProfileFormState extends State<NewProfileForm> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'New profile',
+              tr(AppStrings.newProfile),
               style: AppTextStyles.semiBold(size: AppFontSize.s17),
             ),
             const SizedBox(height: AppScale.s14),
             _Field(
-              'Name',
+              tr(AppStrings.nameLabel),
               TextField(
                 controller: name,
                 autofocus: true,
@@ -146,7 +147,7 @@ class _NewProfileFormState extends State<NewProfileForm> {
               children: [
                 Expanded(
                   child: _language(
-                    "I'm learning",
+                    tr(AppStrings.imLearning),
                     targetLang,
                     (v) => targetLang = v,
                   ),
@@ -154,7 +155,7 @@ class _NewProfileFormState extends State<NewProfileForm> {
                 const SizedBox(width: AppScale.s12),
                 Expanded(
                   child: _language(
-                    'Explain in',
+                    tr(AppStrings.explainIn),
                     nativeLang,
                     (v) => nativeLang = v,
                   ),
@@ -165,7 +166,7 @@ class _NewProfileFormState extends State<NewProfileForm> {
               Padding(
                 padding: const EdgeInsets.only(top: AppScale.s6),
                 child: Text(
-                  'Pick two different languages.',
+                  tr(AppStrings.pickTwoLanguages),
                   style: AppTextStyles.sized(
                     AppFontSize.s13,
                     color: ColorManager.expression,
@@ -174,7 +175,7 @@ class _NewProfileFormState extends State<NewProfileForm> {
               ),
             const SizedBox(height: AppScale.s14),
             _Field(
-              'My level',
+              tr(AppStrings.myLevel),
               Wrap(
                 spacing: AppScale.s6,
                 runSpacing: AppScale.s6,
@@ -203,13 +204,15 @@ class _NewProfileFormState extends State<NewProfileForm> {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 PillButton(
-                  label: 'Cancel',
+                  label: tr(AppStrings.cancel),
                   ghost: true,
                   onPressed: widget.onCancel,
                 ),
                 const SizedBox(width: AppScale.s10),
                 PillButton(
-                  label: widget.busy ? 'Creating…' : 'Create profile',
+                  label: widget.busy
+                      ? tr(AppStrings.creating)
+                      : tr(AppStrings.createProfile),
                   onPressed: ready
                       ? () => widget.onCreate((
                           name: name.text.trim(),
@@ -292,18 +295,19 @@ class _Bootstrap extends StatelessWidget {
                     TextSpan(
                       style: AppTextStyles.mutedAt(AppFontSize.s13_5),
                       children: [
-                        const TextSpan(text: 'Mark the '),
+                        TextSpan(text: tr(AppStrings.markKnownPrefix)),
                         TextSpan(
                           text: digits,
                           style: AppTextStyles.semiBold(
                             color: ColorManager.text,
                           ),
                         ),
+                        // Two halves around the count, which is styled on its own.
                         TextSpan(
-                          text:
-                              ' most common $lang words as known, so easy words '
-                              "don't show up as cards. You can also import a word "
-                              'list later from Vocabulary.',
+                          text: tr(
+                            AppStrings.markKnownSuffix,
+                            values: {'lang': lang},
+                          ),
                         ),
                       ],
                     ),

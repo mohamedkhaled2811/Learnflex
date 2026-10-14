@@ -7,6 +7,7 @@ import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
+import 'package:learnflex/core/strings/translations.dart';
 import 'package:learnflex/core/widgets/clip_view.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/features/review/presentation/cubit/review_cubit.dart';
@@ -39,7 +40,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     ];
     final i = digits.indexOf(key);
     if (i < 0) return KeyEventResult.ignored;
-    saveGrade(grades[i].rating);
+    saveGrade(grades()[i].rating);
     return KeyEventResult.handled;
   }
 
@@ -47,7 +48,11 @@ class _ReviewScreenState extends State<ReviewScreen> {
     final message = await context.read<ReviewCubit>().grade(rating);
     if (message == null || !mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text("Couldn't save the grade: $message")),
+      SnackBar(
+        content: Text(
+          tr(AppStrings.couldntSaveGrade, values: {'message': message}),
+        ),
+      ),
     );
   }
 
@@ -82,7 +87,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                 child: GlassPanel(
                   radius: AppRadii.control,
                   child: CtlButton(
-                    label: 'Back to vocabulary',
+                    label: tr(AppStrings.backToVocabulary),
                     onPressed: () => Navigator.pop(context),
                     child: const Icon(Icons.chevron_left_rounded),
                   ),
@@ -103,7 +108,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     }
     if (state.error case final String error) {
       return Text(
-        "Couldn't load the review: $error",
+        tr(AppStrings.couldntLoadReview, values: {'error': error}),
         style: AppTextStyles.error,
       );
     }
@@ -114,7 +119,13 @@ class _ReviewScreenState extends State<ReviewScreen> {
       children: [
         Center(
           child: Eyebrow(
-            'Review · ${state.done + 1} of ${state.done + state.entries.length}',
+            tr(
+              AppStrings.reviewProgress,
+              values: {
+                'current': state.done + 1,
+                'total': state.done + state.entries.length,
+              },
+            ),
           ),
         ),
         const SizedBox(height: AppScale.s18),
@@ -131,7 +142,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
         if (!state.revealed)
           Center(
             child: PillButton(
-              label: 'Show answer  (Space)',
+              label: tr(AppStrings.showAnswer),
               onPressed: () => context.read<ReviewCubit>().reveal(),
             ),
           )
@@ -170,7 +181,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
           const SizedBox(height: AppScale.s18),
           Row(
             children: [
-              for (final (i, g) in grades.indexed) ...[
+              for (final (i, g) in grades().indexed) ...[
                 if (i > 0) const SizedBox(width: AppScale.s8),
                 Expanded(
                   child: _GradeButton(
@@ -178,7 +189,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                     color: g.color,
                     hint: switch (state.preview[g.rating]) {
                       final int seconds => interval(seconds),
-                      _ => 'key ${i + 1}',
+                      _ => tr(AppStrings.keyHint, values: {'n': i + 1}),
                     },
                     onPressed: state.grading ? null : () => saveGrade(g.rating),
                   ),
@@ -188,7 +199,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
           ),
           const SizedBox(height: AppScale.s18),
           Text(
-            'Intervals come from FSRS: each word gets its own.',
+            tr(AppStrings.fsrsBlurb),
             textAlign: TextAlign.center,
             style: AppTextStyles.mutedAt(AppFontSize.s12_5),
           ),
@@ -264,15 +275,12 @@ class _Done extends StatelessWidget {
       const SizedBox(height: AppScale.s10),
       Text(
         reviewed == 0
-            ? 'Nothing is due right now.'
-            : 'Done for now: $reviewed reviewed.',
+            ? tr(AppStrings.nothingDue)
+            : tr(AppStrings.doneForNow, values: {'n': reviewed}),
         style: AppTextStyles.semiBold(size: AppFontSize.s18),
       ),
       const SizedBox(height: AppScale.s4),
-      const Text(
-        'Words come back when they are due again.',
-        style: AppTextStyles.muted,
-      ),
+      Text(tr(AppStrings.wordsComeBack), style: AppTextStyles.muted),
     ],
   );
 }

@@ -9,10 +9,9 @@ import 'package:learnflex/core/strings/translations.dart';
 /// time. This is what makes the table's coverage checkable: a key that was added
 /// and never written down, or a line still sitting under an old key, fails here.
 Map<String, String> declaredKeys() {
-  final source = File('lib/core/strings/strings_manager.dart').readAsStringSync();
-  final declaration = RegExp(
-    r"static const (\w+) = '([^']+)'",
-  );
+  final source = File('lib/core/strings/strings_manager.dart')
+      .readAsStringSync();
+  final declaration = RegExp(r"static const (\w+) = '([^']+)'");
   return {
     for (final m in declaration.allMatches(source)) m.group(1)!: m.group(2)!,
   };
@@ -33,7 +32,9 @@ void main() {
 
   test('no line is left under a key nothing declares', () {
     final declared = declaredKeys().values.toSet();
-    final orphaned = interfaceText['en']!.keys.where((k) => !declared.contains(k));
+    final orphaned = interfaceText['en']!.keys.where(
+      (k) => !declared.contains(k),
+    );
     expect(orphaned, isEmpty, reason: 'written but not declared: $orphaned');
   });
 
@@ -79,6 +80,7 @@ void main() {
       'words_from_file_one': ['file'],
       'words_from_file_other': ['n', 'file'],
       'saved_on': ['date'],
+      'saved_date': ['day', 'month'],
       'words_total_other': ['n'],
       'review_due': ['n'],
       'filter_label': ['label', 'value'],
@@ -88,6 +90,7 @@ void main() {
       'couldnt_delete_term': ['term', 'message'],
       'couldnt_save_note': ['message'],
       'note_on': ['term'],
+      'note_line': ['notes'],
       'exported_words_one': ['path'],
       'exported_words_other': ['n', 'path'],
       'film_choice': ['title', 'count'],
@@ -121,8 +124,11 @@ void main() {
   test('tr reads a line, fills placeholders and admits what it cannot fill', () {
     expect(tr(AppStrings.save), 'Save');
     expect(
-      tr(AppStrings.couldntDeleteTerm, values: {'term': 'film', 'message': 'no'}),
-      "Couldn't delete “film”: no"
+      tr(
+        AppStrings.couldntDeleteTerm,
+        values: {'term': 'film', 'message': 'no'},
+      ),
+      "Couldn't delete “film”: no",
     );
     // A null value leaves the placeholder standing rather than writing "null".
     expect(
@@ -133,7 +139,10 @@ void main() {
   });
 
   test('trCount picks the wording a count needs', () {
-    expect(trCount(1, AppStrings.wordsCountOne, AppStrings.wordsCountOther), '1 word');
+    expect(
+      trCount(1, AppStrings.wordsCountOne, AppStrings.wordsCountOther),
+      '1 word',
+    );
     expect(
       trCount(3, AppStrings.wordsCountOne, AppStrings.wordsCountOther),
       '3 words',
@@ -150,7 +159,11 @@ void main() {
   });
 
   test('a second language can be added without touching the keys', () {
-    expect(tr(AppStrings.save, language: 'ar'), 'Save', reason: 'English stands in');
+    expect(
+      tr(AppStrings.save, language: 'ar'),
+      'Save',
+      reason: 'English stands in',
+    );
     expect(uiLanguage, 'en');
   });
 }

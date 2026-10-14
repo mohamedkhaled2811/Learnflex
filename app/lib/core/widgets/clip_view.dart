@@ -7,6 +7,7 @@ import 'package:learnflex/core/design/gradient_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
+import 'package:learnflex/core/strings/translations.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/core/widgets/highlighted_line.dart';
 import 'package:media_kit/media_kit.dart';
@@ -104,9 +105,7 @@ class _ClipViewState extends State<ClipView> {
                 Align(
                   alignment: const Alignment(0, -.3),
                   child: Text(
-                    failed
-                        ? "Can't play this clip"
-                        : 'The file has moved or been deleted',
+                    tr(failed ? AppStrings.cantPlayClip : AppStrings.fileMoved),
                     style: AppTextStyles.mutedAt(AppFontSize.s13_5),
                   ),
                 ),
@@ -126,7 +125,7 @@ class _ClipViewState extends State<ClipView> {
                   top: AppScale.s8,
                   right: AppScale.s8,
                   child: CtlButton(
-                    label: 'Play again',
+                    label: tr(AppStrings.playAgain),
                     onPressed: replay,
                     background: ColorManager.scrimSoft,
                     child: const Icon(Icons.replay_rounded, size: AppScale.s18),

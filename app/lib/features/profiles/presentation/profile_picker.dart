@@ -8,6 +8,7 @@ import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/strings/languages_manager.dart';
+import 'package:learnflex/core/strings/translations.dart';
 import 'package:learnflex/features/profiles/domain/entities/profile.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_state.dart';
@@ -48,7 +49,7 @@ class _ProfilePickerState extends State<ProfilePicker> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          "Who's watching?",
+          tr(AppStrings.whoIsWatching),
           style: AppTextStyles.medium(size: AppFontSize.s24),
         ),
         const SizedBox(height: AppScale.s28),
@@ -101,7 +102,7 @@ class _ProfilePickerState extends State<ProfilePicker> {
               avatar: const _AddAvatar(),
               children: [
                 Text(
-                  'Add profile',
+                  tr(AppStrings.addProfile),
                   style: AppTextStyles.semiBold(color: ColorManager.muted),
                 ),
               ],

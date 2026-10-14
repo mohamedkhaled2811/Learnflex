@@ -1,43 +1,47 @@
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/strings/translations.dart';
 import 'package:learnflex/features/vocabulary/domain/vocabulary_filter.dart';
 
 /// The status filter's choices; null is "any".
-const statusFilters = <String?, String>{
-  null: 'All',
-  'learning': 'Learning',
-  'known': 'Known',
-  'unknown': 'Unknown',
+Map<String?, String> statusFilters() => {
+  null: tr(AppStrings.statusAll),
+  'learning': tr(AppStrings.statusLearning),
+  'known': tr(AppStrings.statusKnown),
+  'unknown': tr(AppStrings.statusUnknown),
 };
 
 /// The sort menu's choices, keyed by the sort names the API takes.
-const sortFilters = <String, String>{
-  VocabularySort.newest: 'newest',
-  VocabularySort.oldest: 'oldest',
-  VocabularySort.az: 'A–Z',
-  VocabularySort.due: 'due for review',
+Map<String, String> sortFilters() => {
+  VocabularySort.newest: tr(AppStrings.sortNewest),
+  VocabularySort.oldest: tr(AppStrings.sortOldest),
+  VocabularySort.az: tr(AppStrings.sortAz),
+  VocabularySort.due: tr(AppStrings.sortDue),
 };
 
 /// The "Added" menu's choices: saved within this many days, or any time.
-const addedFilters = <int?, String>{
-  null: 'any time',
-  7: 'last 7 days',
-  30: 'last 30 days',
+Map<int?, String> addedFilters() => {
+  null: tr(AppStrings.addedAnyTime),
+  7: tr(AppStrings.addedLastWeek),
+  30: tr(AppStrings.addedLastMonth),
 };
 
-const _months = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
+/// The value the filtering menus offer for "this filter is not used".
+const anyChoice = AppStrings.filterAny;
+
+const _monthKeys = [
+  AppStrings.monthJan,
+  AppStrings.monthFeb,
+  AppStrings.monthMar,
+  AppStrings.monthApr,
+  AppStrings.monthMay,
+  AppStrings.monthJun,
+  AppStrings.monthJul,
+  AppStrings.monthAug,
+  AppStrings.monthSep,
+  AppStrings.monthOct,
+  AppStrings.monthNov,
+  AppStrings.monthDec,
 ];
 
 /// A kind as it reads in the type tag: 'phrasal_verb' becomes "phrasal verb".
@@ -59,5 +63,7 @@ String kindLabel(String kind) => kind.replaceAll('_', ' ');
 };
 
 /// The day and month an entry was saved: "3 Oct".
-String savedOn(DateTime savedAt) =>
-    '${savedAt.day} ${_months[savedAt.month - 1]}';
+String savedOn(DateTime savedAt) => tr(
+  AppStrings.savedDate,
+  values: {'day': savedAt.day, 'month': tr(_monthKeys[savedAt.month - 1])},
+);

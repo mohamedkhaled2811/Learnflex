@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/values_manager.dart';
+import 'package:learnflex/core/strings/translations.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/features/vocabulary/domain/entities/vocab_entry.dart';
 
@@ -32,7 +33,7 @@ class _NotesDialogState extends State<_NotesDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: Text('Note on “${widget.term}”'),
+    title: Text(tr(AppStrings.noteOn, values: {'term': widget.term})),
     content: SizedBox(
       width: AppScale.s420,
       child: TextField(
@@ -40,19 +41,17 @@ class _NotesDialogState extends State<_NotesDialog> {
         autofocus: true,
         maxLines: 5,
         minLines: 3,
-        decoration: const InputDecoration(
-          hintText: 'Anything that helps you remember it',
-        ),
+        decoration: InputDecoration(hintText: tr(AppStrings.noteHint)),
       ),
     ),
     actions: [
       PillButton(
-        label: 'Cancel',
+        label: tr(AppStrings.cancel),
         ghost: true,
         onPressed: () => Navigator.pop(context),
       ),
       PillButton(
-        label: 'Save',
+        label: tr(AppStrings.save),
         onPressed: () => Navigator.pop(context, text.text.trim()),
       ),
     ],

@@ -158,7 +158,8 @@ const Map<String, Map<String, String>> interfaceText = {
     AppStrings.importKnownWordsBlurb:
         "Words you already know won't become cards. Words you are learning "
         'keep that status.',
-    AppStrings.pasteWordsHint: 'Paste words, one per line or separated by commas',
+    AppStrings.pasteWordsHint:
+        'Paste words, one per line or separated by commas',
     AppStrings.chooseWordList: 'Choose a CSV or text file…',
     AppStrings.wordLists: 'Word lists',
     AppStrings.marking: 'Marking…',
@@ -174,6 +175,7 @@ const Map<String, Map<String, String>> interfaceText = {
     AppStrings.vocabulary: 'Vocabulary',
     AppStrings.backToVocabulary: 'Back to vocabulary',
     AppStrings.statusAll: 'All',
+    AppStrings.filterAny: 'any',
     AppStrings.statusLearning: 'Learning',
     AppStrings.statusKnown: 'Known',
     AppStrings.statusUnknown: 'Unknown',
@@ -197,6 +199,7 @@ const Map<String, Map<String, String>> interfaceText = {
     AppStrings.monthNov: 'Nov',
     AppStrings.monthDec: 'Dec',
     AppStrings.savedOn: 'saved {date}',
+    AppStrings.savedDate: '{day} {month}',
     AppStrings.wordsTotalOne: ' · 1 word',
     AppStrings.wordsTotalOther: ' · {n} words',
     AppStrings.searchWordsHint: 'Search words, translations, notes…',
@@ -229,6 +232,8 @@ const Map<String, Map<String, String>> interfaceText = {
     AppStrings.playAgain: 'Play again',
 
     // Exporting.
+    AppStrings.wordsHeading: 'Words',
+    AppStrings.noteLine: 'Note: {notes}',
     AppStrings.exportHere: 'Export here',
     AppStrings.exportedWordsOne: 'Exported 1 word to {path}',
     AppStrings.exportedWordsOther: 'Exported {n} words to {path}',
@@ -323,10 +328,11 @@ String trCount(
   String other, {
   Map<String, Object?> values = const {},
   String language = uiLanguage,
-}) => tr(count == 1 ? one : other, values: {
-  'n': count,
-  ...values,
-}, language: language);
+}) => tr(
+  count == 1 ? one : other,
+  values: {'n': count, ...values},
+  language: language,
+);
 
 /// [text] with every `{name}` that [values] names replaced by its value. A
 /// placeholder with nothing behind it is left alone, so a mistake is readable.

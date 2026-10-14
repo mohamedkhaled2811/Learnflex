@@ -161,6 +161,7 @@ abstract final class AppStrings {
   static const vocabulary = 'vocabulary';
   static const backToVocabulary = 'back_to_vocabulary';
   static const statusAll = 'status_all';
+  static const filterAny = 'filter_any';
   static const statusLearning = 'status_learning';
   static const statusKnown = 'status_known';
   static const statusUnknown = 'status_unknown';
@@ -184,6 +185,7 @@ abstract final class AppStrings {
   static const monthNov = 'month_nov';
   static const monthDec = 'month_dec';
   static const savedOn = 'saved_on';
+  static const savedDate = 'saved_date';
   static const wordsTotalOne = 'words_total_one';
   static const wordsTotalOther = 'words_total_other';
   static const searchWordsHint = 'search_words_hint';
@@ -215,6 +217,8 @@ abstract final class AppStrings {
   static const playAgain = 'play_again';
 
   // Exporting.
+  static const wordsHeading = 'words_heading';
+  static const noteLine = 'note_line';
   static const exportHere = 'export_here';
   static const exportedWordsOne = 'exported_words_one';
   static const exportedWordsOther = 'exported_words_other';
