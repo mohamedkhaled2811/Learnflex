@@ -20,7 +20,6 @@ import 'package:learnflex/features/profiles/presentation/cubit/profiles_state.da
 import 'package:learnflex/features/profiles/presentation/profile_picker.dart';
 import 'package:learnflex/features/profiles/presentation/widgets/profile_avatar.dart';
 import 'package:learnflex/features/vocabulary/domain/repositories/vocabulary_repository.dart';
-import 'package:learnflex/features/vocabulary/presentation/vocabulary_route.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
@@ -33,6 +32,7 @@ import 'languages.dart';
 import 'markers.dart';
 import 'overlay.dart';
 import 'prewatch.dart';
+import 'routes_manager.dart';
 import 'settings_screen.dart';
 import 'speech.dart';
 import 'subtitles.dart';
@@ -138,6 +138,7 @@ class _LearnflexAppState extends State<LearnflexApp> {
             debugShowCheckedModeBanner: false,
             theme: cinemaGlassTheme(),
             home: home,
+            onGenerateRoute: RouteGenerator.onGenerateRoute,
           );
         },
       );
@@ -657,7 +658,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   Future<void> openVocabulary() async {
     player.pause();
-    await Navigator.of(context).push(vocabularyRoute());
+    await Navigator.of(context).pushNamed(Routes.vocabulary);
   }
 
   /// Another learner: the open file starts over for them (new deck, cards and languages).

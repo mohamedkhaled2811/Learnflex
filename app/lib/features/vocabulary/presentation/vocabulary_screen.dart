@@ -10,7 +10,6 @@ import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
 import 'package:learnflex/features/profiles/presentation/widgets/known_words_dialog.dart';
-import 'package:learnflex/features/review/presentation/review_route.dart';
 import 'package:learnflex/features/vocabulary/domain/entities/vocab_entry.dart';
 import 'package:learnflex/features/vocabulary/domain/vocabulary_filter.dart';
 import 'package:learnflex/features/vocabulary/presentation/cubit/vocabulary_cubit.dart';
@@ -21,6 +20,7 @@ import 'package:learnflex/features/vocabulary/presentation/widgets/export_dialog
 import 'package:learnflex/features/vocabulary/presentation/widgets/notes_dialog.dart';
 import 'package:learnflex/features/vocabulary/presentation/widgets/vocab_row.dart';
 import 'package:learnflex/languages.dart';
+import 'package:learnflex/routes_manager.dart';
 
 /// Every word the active learner saved: search, filters, play clip, notes,
 /// export, review. Reads [VocabularyCubit] and [ProfilesCubit] from the tree.
@@ -142,8 +142,9 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
   Future<void> review() async {
     final vocabulary = cubit;
     final learner = context.read<ProfilesCubit>().state.activeOrNull;
-    await Navigator.of(context).push(
-      reviewRoute(nativeRtl: learner != null && isRtl(learner.nativeLang)),
+    await Navigator.of(context).pushNamed(
+      Routes.review,
+      arguments: learner != null && isRtl(learner.nativeLang),
     );
     vocabulary.refresh();
     vocabulary.loadSummary();
