@@ -1,10 +1,20 @@
 import 'package:get_it/get_it.dart';
-import 'package:learnflex/core/di/core_di.dart';
+import 'package:learnflex/core/sidecar/sidecar_di.dart';
+import 'package:learnflex/features/profiles/profiles_di.dart';
+import 'package:learnflex/features/review/review_di.dart';
+import 'package:learnflex/features/settings/settings_di.dart';
+import 'package:learnflex/features/vocabulary/vocabulary_di.dart';
 
 final GetIt sl = GetIt.instance;
 
+/// The composition root: the sidecar, then one registration module per feature,
+/// and finally a wait for every registration to finish starting.
 Future<void> configureDependencies() async {
-  registerCoreDependencies(sl);
+  registerSidecar(sl);
+  registerSettingsFeature(sl);
+  registerProfilesFeature(sl);
+  registerVocabularyFeature(sl);
+  registerReviewFeature(sl);
   await sl.allReady();
 }
 

@@ -4,8 +4,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:learnflex/core/error/failure.dart';
 import 'package:learnflex/core/error/failure_mapper.dart';
+import 'package:learnflex/core/sidecar/error/sidecar_exception.dart';
 import 'package:learnflex/core/sidecar/error/sidecar_startup_exception.dart';
-import 'package:learnflex/core/sidecar/sidecar_exception.dart';
 
 void main() {
   group('toFailure', () {
@@ -69,6 +69,16 @@ void main() {
         const ServerFailure(status: 404, message: 'not found'),
         isNot(const ServerFailure(status: 500, message: 'not found')),
       );
+    });
+  });
+
+  group('messageFor', () {
+    test('shows a mapped failure its own message, without the type name', () {
+      expect(messageFor(const SidecarException(503, 'boom')), 'boom');
+    });
+
+    test('falls back to the error text when it has no classification', () {
+      expect(messageFor(StateError('bad state')), 'Bad state: bad state');
     });
   });
 

@@ -7,7 +7,7 @@ import pytest
 from conftest import LEARNER, json_reply, mock_llm, use_llm
 from controllers.settings_controller import DEFAULT_SETTINGS
 from jobs import BackgroundJob, DeckBuilder
-from repositories import DeckRepository, MediaRepository, SubtitleRepository, WordStatusRepository
+from repositories import DeckRepository, MediaRepository, SubtitleRepository, VocabularyRepository, WordStatusRepository
 
 TEXTS = {2: "What a scoundrel.", 30: "Let us call it a day.", 50: "He was reluctant.",
          60: "A ruthless scoundrel again.", 77: "Such perfidious serendipity."}
@@ -114,6 +114,17 @@ def test_quiz_answers_given_so_far_hide_expressions_found_later(sessions):
     deck_id = new_deck(sessions)
     run(sessions, deck_id, "prepare", fake_model()[0])
     assert "call it a day" not in [c["term"] for c in deck_cards(sessions, deck_id)]
+
+
+def test_cards_say_whether_their_word_is_already_saved(sessions):
+    deck_id = new_deck(sessions)
+    run(sessions, deck_id, "prepare", fake_model()[0])
+    with sessions.begin() as s:
+        VocabularyRepository(s).add(profile_id=1, lang="en", lemma="call it a day", term="call it a day",
+                                    kind="idiom", translation="t", explanation="e", sentence="s")
+    saved = {c["term"]: c["saved"] for c in deck_cards(sessions, deck_id)}
+    assert saved["call it a day"] is True
+    assert not any(v for term, v in saved.items() if term != "call it a day")
 
 
 def test_translate_sends_only_the_cards_marked_unknown(sessions):

@@ -133,6 +133,13 @@ def test_export_obsidian_writes_a_note_per_word_and_an_index(client, tmp_path):
     assert "- [[reckless]] · متهوّر" in (vault / "Learnflex vocabulary.md").read_text()
 
 
+def test_films_lists_each_film_with_its_word_count(client, tmp_path):
+    media_id, source_id = open_with_subtitles(client, tmp_path, SRT)
+    save(client, source_id, 0, RECKLESS)
+    save(client, source_id, 1, IDIOM)
+    assert client.get("/vocabulary/films").json() == {"films": [{"media_id": media_id, "title": "Movie", "count": 2}]}
+
+
 def test_export_to_a_missing_folder_is_rejected(client, tmp_path):
     r = client.post("/vocabulary/export", json={"format": "csv", "path": str(tmp_path / "no" / "words.csv")})
     assert r.status_code == 422

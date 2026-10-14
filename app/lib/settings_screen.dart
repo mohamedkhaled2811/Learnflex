@@ -1,17 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/font_manager.dart';
+import 'package:learnflex/core/design/radii_manager.dart';
+import 'package:learnflex/core/design/sizing_manager.dart';
+import 'package:learnflex/core/design/styles_manager.dart';
+import 'package:learnflex/core/design/values_manager.dart';
+import 'package:learnflex/core/strings/l10n.dart';
+import 'package:learnflex/core/widgets/glass.dart';
+import 'package:learnflex/features/settings/presentation/widgets/interface_language_picker.dart';
 
 import 'core/sidecar/sidecar_client.dart';
-import 'glass.dart';
 
-/// A preset only fills in the base URL (SPEC › LLM provider layer).
-const presets = {
-  'ollama': ('Ollama', 'http://localhost:11434/v1'),
-  'lmstudio': ('LM Studio', 'http://localhost:1234/v1'),
-  'openai': ('OpenAI', 'https://api.openai.com/v1'),
-  'openrouter': ('OpenRouter', 'https://openrouter.ai/api/v1'),
-  'custom': ('Custom', null),
+/// A preset only fills in the base URL (SPEC › LLM provider layer). The name is
+/// the interface's, the id and the URL are not.
+Map<String, (String, String?)> presets(AppLocalizations l10n) => {
+  'ollama': (l10n.presetOllama, 'http://localhost:11434/v1'),
+  'lmstudio': (l10n.presetLmStudio, 'http://localhost:1234/v1'),
+  'openai': (l10n.presetOpenAi, 'https://api.openai.com/v1'),
+  'openrouter': (l10n.presetOpenRouter, 'https://openrouter.ai/api/v1'),
+  'custom': (l10n.presetCustom, null),
 };
 
 /// Same rule as the sidecar's `is_remote`: anything not on this machine.
@@ -20,15 +28,17 @@ bool isRemote(String baseUrl) {
   return !{'localhost', '127.0.0.1', '::1', '0.0.0.0'}.contains(host);
 }
 
-Future<void> showProviderSettings(BuildContext context, SidecarClient sidecar) =>
-    showDialog(
-      context: context,
-      barrierColor: Colors.black54,
-      builder: (_) => Dialog(
-        backgroundColor: Colors.transparent,
-        child: ProviderSettings(sidecar: sidecar),
-      ),
-    );
+Future<void> showProviderSettings(
+  BuildContext context,
+  SidecarClient sidecar,
+) => showDialog(
+  context: context,
+  barrierColor: ColorManager.scrimBarrier,
+  builder: (_) => Dialog(
+    backgroundColor: Colors.transparent,
+    child: ProviderSettings(sidecar: sidecar),
+  ),
+);
 
 class ProviderSettings extends StatefulWidget {
   const ProviderSettings({super.key, required this.sidecar});
@@ -83,7 +93,9 @@ class _ProviderSettingsState extends State<ProviderSettings> {
   Future<bool> test({String model = ''}) async {
     setState(() {
       busy = true;
-      status = model.isEmpty ? 'Connecting…' : 'Checking $model…';
+      status = model.isEmpty
+          ? context.l10n.connecting
+          : context.l10n.checkingModel(model);
       hint = null;
     });
     final r = await widget.sidecar.send('POST', '/llm/test', {
@@ -101,8 +113,8 @@ class _ProviderSettingsState extends State<ProviderSettings> {
       status = !ok
           ? r['error'] as String
           : model.isEmpty
-          ? 'Connected · ${models.length} models'
-          : '$model works · JSON mode: ${r['mode']}';
+          ? context.l10n.connectedModels(models.length)
+          : context.l10n.modelWorks(model, r['mode']);
     });
     return ok;
   }
@@ -137,9 +149,7 @@ class _ProviderSettingsState extends State<ProviderSettings> {
       initialValue: options.contains(value) ? value : null,
       decoration: InputDecoration(labelText: label),
       hint: Text(
-        models.isEmpty
-            ? 'Test the connection to list models'
-            : 'Choose a model',
+        models.isEmpty ? context.l10n.toChooseModel : context.l10n.chooseAModel,
       ),
       items: [
         for (final m in options)
@@ -154,25 +164,36 @@ class _ProviderSettingsState extends State<ProviderSettings> {
     final remote = isRemote(url.text.trim());
     final host = Uri.tryParse(url.text.trim())?.host ?? '';
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 560),
+      constraints: const BoxConstraints(maxWidth: AppSize.dialogMaxWidth),
       child: GlassPanel(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(AppScale.s24),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Language model',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
+              // The interface's own language, apart from the model below it and
+              // apart from the languages a profile learns. Each chip names a
+              // language in that language.
+              Text(
+                context.l10n.interfaceLanguage,
+                style: AppTextStyles.semiBold(size: AppFontSize.s22),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppScale.s12),
+              const InterfaceLanguagePicker(),
+              const Divider(height: AppScale.s32),
+              Text(
+                context.l10n.languageModel,
+                style: AppTextStyles.semiBold(size: AppFontSize.s22),
+              ),
+              const SizedBox(height: AppScale.s16),
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: AppScale.s8,
+                runSpacing: AppScale.s8,
                 children: [
-                  for (final MapEntry(key: id, value: (name, base))
-                      in presets.entries)
+                  for (final MapEntry(key: id, value: (name, base)) in presets(
+                    context.l10n,
+                  ).entries)
                     ChoiceChip(
                       label: Text(name),
                       selected: preset == id,
@@ -187,91 +208,83 @@ class _ProviderSettingsState extends State<ProviderSettings> {
                     ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppScale.s12),
               TextField(
                 controller: url,
-                decoration: const InputDecoration(labelText: 'Base URL'),
+                decoration: InputDecoration(labelText: context.l10n.baseUrl),
                 onChanged: (_) => preset = 'custom',
               ),
               TextField(
                 controller: key,
                 obscureText: true,
                 decoration: InputDecoration(
-                  labelText: 'API key',
+                  labelText: context.l10n.apiKey,
                   hintText: keySet
-                      ? 'Saved in the system keychain'
-                      : (remote ? '' : 'Not needed for local servers'),
+                      ? context.l10n.savedInKeychain
+                      : (remote ? '' : context.l10n.notNeededLocally),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppScale.s12),
               _modelPicker(
-                'Analysis model',
+                context.l10n.analysisModel,
                 analysisModel,
                 (m) => analysisModel = m,
               ),
               _modelPicker(
-                'Chat model',
+                context.l10n.chatModel,
                 chatModel,
                 (m) => chatModel = m,
-                emptyLabel: 'Same as analysis',
+                emptyLabel: context.l10n.sameAsAnalysis,
               ),
               if (remote) ...[
-                const SizedBox(height: 16),
+                const SizedBox(height: AppScale.s16),
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(AppScale.s12),
                   decoration: BoxDecoration(
                     color: ColorManager.expression.withValues(alpha: .12),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(AppRadii.notice),
                   ),
-                  child: Text(
-                    'Subtitle text and your questions are sent to $host. '
-                    'Video and audio never leave this computer.',
-                  ),
+                  child: Text(context.l10n.privacyNotice(host)),
                 ),
               ],
               if (status != null) ...[
-                const SizedBox(height: 16),
+                const SizedBox(height: AppScale.s16),
                 Text(
                   status!,
-                  style: TextStyle(
-                    color: failed ? Colors.redAccent : ColorManager.muted,
-                  ),
+                  style: failed ? AppTextStyles.error : AppTextStyles.muted,
                 ),
               ],
               if (hint != null)
                 Row(
                   children: [
                     Expanded(
-                      child: SelectableText(
-                        hint!,
-                        style: const TextStyle(fontFamily: 'monospace'),
-                      ),
+                      child: SelectableText(hint!, style: AppTextStyles.mono),
                     ),
                     CtlButton(
-                      label: 'Copy',
+                      label: context.l10n.copy,
                       onPressed: () =>
                           Clipboard.setData(ClipboardData(text: hint!)),
-                      child: const Icon(Icons.copy_rounded, size: 18),
+                      child: const Icon(Icons.copy_rounded, size: AppScale.s18),
                     ),
                   ],
                 ),
-              const SizedBox(height: 20),
+              const SizedBox(height: AppScale.s20),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   TextButton(
                     onPressed: busy ? null : () => test(),
-                    child: const Text('Test connection'),
+                    child: Text(context.l10n.testConnection),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppScale.s8),
                   TextButton(
                     onPressed: () => Navigator.pop(context),
-                    child: const Text('Cancel'),
+                    child: Text(context.l10n.cancel),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppScale.s8),
                   FilledButton(
                     onPressed: busy ? null : save,
-                    child: const Text('Save'),
+                    child: Text(context.l10n.save),
                   ),
                 ],
               ),

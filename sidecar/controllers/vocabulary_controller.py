@@ -76,6 +76,13 @@ class VocabularyController:
             total, rows = VocabularyRepository(s).search(profile_id, **filters)
             return {"total": total, "entries": [entry_view(*row) for row in rows]}
 
+    def films(self) -> list[dict]:
+        """For the film filter and one-video export."""
+        with self.sessions.begin() as s:
+            profile_id = ProfileRepository(s).active().id
+            return [{"media_id": m.id, "title": film_title(m), "count": n}
+                    for m, n in VocabularyRepository(s).films(profile_id)]
+
     def update_notes(self, entry_id: int, notes: str | None) -> dict:
         with self.sessions.begin() as s:
             profile_id = ProfileRepository(s).active().id

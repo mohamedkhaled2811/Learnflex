@@ -1,7 +1,20 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
-
 import 'package:learnflex/core/di/injection.dart';
+import 'package:learnflex/core/sidecar/sidecar_client.dart';
+import 'package:learnflex/features/profiles/domain/repositories/profiles_repository.dart';
+import 'package:learnflex/features/profiles/presentation/cubit/known_words_cubit.dart';
+import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
+import 'package:learnflex/features/profiles/profiles_di.dart';
+import 'package:learnflex/features/review/domain/repositories/review_repository.dart';
+import 'package:learnflex/features/review/presentation/cubit/review_cubit.dart';
+import 'package:learnflex/features/review/review_di.dart';
+import 'package:learnflex/features/settings/domain/repositories/interface_language_repository.dart';
+import 'package:learnflex/features/settings/presentation/cubit/interface_language_cubit.dart';
+import 'package:learnflex/features/settings/settings_di.dart';
+import 'package:learnflex/features/vocabulary/domain/repositories/vocabulary_repository.dart';
+import 'package:learnflex/features/vocabulary/presentation/cubit/vocabulary_cubit.dart';
+import 'package:learnflex/features/vocabulary/vocabulary_di.dart';
 
 void main() {
   tearDown(resetDependencies);
@@ -20,4 +33,25 @@ void main() {
     expect(sl.isRegistered<int>(), isFalse);
   });
 
+  // Only the feature modules are registered here: core starts the sidecar.
+  test('each feature module registers its repository and its cubits', () {
+    final locator = GetIt.asNewInstance();
+
+    registerSettingsFeature(locator);
+    registerProfilesFeature(locator);
+    registerVocabularyFeature(locator);
+    registerReviewFeature(locator);
+
+    expect(locator.isRegistered<InterfaceLanguageRepository>(), isTrue);
+    expect(locator.isRegistered<InterfaceLanguageCubit>(), isTrue);
+    expect(locator.isRegistered<ProfilesRepository>(), isTrue);
+    expect(locator.isRegistered<ProfilesCubit>(), isTrue);
+    expect(locator.isRegistered<KnownWordsCubit>(), isTrue);
+    expect(locator.isRegistered<VocabularyRepository>(), isTrue);
+    expect(locator.isRegistered<VocabularyCubit>(), isTrue);
+    expect(locator.isRegistered<ReviewRepository>(), isTrue);
+    expect(locator.isRegistered<ReviewCubit>(), isTrue);
+    // A feature module registers its own things, not the core's.
+    expect(locator.isRegistered<SidecarClient>(), isFalse);
+  });
 }

@@ -1,3 +1,5 @@
+import 'package:learnflex/core/strings/languages_manager.dart';
+
 /// One subtitle line as the sidecar returns it (SPEC › Cue structure).
 class Cue {
   Cue(this.index, this.start, this.end, this.text);
@@ -65,4 +67,29 @@ bool isRtlText(String s) {
   // Latin with accents, or Hebrew through Arabic Extended-A.
   final first = RegExp(r'[A-Za-z\u00C0-\u024F\u0590-\u08FF]').firstMatch(s);
   return first != null && first[0]!.codeUnitAt(0) >= 0x0590;
+}
+
+/// SPEC › Subtitle pipeline order: an external file in the target language (or with
+/// no language in its name, when [untaggedCounts]), then an embedded text track in it,
+/// then subtitles made earlier by speech recognition.
+Map<String, dynamic>? defaultSource(
+  List<Map<String, dynamic>> sources,
+  String target, {
+  bool untaggedCounts = true,
+}) {
+  bool fits(Map<String, dynamic> s, {required bool untaggedOk}) =>
+      s['image'] != true &&
+      (Languages.normalize(s['lang'] as String?) == target ||
+          (untaggedOk && s['lang'] == null));
+  for (final s in sources) {
+    if (s['kind'] == 'external' && fits(s, untaggedOk: untaggedCounts)) {
+      return s;
+    }
+  }
+  for (final kind in ['embedded', 'whisper']) {
+    for (final s in sources) {
+      if (s['kind'] == kind && fits(s, untaggedOk: false)) return s;
+    }
+  }
+  return null;
 }

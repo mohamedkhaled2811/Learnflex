@@ -64,5 +64,12 @@ class VocabularyRepository:
         rows = self.session.execute(query.order_by(*SORTS[sort]).limit(limit).offset(offset)).all()
         return total, [tuple(r) for r in rows]
 
+    def films(self, profile_id: int) -> list[tuple[Media, int]]:
+        """Each film the learner saved words from, with how many, by title."""
+        rows = self.session.execute(
+            select(Media, func.count(V.id)).join(V, V.media_id == Media.id)
+            .where(V.profile_id == profile_id).group_by(Media.id).order_by(func.lower(Media.title)))
+        return [tuple(r) for r in rows]
+
     def log_review(self, entry_id: int, rating: str):
         self.session.add(ReviewLog(vocabulary_id=entry_id, rating=rating, reviewed_at=int(time.time())))

@@ -26,6 +26,9 @@ abstract final class AppSize {
   static const chatBubbleMaxWidth = AppScale.s340;
   static const dialogMaxWidth = AppScale.s560;
 
+  /// Below this width a row stacks its actions under its content.
+  static const breakpoint = AppScale.s560;
+
   // Screen layout
   static const layoutInset = AppScale.s28;
   static const controlBarBottom = AppScale.s28;

@@ -317,3 +317,83 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 
 - `app/lib/theme.dart` (`Tokens`) is gone. Design values live in `app/lib/core/design/`: `ColorManager` (color_manager.dart), `AppSize` (sizing_manager.dart), `AppRadii` (radii_manager.dart), `AppText` + `FontConstants` (typography_manager.dart), `cinemaGlassTheme` (theme_manager.dart). Importers use `package:learnflex/core/design/...`. Every rename kept its value.
 - `glassBlur` (22.0) is declared as `ColorManager.glassBlurSigma` for now; ARCH-059 moves it to `AppBlur.panelSigma` in a new blur manager.
+
+## 2026-10-14 · Feature-first app layout, DI modules and Bloc state
+
+- The app's features live in `app/lib/features/<name>/{domain,data,presentation}`: `profiles`, `vocabulary`, `review`. Code that is not a feature goes to `app/lib/core/`: `widgets/` holds the clip player and the highlighted line (both used by two features), `state/unset.dart` holds the sentinel that lets a `copyWith` tell "keep" from "clear".
+- Inside a feature's `domain/`, `entities/` holds its value types and `repositories/` its interfaces; any other domain code — a parser, a level-to-count table — sits at the `domain/` root, one concept per file. `profiles/domain/known_words.dart` is what that feature means by known words (`wordsFrom`, `knownWordsByLevel`).
+- The levels are declared once. `profileLevels` is gone: the keys of `knownWordsByLevel` are the levels a learner can pick, and a screen reads them from there. What actually validates a level is the sidecar's `LEVELS` (a bad one is a 422), so the app's copy is a UI list, not the authority.
+- Each feature registers itself in its own module (`registerProfilesFeature(sl)`, …) and `core/di/injection.dart` composes them. The sidecar's module is `core/sidecar/sidecar_di.dart` (`registerSidecar(sl)`), beside the launcher and client it registers; it imports no feature, so core does not depend on any of them.
+- A registration module is named after the thing it wires and sits next to it (`features/review/review_di.dart`, `core/sidecar/sidecar_di.dart`). `core/di/injection.dart` is the one exception: the composition root that calls every module.
+- State is Bloc. `ProfilesCubit` is provided once, above `MaterialApp`, so pushed routes and dialogs see the same active learner; `VocabularyCubit`, `ReviewCubit` and `KnownWordsCubit` belong to one screen and are created by its route (`vocabularyRoute()`, `reviewRoute()`). A dialog is built on the app's navigator rather than under its screen, so the export dialog gets its cubit through `BlocProvider.value`.
+- Inside a feature's `presentation/`: state holders and their states sit in `cubit/` (`profiles_cubit.dart` with `profiles_state.dart`, one pair per cubit, the state class in its own file), widgets that are not a screen sit in `widgets/`, and the screen with its display helpers stays at the `presentation/` root. The folder names follow the Bloc tutorials: `cubit/` for a cubit, `bloc/` with events for a Bloc. Tests stay flat under `test/features/<name>/`, named after the file they cover.
+- Features talk through interfaces they declare — `ProfilesRepository`, `VocabularyRepository`, `ReviewRepository` — implemented in `data/` over `SidecarClient`. Those implementations map transport errors with `toFailure`, and `messageFor` turns any error into the single line a screen shows. Review reads the vocabulary's `VocabEntry`; the vocabulary cubit takes the review repository for its due count. Neither replaces the other's implementation.
+- Two kinds of failure, told apart on purpose: a list that will not load is state (`VocabularyState.error`, shown in place of the list), while a single action that fails returns its message for a snackbar, so one bad tap does not take the list away. The export dialog keeps its own error, because it stays open.
+- No screen builds its own model or sends HTTP any more, including the player's Save, which now goes through `VocabularyRepository`.
+- `VocabEntry` and the cubit states are immutable (`copyWith`), so an optimistic status change is a new value rather than a mutated field.
+- Tests moved with the code to `app/test/features/...`, with cubit and repository tests next to the screen tests; `bloc_test` is in use.
+- Not moved: the player's own widgets (`glass.dart`, `card_view.dart`, `feed.dart`, `overlay.dart`, `prewatch.dart`, `analysis.dart`, `subtitles.dart`, `speech.dart`, `settings_screen.dart`, `markers.dart`, `languages.dart`) stay at `app/lib/`. They are the player's, and folding them into `core/`/`features/` is a change of its own.
+
+## 2026-10-14 · Comment convention
+
+- A comment says what the code is and, where it helps, what goes in and what comes out. It does not say how it was written, why the author chose it, or what other code should do.
+- No reference to another file, task id or spec section unless the reader needs it to use the thing being documented (`[playable]`, "the API takes"). No "as in the mockup", no "(P3-2)", no "ponytail:".
+
+## 2026-10-14 · Import order
+
+- `directives_ordering` is enabled: `dart:` imports, then `package:`, then relative ones, alphabetical inside each run. The tree already passes; the rule keeps the order honest while imports are edited across many files.
+
+## 2026-10-14 · Shared glass and clock out of the player file
+
+- `glass.dart` is split: the surface widgets the features use (`GlassPanel`, `CtlButton`, `Backdrop`, `PillButton`, `FilterPill`, `ActionPill`, `Tag`, `Eyebrow`) live in `core/widgets/glass.dart`. `lib/glass.dart` keeps the player's own pieces (`PillTabs`, `ControlBar` and its timeline, `SubSource`, `sameSource`, `speeds`) and imports the core file, so features and `core/` no longer import a root player file.
+- `clock(Duration)` moved to `core/format/clock.dart`: the player, `card_view`, `feed` and the vocabulary row all show cue times.
+
+## 2026-10-14 · No hard-coded design values in the app
+
+- The app's screens pass no raw color, radius, font size, gap or size to a widget. Everything comes from `core/design/`: `ColorManager`, `AppScale`, `AppSize`, `AppRadii`, `AppFontSize`, `AppLineHeight`, `AppLetterSpacing` and `AppOpacity`.
+- `ColorManager` gained the backdrop and clip placeholder gradients, the avatar palette, the known-status green, the white fills (`.04`–`.08`), the extra scrims and the popup surface the marker list uses. `AppFontSize`, `AppLineHeight` and `AppLetterSpacing` are the type scale; `AppScale` grew the raw steps the screens used.
+- Still literal on purpose: gradient geometry (centers, radii, stops), blur sigmas (they wait for the blur manager), alphas derived from a semantic color (`accentSoft` at 50%, …), and text-behavior numbers such as `minLines`/`maxLines`.
+
+## 2026-10-14 · Font, text-style and route managers
+
+- `core/design/` gains `font_manager.dart` — `FontConstants`, `FontWeightManager`, `AppFontSize`, `AppLineHeight`, `AppLetterSpacing` — and `styles_manager.dart` — `AppTextStyles`. `typography_manager.dart` is gone, and the Arabic-aware `AppText.arabic` is now `AppTextStyles.arabic`.
+- `AppTextStyles` holds the five weights the app draws with (`light`, `regular`, `medium`, `semiBold`, `bold`, each taking a size and a colour when the call needs one), the sizes a line takes on its own (`sized`), and the styles that recur: `muted`, `mutedAt`, `readout`, `error`, `italic`, `onPicture`, `tag`, `eyebrow`, `levelTag`, `mono`, `arabic`. A style only one widget uses stays with that widget.
+- No widget names a font size, a weight, a family or a shadow of its own any more. The family comes from the theme; only `mono` and the Arabic fallback list name one, which is why `fontFamily: 'Outfit'` stopped appearing at the call sites.
+- The move changed no value. Sizes, weights, colours, line heights, letter spacing, font features and shadows were read out of the tree before and after and compared.
+- `app/lib/routes_manager.dart` holds `Routes` (`/vocabulary`, `/review`) and `RouteGenerator.onGenerateRoute`, which builds each screen with the cubit that lasts as long as the visit. `vocabulary_route.dart` and `review_route.dart` are deleted: the player pushes `Routes.vocabulary`, and the vocabulary screen pushes `Routes.review` with the learner's reading direction as the argument. A name no screen answers to throws `FlutterError`, so a typo shows up at once.
+- The routes manager sits at `app/lib/`, not in `core/`: it imports every feature, and core imports none. `test/routes_manager_test.dart` pushes both names through the generator.
+
+## 2026-10-14 · Gradient manager
+
+- `core/design/gradient_manager.dart` holds `AppGradients`: the indigo and plum backdrop glows and the clip placeholder, each with its colours, its alignments, its radius and its stops. The backdrop and the clip view ask for one by name. The color sweep left this geometry literal and named this file as where it would go.
+- The geometry stays a number inside the manager rather than an `AppScale` step. An alignment factor, a radius multiplier and a stop mean something only inside the gradient they belong to, unlike a gap or a corner radius.
+- The three gradients resolve to the same colours, alignments, radii and stops as before the move.
+
+## 2026-10-14 · Languages manager
+
+- `lib/languages.dart` held two unrelated things, so it is gone. `core/strings/languages_manager.dart` holds `Languages`: the names a profile can pick (each in its own language), the right-to-left set, `name(code)`, `isRtl(code)` and `normalize(tag)`, which turns an MKV tag (`eng`, `en-US`, `EN`) into the ISO 639-1 code the app works in. A code the app does not know is its own name, and an unknown tag comes back lower case.
+- `defaultSource` moves to `subtitles.dart`, beside the cue helpers and the tokenizer: which track to play is a step of the subtitle pipeline, not a fact about a language.
+- `test/languages_test.dart` splits the same way. The table, the names and the RTL set are `test/core/strings/languages_manager_test.dart`; the default-source cases sit with the other subtitle tests. The app's language codes are still the sidecar's and a film's tags are still normalized into them, so no stored profile changes.
+
+## 2026-10-14 · Strings manager
+
+- The interface's own words live in `core/strings/`. `l10n.dart` holds `defaultLanguage`, `interfaceLanguages` and `context.l10n`, a `BuildContext` extension over the generated `AppLocalizations`. The wording is not Dart: `lib/l10n/app_en.arb` and `app_ar.arb` are the source of truth, one file per language, and `flutter gen-l10n` turns them into `AppLocalizations` under `lib/l10n/`. The generated files are gitignored — `flutter pub get` and every build write them — so nobody edits them by mistake.
+- A key names a line, not a widget. Two places that say the same thing share one key (`save` is one key), and a line whose value would repeat another key's is a key the other place should have used.
+- Not translated, because it is data the app did not write: a term, a film's title, a learner's name, a clock reading, a failure's message from the sidecar. Those are `{placeholders}` placed into the line, and each line's `@key.placeholders` metadata declares them, so gen-l10n type-checks every call site.
+- Nine lines that read differently at different counts became ICU plurals in one key (`cards`, `wordsFromFile`, `intervalDays`, …), which is the thing the ARB format is for: English writes the two forms it uses and Arabic all six of its own (zero, one, two, few, many, other), instead of the app choosing between two flat strings.
+- English is the template. A language the app does not ship has no ARB file and no place in `interfaceLanguages`, and `AppLocalizations` answers the template for a locale it has none for.
+- The interface language is separate from `Languages`, which stays the learner's target and native languages. Both live under `core/strings/`, and neither is derived from the other.
+- The player's own widgets and the feature screens take their words from `context.l10n`: `glass.dart`, `card_view.dart`, `feed.dart`, `prewatch.dart`, `settings_screen.dart`, `speech.dart`, `main.dart`, the profiles, vocabulary and review screens, and the OS file-dialog labels. What stays literal is a log line (`debugPrint`), a separator (`' · '`), and a readout built from numbers (`'$w×$h'`, `'${clock(a)} / ${clock(b)}'`).
+- Four readers have no `BuildContext` to read from. `failure_mapper` writes a transport failure's own message, which is data like the sidecar's errors; `vocabulary_labels`, `review_intervals` and `Speech` take the `AppLocalizations` they need as an argument, and so do the static label helpers in `glass.dart` and `main.dart`. `Speech` holds the one it was made with, which is one per file opened.
+- `test/l10n/arb_test.dart` holds the ARB files to each other: every language carries every line, no line is blank, each line declares the placeholders it fills in, and the shipped languages are exactly the ones `AppLocalizations.supportedLocales` offers.
+
+## 2026-10-14 · Interface language
+
+- Each language is its own file, and the file is an ARB one: `lib/l10n/app_en.arb` and `app_ar.arb`. A change to one language is a change to one file, and no file grows with the number of languages. `interfaceLanguages` in `core/strings/l10n.dart` names the codes the app ships, and a language with no ARB file is not one of them.
+- The interface language stops being a constant and becomes a feature, `features/settings/`, in the shape every other feature has: `InterfaceLanguageRepository` (domain) with `load`/`save`, `InterfaceLanguageApiRepository` (data) over `GET`/`PUT /settings`, `InterfaceLanguageCubit` and an `Equatable` `InterfaceLanguageState` (presentation), and `registerSettingsFeature` (DI). No `ValueNotifier`: the state layer is BLoC, as everywhere else.
+- The cubit is a lazy singleton, not a factory, because an app has one interface language. `main` calls `sl<InterfaceLanguageCubit>().load()` before the first frame so the interface never flashes a language it is about to leave, and provides it with `BlocProvider.value`; `MaterialApp` sits in a `BlocBuilder` on it, so the state is the whole of the language and the rebuild is the whole of the redraw. The picker is a `BlocBuilder` too.
+- The choice is saved as `ui_language` in the sidecar's settings, beside `pause_on_unknown` and `whisper_model`. That is the store the app already has; no `shared_preferences` and no new dependency. A device preference is not a profile's, so it stays out of the profile tables. A sidecar that will not answer, a value the app does not write, or a failed save all leave the fallback standing rather than stopping the app or undoing the switch.
+- Arabic is written right to left; the words a learner meets — a term, a film's title — are still data, not translations.
+- Right-to-left comes from `flutter_localizations` (`GlobalWidgetsLocalizations` reads the `locale`), added from the Flutter SDK rather than the reference project's `easy_localization`. `MaterialApp` takes `locale`, and its `supportedLocales` and `localizationsDelegates` from `AppLocalizations`, which carries the three global delegates with it. Only text direction mirrors for now: the player positions its panels physically (`left`/`right`), so the layout does not flip, and moving it to `start`/`end` is a separate change.
+- The picker is a row of chips at the top of the provider settings dialog, each naming a language in that language (`Languages.name`). It is the interface's own setting, so it sits above the language-model section, not inside it.
+- `test/l10n/arb_test.dart` holds `interfaceLanguages` and the ARB files to each other. `test/features/settings/interface_language_api_repository_test.dart` covers the saved value, the fallback and a mapped `Failure`; `interface_language_cubit_test.dart` covers load, an unreachable sidecar, a switch, a save that fails and an unknown code; `injection_test.dart` covers the module. `sidecar/tests/test_settings.py` covers the default and the round trip. The widget tests pump `AppLocalizations.localizationsDelegates` for English, because `context.l10n` has nothing to read without them.

@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/font_manager.dart';
+import 'package:learnflex/core/design/radii_manager.dart';
+import 'package:learnflex/core/design/sizing_manager.dart';
+import 'package:learnflex/core/design/styles_manager.dart';
+import 'package:learnflex/core/design/values_manager.dart';
+import 'package:learnflex/core/strings/l10n.dart';
+import 'package:learnflex/core/widgets/glass.dart';
 
 import 'analysis.dart';
-import 'glass.dart';
 import 'speech.dart';
 import 'subtitles.dart';
 
@@ -32,24 +38,23 @@ class PreWatch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const muted = TextStyle(color: ColorManager.muted);
     final a = analysis;
     final next = a?.unanswered.firstOrNull;
     final left = a?.unanswered.length ?? 0;
     final estimate = a?.comprehension;
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 560),
+      constraints: const BoxConstraints(maxWidth: AppSize.dialogMaxWidth),
       child: GlassPanel(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(AppScale.s24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'Before you watch',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
+            Text(
+              context.l10n.beforeYouWatch,
+              style: AppTextStyles.semiBold(size: AppFontSize.s22),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppScale.s4),
             if (a == null)
               _SpeechOffer(
                 speech: speech,
@@ -58,56 +63,58 @@ class PreWatch extends StatelessWidget {
               )
             else ...[
               if (a.preparing) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: AppScale.s8),
                 LinearProgressIndicator(
                   value: a.status == 'starting' ? null : a.progress,
-                  minHeight: 3,
+                  minHeight: AppScale.s3,
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: AppScale.s6),
                 Text(
-                  'Finding words you may not know… ${(a.progress * 100).round()}% · ${a.cards.length} cards',
-                  style: muted,
+                  context.l10n.findingWords(
+                    (a.progress * 100).round(),
+                    context.l10n.cards(a.cards.length),
+                  ),
+                  style: AppTextStyles.muted,
                 ),
               ],
               if (a.status == 'failed') ...[
                 Text(
-                  a.error ?? 'The analysis stopped.',
-                  style: const TextStyle(color: Colors.redAccent),
+                  a.error ?? context.l10n.analysisStopped,
+                  style: AppTextStyles.error,
                 ),
                 Wrap(
-                  spacing: 8,
+                  spacing: AppScale.s8,
                   children: [
                     TextButton(
                       onPressed: a.start,
-                      child: const Text('Try again'),
+                      child: Text(context.l10n.tryAgain),
                     ),
                     if (a.error?.contains('Settings') ?? false)
                       TextButton(
                         onPressed: onSettings,
-                        child: const Text('Open Settings'),
+                        child: Text(context.l10n.openSettings),
                       ),
                   ],
                 ),
               ],
               if (estimate != null) ...[
-                const SizedBox(height: 10),
+                const SizedBox(height: AppScale.s10),
                 Text.rich(
                   TextSpan(
                     children: [
-                      const TextSpan(text: 'You know about '),
+                      TextSpan(text: context.l10n.youKnowAboutPrefix),
                       TextSpan(
                         text: '${(estimate * 100).toStringAsFixed(1)}%',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w600,
+                        style: AppTextStyles.semiBold(
                           color: ColorManager.progress,
                         ),
                       ),
-                      const TextSpan(text: ' of the words in this film.'),
+                      TextSpan(text: context.l10n.youKnowAboutSuffix),
                     ],
                   ),
                 ),
               ],
-              const SizedBox(height: 18),
+              const SizedBox(height: AppScale.s18),
               if (next != null)
                 _QuizCard(
                   card: next,
@@ -119,25 +126,25 @@ class PreWatch extends StatelessWidget {
                 Text(
                   !a.preparing
                       ? (a.cards.isEmpty
-                            ? 'No new words found.'
-                            : 'All words answered.')
-                      : 'Words will show up here as they are found.',
-                  style: muted,
+                            ? context.l10n.noNewWords
+                            : context.l10n.allWordsAnswered)
+                      : context.l10n.wordsShowUpHere,
+                  style: AppTextStyles.muted,
                 ),
             ],
-            const SizedBox(height: 18),
+            const SizedBox(height: AppScale.s18),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 if (next != null)
                   TextButton(
                     onPressed: onStart,
-                    child: const Text('Skip quiz'),
+                    child: Text(context.l10n.skipQuiz),
                   ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppScale.s8),
                 FilledButton(
                   onPressed: onStart,
-                  child: const Text('Start watching'),
+                  child: Text(context.l10n.startWatching),
                 ),
               ],
             ),
@@ -165,27 +172,22 @@ class _SpeechOffer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const muted = TextStyle(color: ColorManager.muted);
     final s = speech;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'This file has no subtitles in the language you are learning. '
-          'Speech recognition can make them from the audio, on this computer.',
-          style: muted,
-        ),
-        const SizedBox(height: 14),
+        Text(context.l10n.noSubtitlesInLanguage, style: AppTextStyles.muted),
+        const SizedBox(height: AppScale.s14),
         if (s != null && s.running) ...[
           LinearProgressIndicator(
             value: s.step == 'download' ? null : s.progress,
-            minHeight: 3,
+            minHeight: AppScale.s3,
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppScale.s6),
           Row(
             children: [
-              Expanded(child: Text(s.label, style: muted)),
-              TextButton(onPressed: s.cancel, child: const Text('Cancel')),
+              Expanded(child: Text(s.label, style: AppTextStyles.muted)),
+              TextButton(onPressed: s.cancel, child: Text(context.l10n.cancel)),
             ],
           ),
         ] else
@@ -193,19 +195,19 @@ class _SpeechOffer extends StatelessWidget {
             children: [
               OutlinedButton.icon(
                 onPressed: s?.start,
-                icon: const Icon(Icons.graphic_eq_rounded, size: 18),
-                label: const Text('Make subtitles from the audio'),
+                icon: const Icon(Icons.graphic_eq_rounded, size: AppScale.s18),
+                label: Text(context.l10n.makeSubtitles),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppScale.s12),
               DropdownButton<String>(
                 value: model,
                 underline: const SizedBox.shrink(),
                 onChanged: (v) => v == null ? null : onModel(v),
                 items: [
-                  for (final (v, label) in const [
-                    ('small', 'Small · fastest'),
-                    ('medium', 'Medium'),
-                    ('large-v3', 'Large · best, slowest'),
+                  for (final (v, label) in [
+                    ('small', context.l10n.modelSmall),
+                    ('medium', context.l10n.modelMedium),
+                    ('large-v3', context.l10n.modelLarge),
                   ])
                     DropdownMenuItem(value: v, child: Text(label)),
                 ],
@@ -214,8 +216,8 @@ class _SpeechOffer extends StatelessWidget {
           ),
         if (s?.error case final String e)
           Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(e, style: const TextStyle(color: Colors.redAccent)),
+            padding: const EdgeInsets.only(top: AppScale.s6),
+            child: Text(e, style: AppTextStyles.error),
           ),
       ],
     );
@@ -239,13 +241,15 @@ class _QuizCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final term = card['term'] as String;
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(AppScale.s20),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: .06),
-        borderRadius: BorderRadius.circular(20),
+        color: ColorManager.fill,
+        borderRadius: BorderRadius.circular(AppRadii.card),
         border: Border.all(
           color:
-              (card['type'] == 'word' ? ColorManager.accentSoft : ColorManager.expression)
+              (card['type'] == 'word'
+                      ? ColorManager.accentSoft
+                      : ColorManager.expression)
                   .withValues(alpha: .5),
         ),
       ),
@@ -253,20 +257,23 @@ class _QuizCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            '$left left',
+            context.l10n.leftInQuiz(left),
             textAlign: TextAlign.end,
-            style: const TextStyle(color: ColorManager.muted, fontSize: 13),
+            style: AppTextStyles.mutedAt(AppFontSize.s13),
           ),
           Text(
             term.replaceAll('\n', ' '),
-            style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w600),
+            style: AppTextStyles.semiBold(size: AppFontSize.s30),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppScale.s10),
           Text.rich(
             highlight(line, term),
-            style: const TextStyle(fontSize: 17, height: 1.4),
+            style: AppTextStyles.sized(
+              AppFontSize.s17,
+              height: AppLineHeight.base,
+            ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: AppScale.s20),
           Row(
             children: [
               Expanded(
@@ -275,19 +282,19 @@ class _QuizCard extends StatelessWidget {
                   style: OutlinedButton.styleFrom(
                     foregroundColor: ColorManager.text,
                     side: const BorderSide(color: ColorManager.muted),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    padding: const EdgeInsets.symmetric(vertical: AppScale.s14),
                   ),
-                  child: const Text("← I don't know  (D)"),
+                  child: Text(context.l10n.dontKnow),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppScale.s12),
               Expanded(
                 child: FilledButton(
                   onPressed: () => onAnswer(true),
                   style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    padding: const EdgeInsets.symmetric(vertical: AppScale.s14),
                   ),
-                  child: const Text('I know it  (K) →'),
+                  child: Text(context.l10n.knowIt),
                 ),
               ),
             ],
@@ -311,10 +318,7 @@ TextSpan highlight(String line, String term) {
       TextSpan(text: line.substring(0, m.start)),
       TextSpan(
         text: m[0],
-        style: const TextStyle(
-          color: ColorManager.accentSoft,
-          fontWeight: FontWeight.w600,
-        ),
+        style: AppTextStyles.semiBold(color: ColorManager.accentSoft),
       ),
       TextSpan(text: line.substring(m.end)),
     ],

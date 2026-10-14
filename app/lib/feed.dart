@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
-import 'package:learnflex/core/design/typography_manager.dart';
+import 'package:learnflex/core/design/font_manager.dart';
+import 'package:learnflex/core/design/radii_manager.dart';
+import 'package:learnflex/core/design/sizing_manager.dart';
+import 'package:learnflex/core/design/styles_manager.dart';
+import 'package:learnflex/core/design/values_manager.dart';
+import 'package:learnflex/core/format/clock.dart';
+import 'package:learnflex/core/strings/l10n.dart';
+import 'package:learnflex/core/widgets/glass.dart';
 
-import 'glass.dart';
 import 'subtitles.dart';
 
 /// The panel's one chronological stream of word cards and chat messages.
@@ -35,14 +41,21 @@ class SeenChip extends StatelessWidget {
   Widget build(BuildContext context) => Align(
     alignment: Alignment.centerLeft,
     child: ActionChip(
-      avatar: const Icon(Icons.history_rounded, size: 16, color: ColorManager.muted),
-      label: Text(
-        'Seen again · ${item.term.replaceAll('\n', ' ')} · ${clock(item.cue.start)}',
-        style: const TextStyle(fontSize: 13, color: ColorManager.text),
+      avatar: const Icon(
+        Icons.history_rounded,
+        size: AppScale.s16,
+        color: ColorManager.muted,
       ),
-      tooltip: 'Replay line',
+      label: Text(
+        context.l10n.seenAgain(
+          item.term.replaceAll('\n', ' '),
+          clock(item.cue.start),
+        ),
+        style: AppTextStyles.sized(AppFontSize.s13, color: ColorManager.text),
+      ),
+      tooltip: context.l10n.replayLine,
       onPressed: onReplay,
-      backgroundColor: Colors.white.withValues(alpha: .06),
+      backgroundColor: ColorManager.fill,
       side: BorderSide(color: ColorManager.accentSoft.withValues(alpha: .4)),
       shape: const StadiumBorder(),
     ),
@@ -68,27 +81,30 @@ class ChatBubble extends StatelessWidget {
     final mine = item.role == 'user';
     final rtl = isRtlText(item.text);
     final style = rtl
-        ? AppText.arabic.copyWith(fontSize: 17, height: 1.55)
-        : const TextStyle(fontSize: 15, height: 1.4);
+        ? AppTextStyles.arabic.copyWith(
+            fontSize: AppFontSize.s17,
+            height: AppLineHeight.loose,
+          )
+        : AppTextStyles.sized(AppFontSize.s15, height: AppLineHeight.base);
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 340),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        constraints: const BoxConstraints(maxWidth: AppSize.chatBubbleMaxWidth),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppScale.s14,
+          vertical: AppScale.s10,
+        ),
         decoration: BoxDecoration(
           color: mine
               ? ColorManager.accent.withValues(alpha: .35)
-              : Colors.white.withValues(alpha: .06),
-          borderRadius: BorderRadius.circular(18),
+              : ColorManager.fill,
+          borderRadius: BorderRadius.circular(AppRadii.bubble),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (item.text.isEmpty && item.streaming)
-              const Text(
-                '…',
-                style: TextStyle(color: ColorManager.muted, fontSize: 18),
-              )
+              Text('…', style: AppTextStyles.mutedAt(AppFontSize.s18))
             else
               SelectableText(
                 item.text,
@@ -97,11 +113,8 @@ class ChatBubble extends StatelessWidget {
               ),
             if (item.error != null)
               Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  item.error!,
-                  style: const TextStyle(color: Colors.redAccent),
-                ),
+                padding: const EdgeInsets.only(top: AppScale.s6),
+                child: Text(item.error!, style: AppTextStyles.error),
               ),
           ],
         ),
@@ -138,17 +151,25 @@ class AskBox extends StatelessWidget {
       children: [
         if (about != null)
           Padding(
-            padding: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.only(bottom: AppScale.s8),
             child: InputChip(
-              label: Text('About: $about', overflow: TextOverflow.ellipsis),
+              label: Text(
+                context.l10n.aboutScene(about!),
+                overflow: TextOverflow.ellipsis,
+              ),
               onDeleted: onClearAbout,
             ),
           ),
         Container(
-          padding: const EdgeInsets.fromLTRB(18, 4, 4, 4),
+          padding: const EdgeInsets.fromLTRB(
+            AppScale.s18,
+            AppScale.s4,
+            AppScale.s4,
+            AppScale.s4,
+          ),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: .07),
-            borderRadius: BorderRadius.circular(999),
+            color: ColorManager.fillStrong,
+            borderRadius: BorderRadius.circular(AppRadii.pill),
           ),
           child: Row(
             children: [
@@ -160,22 +181,25 @@ class AskBox extends StatelessWidget {
                     onSend();
                     focusNode.requestFocus(); // Enter unfocuses; stay for the follow-up
                   },
-                  style: const TextStyle(fontSize: 15, color: Colors.white),
-                  decoration: const InputDecoration(
-                    hintText: 'Ask anything about this scene',
-                    hintStyle: TextStyle(color: ColorManager.muted),
+                  style: AppTextStyles.sized(
+                    AppFontSize.s15,
+                    color: ColorManager.white,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: context.l10n.askAboutScene,
+                    hintStyle: AppTextStyles.muted,
                     border: InputBorder.none,
                   ),
                 ),
               ),
               CtlButton(
-                label: 'Send',
+                label: context.l10n.send,
                 onPressed: busy ? () {} : onSend,
                 background: busy ? ColorManager.muted : ColorManager.accent,
                 child: const Icon(
                   Icons.arrow_forward_rounded,
-                  size: 18,
-                  color: Colors.white,
+                  size: AppScale.s18,
+                  color: ColorManager.white,
                 ),
               ),
             ],

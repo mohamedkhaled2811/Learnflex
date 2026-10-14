@@ -1,47 +1,16 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
+import 'package:learnflex/core/design/sizing_manager.dart';
+import 'package:learnflex/core/design/styles_manager.dart';
+import 'package:learnflex/core/design/values_manager.dart';
+import 'package:learnflex/core/format/clock.dart';
+import 'package:learnflex/core/strings/l10n.dart';
+import 'package:learnflex/core/widgets/glass.dart';
 import 'package:media_kit/media_kit.dart';
 
 import 'markers.dart';
-
-/// Frosted panel: blur behind, dark translucent fill, hairline border.
-class GlassPanel extends StatelessWidget {
-  const GlassPanel({
-    super.key,
-    required this.child,
-    this.radius = AppRadii.panel,
-    this.padding = EdgeInsets.zero,
-  });
-
-  final Widget child;
-  final double radius;
-  final EdgeInsetsGeometry padding;
-
-  @override
-  Widget build(BuildContext context) {
-    final shape = BorderRadius.circular(radius);
-    return ClipRRect(
-      borderRadius: shape,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(
-          sigmaX: ColorManager.glassBlurSigma,
-          sigmaY: ColorManager.glassBlurSigma,
-        ),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: ColorManager.glass,
-            borderRadius: shape,
-            border: Border.all(color: ColorManager.glassBorder),
-          ),
-          child: Padding(padding: padding, child: child),
-        ),
-      ),
-    );
-  }
-}
 
 /// Segmented pill switch (Feed / Cards / Chat).
 class PillTabs extends StatelessWidget {
@@ -59,10 +28,10 @@ class PillTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(4),
+      padding: const EdgeInsets.all(AppScale.s4),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: .06),
-        borderRadius: BorderRadius.circular(999),
+        color: ColorManager.fill,
+        borderRadius: BorderRadius.circular(AppRadii.pill),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -73,18 +42,16 @@ class PillTabs extends StatelessWidget {
               child: TextButton(
                 onPressed: () => onChanged(i),
                 style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 36),
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  minimumSize: const Size(0, AppScale.s36),
+                  padding: const EdgeInsets.symmetric(horizontal: AppScale.s16),
                   shape: const StadiumBorder(),
                   backgroundColor: i == selected
                       ? ColorManager.accent
                       : Colors.transparent,
-                  foregroundColor: i == selected ? Colors.white : ColorManager.muted,
-                  textStyle: const TextStyle(
-                    fontFamily: 'Outfit',
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  foregroundColor: i == selected
+                      ? ColorManager.white
+                      : ColorManager.muted,
+                  textStyle: AppTextStyles.semiBold(size: AppFontSize.s14),
                 ),
                 child: Text(labels[i]),
               ),
@@ -95,48 +62,9 @@ class PillTabs extends StatelessWidget {
   }
 }
 
-/// Round 44 px control button. Keeps full color when it has no handler yet.
-class CtlButton extends StatelessWidget {
-  const CtlButton({
-    super.key,
-    required this.label,
-    required this.child,
-    this.onPressed,
-    this.background,
-  });
-
-  final String label;
-  final Widget child;
-  final VoidCallback? onPressed;
-  final Color? background;
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      tooltip: label,
-      onPressed: onPressed ?? () {},
-      style: IconButton.styleFrom(
-        fixedSize: const Size.square(44),
-        foregroundColor: ColorManager.text,
-        backgroundColor: background,
-        hoverColor: Colors.white.withValues(alpha: .12),
-      ),
-      icon: child,
-    );
-  }
-}
-
 const speeds = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
 
 String _rate(double r) => '${r == r.roundToDouble() ? r.toInt() : r}×';
-
-String clock(Duration d) {
-  final s = d.inSeconds;
-  String two(int n) => n.toString().padLeft(2, '0');
-  return s >= 3600
-      ? '${s ~/ 3600}:${two(s ~/ 60 % 60)}:${two(s % 60)}'
-      : '${two(s ~/ 60)}:${two(s % 60)}';
-}
 
 /// Floating control bar: timeline on top, transport and toggles below.
 /// Reads playback state straight from [player]; loop and fullscreen live in the screen.
@@ -190,14 +118,15 @@ class ControlBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = player.stream;
     final (a, b) = loop;
-    const muted = TextStyle(
-      fontSize: 14,
-      color: ColorManager.muted,
-      fontFeatures: [FontFeature.tabularFigures()],
-    );
+    final muted = AppTextStyles.readout(size: AppFontSize.s14);
     return GlassPanel(
-      radius: 22,
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 10),
+      radius: AppRadii.control,
+      padding: const EdgeInsets.fromLTRB(
+        AppScale.s18,
+        AppScale.s12,
+        AppScale.s18,
+        AppScale.s10,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -206,7 +135,7 @@ class ControlBar extends StatelessWidget {
             builder: (_, _) =>
                 _Timeline(player: player, loop: loop, markers: markers),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: AppScale.s2),
           Row(
             children: [
               StreamBuilder(
@@ -214,50 +143,53 @@ class ControlBar extends StatelessWidget {
                 builder: (_, _) {
                   final playing = player.state.playing;
                   return CtlButton(
-                    label: playing ? 'Pause' : 'Play',
+                    label: playing ? context.l10n.pause : context.l10n.play,
                     onPressed: player.playOrPause,
                     child: Icon(
                       playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                      size: 26,
+                      size: AppSize.controlIconLarge,
                     ),
                   );
                 },
               ),
               CtlButton(
-                label: 'Replay line (R)',
+                label: context.l10n.replayLineKey,
                 onPressed: onReplay,
-                child: const Icon(Icons.replay_rounded, size: 22),
-              ),
-              CtlButton(
-                label: 'Replay line at 0.75× (S)',
-                onPressed: onReplaySlow,
-                child: const Text(
-                  '.75×',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                child: const Icon(
+                  Icons.replay_rounded,
+                  size: AppSize.controlIcon,
                 ),
               ),
               CtlButton(
-                label: 'Next frame',
+                label: context.l10n.replaySlowKey,
+                onPressed: onReplaySlow,
+                child: Text(
+                  '.75×',
+                  style: AppTextStyles.bold(size: AppFontSize.s13),
+                ),
+              ),
+              CtlButton(
+                label: context.l10n.nextFrame,
                 onPressed: onFrameStep,
-                child: const Icon(Icons.skip_next_rounded, size: 22),
+                child: const Icon(
+                  Icons.skip_next_rounded,
+                  size: AppSize.controlIcon,
+                ),
               ),
               CtlButton(
                 label: a == null
-                    ? 'Set loop start'
+                    ? context.l10n.loopStart
                     : b == null
-                    ? 'Set loop end'
-                    : 'Clear loop',
+                    ? context.l10n.loopEnd
+                    : context.l10n.loopClear,
                 onPressed: onAbLoop,
                 background: a == null ? null : ColorManager.accent,
                 child: Text(
                   b != null ? 'A-B' : (a != null ? 'A-' : 'A-B'),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: AppTextStyles.bold(size: AppFontSize.s12),
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: AppScale.s6),
               StreamBuilder(
                 stream: s.position,
                 builder: (_, _) => Text(
@@ -269,7 +201,7 @@ class ControlBar extends StatelessWidget {
               StreamBuilder(
                 stream: s.rate,
                 builder: (_, _) => PopupMenuButton<double>(
-                  tooltip: 'Speed',
+                  tooltip: context.l10n.speed,
                   initialValue: player.state.rate,
                   onSelected: player.setRate,
                   itemBuilder: (_) => [
@@ -277,7 +209,7 @@ class ControlBar extends StatelessWidget {
                       PopupMenuItem(value: r, child: Text(_rate(r))),
                   ],
                   child: SizedBox(
-                    height: 44,
+                    height: AppSize.controlButton,
                     child: Center(
                       child: Text(
                         _rate(player.state.rate),
@@ -293,21 +225,26 @@ class ControlBar extends StatelessWidget {
               ),
               CtlButton(
                 label: pauseOnUnknown
-                    ? 'Stop pausing on unknown words'
-                    : 'Pause on unknown words',
+                    ? context.l10n.stopPausingOnUnknown
+                    : context.l10n.pauseOnUnknown,
                 onPressed: onPauseOnUnknown,
                 background: pauseOnUnknown ? ColorManager.accent : null,
-                child: const Icon(Icons.front_hand_outlined, size: 19),
+                child: const Icon(
+                  Icons.front_hand_outlined,
+                  size: AppScale.s19,
+                ),
               ),
               CtlButton(
-                label: blur ? 'Show subtitles (B)' : 'Blur subtitles (B)',
+                label: blur
+                    ? context.l10n.showSubtitles
+                    : context.l10n.blurSubtitles,
                 onPressed: onBlur,
                 background: blur ? ColorManager.accent : null,
                 child: Icon(
                   blur
                       ? Icons.visibility_off_outlined
                       : Icons.visibility_outlined,
-                  size: 20,
+                  size: AppSize.controlIconSmall,
                 ),
               ),
               _TracksMenu(
@@ -321,13 +258,15 @@ class ControlBar extends StatelessWidget {
                 onNative: onNative,
               ),
               CtlButton(
-                label: fullscreen ? 'Exit fullscreen' : 'Fullscreen',
+                label: fullscreen
+                    ? context.l10n.exitFullscreen
+                    : context.l10n.fullscreen,
                 onPressed: onFullscreen,
                 child: Icon(
                   fullscreen
                       ? Icons.fullscreen_exit_rounded
                       : Icons.fullscreen_rounded,
-                  size: 22,
+                  size: AppSize.controlIcon,
                 ),
               ),
             ],
@@ -376,25 +315,25 @@ class _TracksMenu extends StatelessWidget {
   // mpv lists 'auto' and 'no' as tracks too.
   static bool _real(dynamic t) => t.id != 'auto' && t.id != 'no';
 
-  static String _label(dynamic t) {
+  static String _label(AppLocalizations l10n, dynamic t) {
     final int? n = t.channelscount;
     final channels = switch (n) {
       null => null,
-      1 => 'mono',
-      2 => 'stereo',
+      1 => l10n.audioMono,
+      2 => l10n.audioStereo,
       6 => '5.1',
       8 => '7.1',
-      _ => '$n ch',
+      _ => l10n.channelsShort(n),
     };
     final parts = <String?>[t.language, t.title, t.codec, channels];
     final text = parts.whereType<String>().where((p) => p.isNotEmpty);
-    return text.isEmpty ? 'Track ${t.id}' : text.join(' · ');
+    return text.isEmpty ? l10n.trackLabel(t.id) : text.join(' · ');
   }
 
   static PopupMenuEntry<Object> _header(String text) => PopupMenuItem(
     enabled: false,
-    height: 32,
-    child: Text(text, style: const TextStyle(color: ColorManager.muted)),
+    height: AppScale.s32,
+    child: Text(text, style: AppTextStyles.muted),
   );
 
   Future<void> _open(BuildContext context) async {
@@ -411,7 +350,7 @@ class _TracksMenu extends StatelessWidget {
     final picked = await showMenu<Object>(
       context: context,
       position: position,
-      items: _items(playing),
+      items: _items(context, playing),
     );
     switch (picked) {
       case AudioTrack t:
@@ -431,28 +370,28 @@ class _TracksMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CtlButton(
-    label: 'Audio and subtitles',
+    label: context.l10n.audioSubtitles,
     onPressed: () => _open(context),
-    child: const Icon(Icons.subtitles_outlined, size: 20),
+    child: const Icon(Icons.subtitles_outlined, size: AppSize.controlIconSmall),
   );
 
-  List<PopupMenuEntry<Object>> _items(String playing) {
+  List<PopupMenuEntry<Object>> _items(BuildContext context, String playing) {
     final audio = player.state.tracks.audio.where(_real);
     return [
-      _header('Audio'),
-      if (audio.isEmpty) _header('No audio tracks'),
+      _header(context.l10n.audio),
+      if (audio.isEmpty) _header(context.l10n.noAudioTracks),
       for (final t in audio)
         CheckedPopupMenuItem(
           value: t,
           checked: t.id == playing,
-          child: Text(_label(t)),
+          child: Text(_label(context.l10n, t)),
         ),
       const PopupMenuDivider(),
-      _header('Subtitles'),
+      _header(context.l10n.subtitles),
       CheckedPopupMenuItem(
         value: 'off',
         checked: source == null,
-        child: const Text('Off'),
+        child: Text(context.l10n.off),
       ),
       for (final s in sources)
         CheckedPopupMenuItem(
@@ -461,22 +400,22 @@ class _TracksMenu extends StatelessWidget {
           checked: sameSource(s, source),
           child: Text(
             s['image'] == true
-                ? '${_sourceLabel(s)} · image-based, can\'t be read'
+                ? context.l10n.imageSubtitleTrack(_sourceLabel(s))
                 : _sourceLabel(s),
           ),
         ),
-      const PopupMenuItem(value: 'file', child: Text('Load subtitle file…')),
+      PopupMenuItem(value: 'file', child: Text(context.l10n.loadSubtitleFile)),
       PopupMenuItem(
         value: 'speech',
         enabled: onSpeech != null,
-        child: const Text('Make subtitles from the audio'),
+        child: Text(context.l10n.makeSubtitles),
       ),
       const PopupMenuDivider(),
-      _header('Second line (L)'),
+      _header(context.l10n.secondLine),
       CheckedPopupMenuItem(
         value: ('native', null),
         checked: nativeSource == null,
-        child: const Text('Off'),
+        child: Text(context.l10n.off),
       ),
       for (final s in sources.where((s) => s['image'] != true))
         CheckedPopupMenuItem(
@@ -501,23 +440,25 @@ class _Volume extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         CtlButton(
-          label: volume == 0 ? 'Unmute' : 'Mute',
+          label: volume == 0 ? context.l10n.unmute : context.l10n.mute,
           onPressed: () => player.setVolume(volume == 0 ? 100 : 0),
           child: Icon(
             volume == 0 ? Icons.volume_off_rounded : Icons.volume_up_rounded,
-            size: 20,
+            size: AppSize.controlIconSmall,
           ),
         ),
         SizedBox(
-          width: 80,
+          width: AppSize.sliderWidth,
           child: SliderTheme(
             data: SliderTheme.of(context).copyWith(
-              trackHeight: 3,
-              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+              trackHeight: AppSize.sliderTrackHeight,
+              thumbShape: const RoundSliderThumbShape(
+                enabledThumbRadius: AppSize.sliderThumbRadius,
+              ),
               overlayShape: SliderComponentShape.noOverlay,
               activeTrackColor: ColorManager.text,
-              inactiveTrackColor: Colors.white.withValues(alpha: .16),
-              thumbColor: Colors.white,
+              inactiveTrackColor: ColorManager.track,
+              thumbColor: ColorManager.white,
             ),
             child: Slider(
               value: volume.clamp(0, 100),
@@ -611,7 +552,7 @@ class _TimelineState extends State<_Timeline> {
                 link: link,
                 targetAnchor: Alignment.topLeft,
                 followerAnchor: anchor,
-                offset: Offset(dx, -10),
+                offset: Offset(dx, -AppScale.s10),
                 child: _MarkerList(hovered),
               ),
             );
@@ -636,7 +577,7 @@ class _TimelineState extends State<_Timeline> {
                   setState(() => drag = null);
                 },
                 child: SizedBox(
-                  height: 18,
+                  height: AppSize.timelineHeight,
                   width: double.infinity,
                   child: CustomPaint(
                     painter: _TimelinePainter(
@@ -669,11 +610,14 @@ class _MarkerList extends StatelessWidget {
     final terms = c.terms;
     return IgnorePointer(
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 260),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        constraints: const BoxConstraints(maxWidth: AppScale.s260),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppScale.s12,
+          vertical: AppScale.s8,
+        ),
         decoration: BoxDecoration(
-          color: const Color(0xF016181F),
-          borderRadius: BorderRadius.circular(12),
+          color: ColorManager.popupSurface,
+          borderRadius: BorderRadius.circular(AppRadii.notice),
           border: Border.all(color: ColorManager.glassBorder),
         ),
         child: Column(
@@ -683,17 +627,17 @@ class _MarkerList extends StatelessWidget {
             for (final t in terms.take(8))
               Text(
                 t.replaceAll('\n', ' '),
-                style: const TextStyle(fontSize: 14, color: ColorManager.text),
+                style: AppTextStyles.sized(
+                  AppFontSize.s14,
+                  color: ColorManager.text,
+                ),
               ),
             if (terms.length > 8)
               Text(
-                '+${terms.length - 8} more',
-                style: const TextStyle(fontSize: 12, color: ColorManager.muted),
+                context.l10n.moreTerms(terms.length - 8),
+                style: AppTextStyles.mutedAt(AppFontSize.s12),
               ),
-            Text(
-              clock(c.first),
-              style: const TextStyle(fontSize: 12, color: ColorManager.muted),
-            ),
+            Text(clock(c.first), style: AppTextStyles.mutedAt(AppFontSize.s12)),
           ],
         ),
       ),
@@ -723,8 +667,8 @@ class _TimelinePainter extends CustomPainter {
         canvas.drawRect(
           Rect.fromCenter(
             center: Offset(size.width * f, y),
-            width: 2,
-            height: 14,
+            width: AppScale.s2,
+            height: AppSize.markerHeight,
           ),
           Paint()..color = ColorManager.expression,
         );
@@ -735,15 +679,12 @@ class _TimelinePainter extends CustomPainter {
       y - 2,
       size.width,
       y + 2,
-      const Radius.circular(2),
+      Radius.circular(AppRadii.track),
     );
-    canvas.drawRRect(
-      track,
-      Paint()..color = Colors.white.withValues(alpha: .16),
-    );
+    canvas.drawRRect(track, Paint()..color = ColorManager.track);
     final x = size.width * progress.clamp(0, 1);
     canvas.drawRRect(
-      RRect.fromLTRBR(0, y - 2, x, y + 2, const Radius.circular(2)),
+      RRect.fromLTRBR(0, y - 2, x, y + 2, Radius.circular(AppRadii.track)),
       Paint()..color = ColorManager.progress,
     );
     for (final c in clusters) {
@@ -751,12 +692,16 @@ class _TimelinePainter extends CustomPainter {
     }
     canvas.drawCircle(
       Offset(x, y),
-      9,
+      AppSize.knobGlowRadius,
       Paint()
         ..color = ColorManager.progress.withValues(alpha: .6)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
     );
-    canvas.drawCircle(Offset(x, y), 7, Paint()..color = Colors.white);
+    canvas.drawCircle(
+      Offset(x, y),
+      AppSize.knobRadius,
+      Paint()..color = ColorManager.white,
+    );
   }
 
   /// Words: a round dot. Expressions: a diamond in the expression colour. Several: a bigger
@@ -764,8 +709,10 @@ class _TimelinePainter extends CustomPainter {
   static void _marker(Canvas canvas, Offset at, MarkerCluster c) {
     final n = c.markers.length;
     final paint = Paint()
-      ..color = c.expression ? ColorManager.expression : ColorManager.accentSoft;
-    final r = n == 1 ? 3.5 : 7.0;
+      ..color = c.expression
+          ? ColorManager.expression
+          : ColorManager.accentSoft;
+    final r = n == 1 ? AppScale.s3_5 : AppScale.s7;
     if (c.expression) {
       canvas.drawPath(
         Path()
@@ -783,9 +730,8 @@ class _TimelinePainter extends CustomPainter {
     final label = TextPainter(
       text: TextSpan(
         text: n > 99 ? '99+' : '$n',
-        style: const TextStyle(
-          fontSize: 8.5,
-          fontWeight: FontWeight.w700,
+        style: AppTextStyles.bold(
+          size: AppFontSize.s8_5,
           color: ColorManager.bg,
         ),
       ),
