@@ -3,9 +3,10 @@ name: macOS build
 on:
   workflow_dispatch:
   push:
-    tags: ['v*']
-    # Manual runs only work once this file is on main; until then, a push that
-    # changes it runs it.
+    tags: ['v*']  # tag pushes skip the paths filter
+    # Manual runs only work once this file is on main; until then, a push to
+    # any branch that changes it runs it.
+    branches: ['**']
     paths: ['.github/workflows/macos-build.yml']
 
 jobs:
