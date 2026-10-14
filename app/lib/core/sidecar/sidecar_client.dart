@@ -4,7 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:learnflex/core/error/failure_mapper.dart';
-import 'package:learnflex/core/sidecar/sidecar_exception.dart';
+import 'package:learnflex/core/sidecar/error/sidecar_exception.dart';
 
 class SidecarClient {
   SidecarClient(

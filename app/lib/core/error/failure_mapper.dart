@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:learnflex/core/error/failure.dart';
+import 'package:learnflex/core/sidecar/error/sidecar_exception.dart';
 import 'package:learnflex/core/sidecar/error/sidecar_startup_exception.dart';
-import 'package:learnflex/core/sidecar/sidecar_exception.dart';
 
 /// Returns a Failure only when this error has a known, general classification.
 /// A null result means the caller needs to handle or report an unexpected error.

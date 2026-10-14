@@ -4,8 +4,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:learnflex/core/error/failure.dart';
 import 'package:learnflex/core/error/failure_mapper.dart';
+import 'package:learnflex/core/sidecar/error/sidecar_exception.dart';
 import 'package:learnflex/core/sidecar/error/sidecar_startup_exception.dart';
-import 'package:learnflex/core/sidecar/sidecar_exception.dart';
 
 void main() {
   group('toFailure', () {
