@@ -1,5 +1,6 @@
 import time
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from database.tables import Media
@@ -24,3 +25,7 @@ class MediaRepository:
         media.opened_at = now
         self.session.flush()
         return media
+
+    def by_paths(self, paths: list[str]) -> dict[str, Media]:
+        """The rows last opened from these paths, by path. A file never opened has none."""
+        return {m.path: m for m in self.session.scalars(select(Media).where(Media.path.in_(paths)))}

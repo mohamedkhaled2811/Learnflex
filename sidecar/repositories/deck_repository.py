@@ -35,6 +35,14 @@ class DeckRepository:
         self.session.flush()
         return deck
 
+    def latest_for_media(self, profile_id: int, media_id: str) -> Deck | None:
+        """The learner's newest deck of any of the video's sources whose words are picked."""
+        return self.session.scalar(
+            select(Deck).join(SubtitleSource, SubtitleSource.id == Deck.source_id)
+            .where(Deck.profile_id == profile_id, SubtitleSource.media_id == media_id,
+                   Deck.content_word_count.is_not(None))
+            .order_by(Deck.created_at.desc(), Deck.id.desc()).limit(1))
+
     def set_status(self, deck_id: int, status: str):
         self.session.get(Deck, deck_id).status = status
 
