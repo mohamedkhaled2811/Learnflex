@@ -31,5 +31,29 @@ def test_upgrading_twice_is_a_no_op(tmp_path):
     migrated(tmp_path / "db.sqlite")
     engine = migrated(tmp_path / "db.sqlite")
     with engine.connect() as conn:
-        assert conn.exec_driver_sql("SELECT version_num FROM alembic_version").scalar() == "0002"
+        assert conn.exec_driver_sql("SELECT version_num FROM alembic_version").scalar() == "0003"
         assert conn.exec_driver_sql("SELECT COUNT(*) FROM profiles").scalar() == 1
+
+
+def test_0003_keeps_media_that_other_tables_point_at(tmp_path):
+    """A table copy would drop `media` under rows referencing it; with foreign keys on, that fails."""
+    from alembic import command
+    from alembic.config import Config
+
+    from database.migrate import MIGRATIONS
+
+    engine = make_engine(sqlite_url(tmp_path / "db.sqlite"))
+    config = Config()
+    config.set_main_option("script_location", str(MIGRATIONS))
+    with engine.begin() as conn:
+        config.attributes["connection"] = conn
+        command.upgrade(config, "0002")
+        conn.exec_driver_sql("INSERT INTO media (id, path, created_at) VALUES ('m1', '/a.mkv', 0)")
+        conn.exec_driver_sql("INSERT INTO subtitle_sources (media_id, kind, locator, content_hash) "
+                             "VALUES ('m1', 'external', '/a.srt', 'h')")
+        # What the first, batch-mode version of 0003 left behind when it failed.
+        conn.exec_driver_sql("CREATE TABLE _alembic_tmp_media (id VARCHAR)")
+    upgrade(engine)
+    with engine.connect() as conn:
+        assert conn.exec_driver_sql("SELECT id, watched, opened_at FROM media").all() == [("m1", 0, None)]
+        assert "_alembic_tmp_media" not in inspect(engine).get_table_names()
