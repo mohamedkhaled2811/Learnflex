@@ -1,9 +1,11 @@
 import 'package:learnflex/core/error/failure_mapper.dart';
 import 'package:learnflex/core/sidecar/sidecar_client.dart';
+import 'package:learnflex/features/library/data/system_thumbnails.dart';
 import 'package:learnflex/features/library/domain/entities/library_folder.dart';
 import 'package:learnflex/features/library/domain/repositories/library_repository.dart';
 
-/// [LibraryRepository] over the sidecar's HTTP API.
+/// [LibraryRepository] over the sidecar's HTTP API, with each video's still from
+/// the desktop's thumbnail cache.
 class LibraryApiRepository implements LibraryRepository {
   LibraryApiRepository(this._sidecar);
 
@@ -15,7 +17,9 @@ class LibraryApiRepository implements LibraryRepository {
         ? '/library'
         : '${Uri(path: '/library', queryParameters: {'path': path})}';
     final res = await _sidecar.send('GET', uri);
-    return res['path'] == null ? null : LibraryFolder.fromJson(res);
+    return res['path'] == null
+        ? null
+        : LibraryFolder.fromJson(res, thumbnailOf: systemThumbnail);
   });
 
   @override

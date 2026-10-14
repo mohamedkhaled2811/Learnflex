@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:learnflex/core/design/color_manager.dart';
@@ -229,6 +231,13 @@ class _Frame extends StatelessWidget {
             gradient: LibraryGradients.frame(index),
           ),
         ),
+        // The desktop's still, over the placeholder that shows when it has none.
+        if (v.thumbnail != null)
+          Image.file(
+            File(v.thumbnail!),
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+          ),
         if (resuming) ...[
           DecoratedBox(
             decoration: BoxDecoration(

@@ -33,7 +33,11 @@ class LibraryFolder extends Equatable {
     this.resume,
   });
 
-  factory LibraryFolder.fromJson(Map<String, dynamic> j) {
+  /// [thumbnailOf] finds a video's still by its path.
+  factory LibraryFolder.fromJson(
+    Map<String, dynamic> j, {
+    String? Function(String path)? thumbnailOf,
+  }) {
     List<FolderLink> links(String key) => [
       for (final f in j[key] as List)
         FolderLink.fromJson(f as Map<String, dynamic>),
@@ -49,7 +53,10 @@ class LibraryFolder extends Equatable {
       children: links('children'),
       videos: [
         for (final v in j['videos'] as List)
-          LibraryVideo.fromJson(v as Map<String, dynamic>),
+          LibraryVideo.fromJson(
+            v as Map<String, dynamic>,
+            thumbnail: thumbnailOf?.call(v['path'] as String),
+          ),
       ],
       resume: switch (j['resume']) {
         final Map<String, dynamic> r => ResumePoint.fromJson(r),
