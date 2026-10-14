@@ -142,8 +142,13 @@ class SidecarLauncher {
   /// Uses the packaged sidecar when present, otherwise the repository's dev venv.
   static (String, List<String>) _command() {
     var dir = File(Platform.resolvedExecutable).parent;
+    // Next to the executable; on macOS in the bundle's Contents/Resources, since
+    // codesign refuses Contents/MacOS holding anything but code.
+    final packaged = Platform.isMacOS
+        ? '${dir.parent.path}/Resources'
+        : dir.path;
     final frozen = File(
-      '${dir.path}/learnflex-sidecar/learnflex-sidecar${Platform.isWindows ? '.exe' : ''}',
+      '$packaged/learnflex-sidecar/learnflex-sidecar${Platform.isWindows ? '.exe' : ''}',
     );
     if (frozen.existsSync()) return (frozen.path, []);
 

@@ -23,12 +23,15 @@ jobs:
       - run: ./tools/build_sidecar.sh
       - run: flutter build macos --release
         working-directory: app
-      # The app looks for the sidecar next to its executable, inside the bundle.
-      # Adding it breaks the bundle's signature, so sign it again (ad hoc: no Apple account).
+      # The app looks for the sidecar in the bundle's Contents/Resources. Adding it
+      # breaks the bundle's signature, so sign it again (ad hoc: no Apple account).
+      # No --deep: PyInstaller already signed the sidecar's binaries, and --deep
+      # takes its dotted folders (numpy-x.y.dist-info) for bundles and fails.
       - run: |
           app=app/build/macos/Build/Products/Release/learnflex.app
-          cp -R sidecar/dist/learnflex-sidecar "$app/Contents/MacOS/"
-          codesign --force --deep --sign - "$app"
+          cp -R sidecar/dist/learnflex-sidecar "$app/Contents/Resources/"
+          codesign --force --sign - "$app"
+          codesign --verify --verbose "$app"
           ditto -c -k --keepParent "$app" Learnflex-macos.zip
 
       # Zipped with ditto first: the artifact upload drops symlinks and the executable bit.
