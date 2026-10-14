@@ -368,3 +368,9 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 - `core/design/gradient_manager.dart` holds `AppGradients`: the indigo and plum backdrop glows and the clip placeholder, each with its colours, its alignments, its radius and its stops. The backdrop and the clip view ask for one by name. The color sweep left this geometry literal and named this file as where it would go.
 - The geometry stays a number inside the manager rather than an `AppScale` step. An alignment factor, a radius multiplier and a stop mean something only inside the gradient they belong to, unlike a gap or a corner radius.
 - The three gradients resolve to the same colours, alignments, radii and stops as before the move.
+
+## 2026-10-14 · Languages manager
+
+- `lib/languages.dart` held two unrelated things, so it is gone. `core/strings/languages_manager.dart` holds `Languages`: the names a profile can pick (each in its own language), the right-to-left set, `name(code)`, `isRtl(code)` and `normalize(tag)`, which turns an MKV tag (`eng`, `en-US`, `EN`) into the ISO 639-1 code the app works in. A code the app does not know is its own name, and an unknown tag comes back lower case.
+- `defaultSource` moves to `subtitles.dart`, beside the cue helpers and the tokenizer: which track to play is a step of the subtitle pipeline, not a fact about a language.
+- `test/languages_test.dart` splits the same way. The table, the names and the RTL set are `test/core/strings/languages_manager_test.dart`; the default-source cases sit with the other subtitle tests. The app's language codes are still the sidecar's and a film's tags are still normalized into them, so no stored profile changes.
