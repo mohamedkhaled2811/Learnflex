@@ -18,6 +18,8 @@ import 'package:learnflex/core/format/clock.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/strings/languages_manager.dart';
 import 'package:learnflex/core/widgets/glass.dart';
+import 'package:learnflex/features/library/presentation/cubit/library_cubit.dart';
+import 'package:learnflex/features/library/presentation/library_screen.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_state.dart';
 import 'package:learnflex/features/profiles/presentation/profile_picker.dart';
@@ -79,26 +81,16 @@ Future<void> main(List<String> args) async {
         BlocProvider(create: (_) => sl<ProfilesCubit>()..load()),
         BlocProvider.value(value: sl<InterfaceLanguageCubit>()),
       ],
-      child: LearnflexApp(
-        initialPath: args.isEmpty ? null : args.first,
-        sidecar: sl<SidecarClient>(),
-        vocabulary: sl<VocabularyRepository>(),
-      ),
+      child: LearnflexApp(initialPath: args.isEmpty ? null : args.first),
     ),
   );
 }
 
 class LearnflexApp extends StatefulWidget {
-  const LearnflexApp({
-    super.key,
-    this.initialPath,
-    required this.sidecar,
-    required this.vocabulary,
-  });
+  const LearnflexApp({super.key, this.initialPath});
 
+  /// A video given on the command line, played at once.
   final String? initialPath;
-  final SidecarClient sidecar;
-  final VocabularyRepository vocabulary;
 
   @override
   State<LearnflexApp> createState() => _LearnflexAppState();
@@ -140,10 +132,9 @@ class _LearnflexAppState extends State<LearnflexApp> {
               ),
             );
           } else {
-            home = PlayerScreen(
-              sidecar: widget.sidecar,
-              vocabulary: widget.vocabulary,
-              initialPath: widget.initialPath,
+            home = BlocProvider(
+              create: (_) => sl<LibraryCubit>(),
+              child: LibraryScreen(initialVideo: widget.initialPath),
             );
           }
           // One choice redraws every line: the cubit picks the locale, and this
