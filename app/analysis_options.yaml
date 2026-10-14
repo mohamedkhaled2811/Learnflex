@@ -1,5 +1,10 @@
 include: package:flutter_lints/flutter.yaml
 
+linter:
+  rules:
+    # Import blocks stay in dart: / package: / relative order, alphabetical in each run.
+    - directives_ordering
+
 analyzer:
   exclude:
     - build/**
