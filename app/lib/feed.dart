@@ -6,6 +6,7 @@ import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/format/clock.dart';
+import 'package:learnflex/core/strings/translations.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 
 import 'subtitles.dart';
@@ -46,10 +47,16 @@ class SeenChip extends StatelessWidget {
         color: ColorManager.muted,
       ),
       label: Text(
-        'Seen again · ${item.term.replaceAll('\n', ' ')} · ${clock(item.cue.start)}',
+        tr(
+          AppStrings.seenAgain,
+          values: {
+            'term': item.term.replaceAll('\n', ' '),
+            'time': clock(item.cue.start),
+          },
+        ),
         style: AppTextStyles.sized(AppFontSize.s13, color: ColorManager.text),
       ),
-      tooltip: 'Replay line',
+      tooltip: tr(AppStrings.replayLine),
       onPressed: onReplay,
       backgroundColor: ColorManager.fill,
       side: BorderSide(color: ColorManager.accentSoft.withValues(alpha: .4)),
@@ -149,7 +156,10 @@ class AskBox extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: AppScale.s8),
             child: InputChip(
-              label: Text('About: $about', overflow: TextOverflow.ellipsis),
+              label: Text(
+                tr(AppStrings.aboutScene, values: {'about': about}),
+                overflow: TextOverflow.ellipsis,
+              ),
               onDeleted: onClearAbout,
             ),
           ),
@@ -178,15 +188,15 @@ class AskBox extends StatelessWidget {
                     AppFontSize.s15,
                     color: ColorManager.white,
                   ),
-                  decoration: const InputDecoration(
-                    hintText: 'Ask anything about this scene',
+                  decoration: InputDecoration(
+                    hintText: tr(AppStrings.askAboutScene),
                     hintStyle: AppTextStyles.muted,
                     border: InputBorder.none,
                   ),
                 ),
               ),
               CtlButton(
-                label: 'Send',
+                label: tr(AppStrings.send),
                 onPressed: busy ? () {} : onSend,
                 background: busy ? ColorManager.muted : ColorManager.accent,
                 child: const Icon(

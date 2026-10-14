@@ -6,6 +6,7 @@ import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/format/clock.dart';
+import 'package:learnflex/core/strings/translations.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:media_kit/media_kit.dart';
 
@@ -142,7 +143,7 @@ class ControlBar extends StatelessWidget {
                 builder: (_, _) {
                   final playing = player.state.playing;
                   return CtlButton(
-                    label: playing ? 'Pause' : 'Play',
+                    label: tr(playing ? AppStrings.pause : AppStrings.play),
                     onPressed: player.playOrPause,
                     child: Icon(
                       playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
@@ -152,7 +153,7 @@ class ControlBar extends StatelessWidget {
                 },
               ),
               CtlButton(
-                label: 'Replay line (R)',
+                label: tr(AppStrings.replayLineKey),
                 onPressed: onReplay,
                 child: const Icon(
                   Icons.replay_rounded,
@@ -160,7 +161,7 @@ class ControlBar extends StatelessWidget {
                 ),
               ),
               CtlButton(
-                label: 'Replay line at 0.75× (S)',
+                label: tr(AppStrings.replaySlowKey),
                 onPressed: onReplaySlow,
                 child: Text(
                   '.75×',
@@ -168,7 +169,7 @@ class ControlBar extends StatelessWidget {
                 ),
               ),
               CtlButton(
-                label: 'Next frame',
+                label: tr(AppStrings.nextFrame),
                 onPressed: onFrameStep,
                 child: const Icon(
                   Icons.skip_next_rounded,
@@ -176,11 +177,13 @@ class ControlBar extends StatelessWidget {
                 ),
               ),
               CtlButton(
-                label: a == null
-                    ? 'Set loop start'
-                    : b == null
-                    ? 'Set loop end'
-                    : 'Clear loop',
+                label: tr(
+                  a == null
+                      ? AppStrings.loopStart
+                      : b == null
+                      ? AppStrings.loopEnd
+                      : AppStrings.loopClear,
+                ),
                 onPressed: onAbLoop,
                 background: a == null ? null : ColorManager.accent,
                 child: Text(
@@ -200,7 +203,7 @@ class ControlBar extends StatelessWidget {
               StreamBuilder(
                 stream: s.rate,
                 builder: (_, _) => PopupMenuButton<double>(
-                  tooltip: 'Speed',
+                  tooltip: tr(AppStrings.speed),
                   initialValue: player.state.rate,
                   onSelected: player.setRate,
                   itemBuilder: (_) => [
@@ -223,9 +226,11 @@ class ControlBar extends StatelessWidget {
                 builder: (_, _) => _Volume(player: player),
               ),
               CtlButton(
-                label: pauseOnUnknown
-                    ? 'Stop pausing on unknown words'
-                    : 'Pause on unknown words',
+                label: tr(
+                  pauseOnUnknown
+                      ? AppStrings.stopPausingOnUnknown
+                      : AppStrings.pauseOnUnknown,
+                ),
                 onPressed: onPauseOnUnknown,
                 background: pauseOnUnknown ? ColorManager.accent : null,
                 child: const Icon(
@@ -234,7 +239,9 @@ class ControlBar extends StatelessWidget {
                 ),
               ),
               CtlButton(
-                label: blur ? 'Show subtitles (B)' : 'Blur subtitles (B)',
+                label: tr(
+                  blur ? AppStrings.showSubtitles : AppStrings.blurSubtitles,
+                ),
                 onPressed: onBlur,
                 background: blur ? ColorManager.accent : null,
                 child: Icon(
@@ -255,7 +262,9 @@ class ControlBar extends StatelessWidget {
                 onNative: onNative,
               ),
               CtlButton(
-                label: fullscreen ? 'Exit fullscreen' : 'Fullscreen',
+                label: tr(
+                  fullscreen ? AppStrings.exitFullscreen : AppStrings.fullscreen,
+                ),
                 onPressed: onFullscreen,
                 child: Icon(
                   fullscreen
@@ -314,15 +323,17 @@ class _TracksMenu extends StatelessWidget {
     final int? n = t.channelscount;
     final channels = switch (n) {
       null => null,
-      1 => 'mono',
-      2 => 'stereo',
+      1 => tr(AppStrings.audioMono),
+      2 => tr(AppStrings.audioStereo),
       6 => '5.1',
       8 => '7.1',
-      _ => '$n ch',
+      _ => tr(AppStrings.channelsShort, values: {'n': n}),
     };
     final parts = <String?>[t.language, t.title, t.codec, channels];
     final text = parts.whereType<String>().where((p) => p.isNotEmpty);
-    return text.isEmpty ? 'Track ${t.id}' : text.join(' · ');
+    return text.isEmpty
+        ? tr(AppStrings.trackLabel, values: {'id': t.id})
+        : text.join(' · ');
   }
 
   static PopupMenuEntry<Object> _header(String text) => PopupMenuItem(
@@ -365,7 +376,7 @@ class _TracksMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CtlButton(
-    label: 'Audio and subtitles',
+    label: tr(AppStrings.audioSubtitles),
     onPressed: () => _open(context),
     child: const Icon(Icons.subtitles_outlined, size: AppSize.controlIconSmall),
   );
@@ -373,8 +384,8 @@ class _TracksMenu extends StatelessWidget {
   List<PopupMenuEntry<Object>> _items(String playing) {
     final audio = player.state.tracks.audio.where(_real);
     return [
-      _header('Audio'),
-      if (audio.isEmpty) _header('No audio tracks'),
+      _header(tr(AppStrings.audio)),
+      if (audio.isEmpty) _header(tr(AppStrings.noAudioTracks)),
       for (final t in audio)
         CheckedPopupMenuItem(
           value: t,
@@ -382,11 +393,11 @@ class _TracksMenu extends StatelessWidget {
           child: Text(_label(t)),
         ),
       const PopupMenuDivider(),
-      _header('Subtitles'),
+      _header(tr(AppStrings.subtitles)),
       CheckedPopupMenuItem(
         value: 'off',
         checked: source == null,
-        child: const Text('Off'),
+        child: Text(tr(AppStrings.off)),
       ),
       for (final s in sources)
         CheckedPopupMenuItem(
@@ -395,22 +406,25 @@ class _TracksMenu extends StatelessWidget {
           checked: sameSource(s, source),
           child: Text(
             s['image'] == true
-                ? '${_sourceLabel(s)} · image-based, can\'t be read'
+                ? tr(
+                    AppStrings.imageSubtitleTrack,
+                    values: {'label': _sourceLabel(s)},
+                  )
                 : _sourceLabel(s),
           ),
         ),
-      const PopupMenuItem(value: 'file', child: Text('Load subtitle file…')),
+      PopupMenuItem(value: 'file', child: Text(tr(AppStrings.loadSubtitleFile))),
       PopupMenuItem(
         value: 'speech',
         enabled: onSpeech != null,
-        child: const Text('Make subtitles from the audio'),
+        child: Text(tr(AppStrings.makeSubtitles)),
       ),
       const PopupMenuDivider(),
-      _header('Second line (L)'),
+      _header(tr(AppStrings.secondLine)),
       CheckedPopupMenuItem(
         value: ('native', null),
         checked: nativeSource == null,
-        child: const Text('Off'),
+        child: Text(tr(AppStrings.off)),
       ),
       for (final s in sources.where((s) => s['image'] != true))
         CheckedPopupMenuItem(
@@ -435,7 +449,7 @@ class _Volume extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         CtlButton(
-          label: volume == 0 ? 'Unmute' : 'Mute',
+          label: tr(volume == 0 ? AppStrings.unmute : AppStrings.mute),
           onPressed: () => player.setVolume(volume == 0 ? 100 : 0),
           child: Icon(
             volume == 0 ? Icons.volume_off_rounded : Icons.volume_up_rounded,
@@ -629,7 +643,7 @@ class _MarkerList extends StatelessWidget {
               ),
             if (terms.length > 8)
               Text(
-                '+${terms.length - 8} more',
+                tr(AppStrings.moreTerms, values: {'n': terms.length - 8}),
                 style: AppTextStyles.mutedAt(AppFontSize.s12),
               ),
             Text(clock(c.first), style: AppTextStyles.mutedAt(AppFontSize.s12)),

@@ -5,6 +5,7 @@ import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/format/clock.dart';
+import 'package:learnflex/core/strings/translations.dart';
 
 import 'subtitles.dart';
 
@@ -101,14 +102,17 @@ class WordCard extends StatelessWidget {
               alignment: AlignmentDirectional.centerStart,
               child: TextButton(
                 onPressed: onRetry,
-                child: const Text('Try again'),
+                child: Text(tr(AppStrings.tryAgain)),
               ),
             ),
           ] else if (c == null) ...[
             const SizedBox(height: AppScale.s12),
             const LinearProgressIndicator(minHeight: AppScale.s2),
             const SizedBox(height: AppScale.s8),
-            Text('Making a card for “$word”…', style: AppTextStyles.muted),
+            Text(
+              tr(AppStrings.makingCard, values: {'word': word}),
+              style: AppTextStyles.muted,
+            ),
           ] else ...[
             nativeText(
               c['translation'] as String?,
@@ -138,7 +142,7 @@ class WordCard extends StatelessWidget {
               TextButton.icon(
                 onPressed: onReplay,
                 icon: const Icon(Icons.replay_rounded, size: AppScale.s18),
-                label: const Text('Replay line'),
+                label: Text(tr(AppStrings.replayLine)),
               ),
               TextButton.icon(
                 onPressed: onAskMore,
@@ -146,7 +150,7 @@ class WordCard extends StatelessWidget {
                   Icons.chat_bubble_outline_rounded,
                   size: AppScale.s18,
                 ),
-                label: const Text('Ask more'),
+                label: Text(tr(AppStrings.askMore)),
               ),
               if (onSave != null)
                 TextButton.icon(
@@ -157,13 +161,13 @@ class WordCard extends StatelessWidget {
                         : Icons.bookmark_add_outlined,
                     size: AppScale.s18,
                   ),
-                  label: Text(saved ? 'Saved' : 'Save'),
+                  label: Text(tr(saved ? AppStrings.saved : AppStrings.save)),
                 ),
               if (onKnown != null)
                 TextButton.icon(
                   onPressed: onKnown,
                   icon: const Icon(Icons.check_rounded, size: AppScale.s18),
-                  label: const Text('I know this'),
+                  label: Text(tr(AppStrings.iKnowThis)),
                 ),
             ],
           ),

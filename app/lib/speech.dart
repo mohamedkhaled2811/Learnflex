@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'core/sidecar/sidecar_client.dart';
+import 'core/strings/translations.dart';
 
 /// Speech-recognition subtitles for one file: started on request, with progress, time left and
 /// cancel. [onDone] gets the new subtitle source ({kind: whisper, …}) to load.
@@ -53,7 +54,7 @@ class Speech extends ChangeNotifier {
         case 'done':
           _finish(e['source']);
         case 'failed':
-          _stop(e['error'] as String? ?? 'Speech recognition failed');
+          _stop(e['error'] as String? ?? tr(AppStrings.speechRecognitionFailed));
         default: // cancelled, or idle: nothing running for this file
           _stop(null);
       }
@@ -75,15 +76,18 @@ class Speech extends ChangeNotifier {
   /// "Recognizing speech… 34% · about 5 min left"
   String get label {
     if (step == 'download') {
-      return 'Downloading the speech model (first time only)…';
+      return tr(AppStrings.speechDownloading);
     }
     final left = secondsLeft;
     final eta = left == null
         ? ''
         : left < 60
-        ? ' · less than a minute left'
-        : ' · about ${(left / 60).round()} min left';
-    return 'Recognizing speech… ${(progress * 100).round()}%$eta';
+        ? tr(AppStrings.speechAlmostDone)
+        : tr(AppStrings.speechMinutesLeft, values: {'minutes': (left / 60).round()});
+    return tr(
+      AppStrings.speechRecognizing,
+      values: {'percent': (progress * 100).round(), 'remaining': eta},
+    );
   }
 
   void cancel() {

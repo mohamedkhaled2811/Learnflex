@@ -16,6 +16,7 @@ import 'package:learnflex/core/di/injection.dart';
 import 'package:learnflex/core/error/failure_mapper.dart';
 import 'package:learnflex/core/format/clock.dart';
 import 'package:learnflex/core/strings/languages_manager.dart';
+import 'package:learnflex/core/strings/translations.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_state.dart';
@@ -244,8 +245,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       // Some damaged files (e.g. truncated) only make mpv warn, then sit at one spot forever.
       if (s.position == lastPosition && !s.buffering && !s.completed) {
         onPlayError(
-          'Playback is stuck at ${clock(s.position)}. '
-          'The file may be damaged or incomplete.',
+          tr(AppStrings.playbackStuck, values: {'time': clock(s.position)}),
         );
       }
       lastPosition = s.position;
@@ -390,7 +390,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       analysis = null;
       source = s;
       cues = [];
-      subtitleStatus = s == null ? null : 'Loading subtitles…';
+      subtitleStatus = s == null ? null : tr(AppStrings.loadingSubtitles);
     });
     if (s == null || mediaId == null) return;
     try {
@@ -400,13 +400,22 @@ class _PlayerScreenState extends State<PlayerScreen> {
         sourceId = id;
         cues = loaded;
         subtitleStatus = loaded.isEmpty
-            ? 'No subtitle lines in this source'
-            : '${loaded.length} subtitle lines';
+            ? tr(AppStrings.noSubtitleLines)
+            : trCount(
+                loaded.length,
+                AppStrings.subtitleLinesOne,
+                AppStrings.subtitleLinesOther,
+              );
       });
       if (loaded.isNotEmpty) startAnalysis(id);
     } catch (e) {
       if (mounted && this.path == path && sameSource(source, s)) {
-        setState(() => subtitleStatus = "Couldn't load subtitles: $e");
+        setState(
+          () => subtitleStatus = tr(
+            AppStrings.couldntLoadSubtitles,
+            values: {'error': e},
+          ),
+        );
       }
     }
   }
@@ -484,7 +493,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (!mounted || s == null) return;
     setState(() {
       if (s.running) subtitleStatus = s.label;
-      if (s.error != null) subtitleStatus = 'Speech recognition: ${s.error}';
+      if (s.error != null) {
+        subtitleStatus = tr(AppStrings.speechError, values: {'error': s.error});
+      }
     });
   }
 
@@ -536,12 +547,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   Future<void> loadSubtitleFile() async {
     final file = await openFile(
-      acceptedTypeGroups: const [
+      acceptedTypeGroups: [
         XTypeGroup(
-          label: 'Subtitles',
-          extensions: ['srt', 'vtt', 'ass', 'ssa', 'sub'],
+          label: tr(AppStrings.subtitles),
+          extensions: const ['srt', 'vtt', 'ass', 'ssa', 'sub'],
         ),
-        XTypeGroup(label: 'All files'),
+        XTypeGroup(label: tr(AppStrings.allFiles)),
       ],
     );
     if (file == null) return;
@@ -616,7 +627,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
     setState(() {
       offset += Duration(milliseconds: ms);
       final v = offset.inMilliseconds;
-      subtitleStatus = 'Subtitle offset ${v > 0 ? '+' : ''}$v ms';
+      subtitleStatus = tr(
+        AppStrings.subtitleOffset,
+        values: {'offset': '${v > 0 ? '+' : ''}$v'},
+      );
     });
     final id = mediaId;
     if (id == null) return;
@@ -749,7 +763,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
       setState(() => card['saved'] = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text("Couldn't save “${item.word}”: ${messageFor(e)}"),
+          content: Text(
+            tr(
+              AppStrings.couldntSaveWord,
+              values: {'word': item.word, 'message': messageFor(e)},
+            ),
+          ),
         ),
       );
     }
@@ -766,7 +785,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
       );
     final line = words.first.cue.text.replaceAll('\n', ' ');
     setState(() {
-      askAbout = '${words.map((w) => w.word).join(' ')} — in “$line”';
+      askAbout = tr(
+        AppStrings.wordInLine,
+        values: {'words': words.map((w) => w.word).join(' '), 'line': line},
+      );
       selectedWords.clear();
     });
     ask();
@@ -790,9 +812,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     });
     try {
       if (id == null) {
-        throw StateError(
-          'The file is still being read; try again in a moment.',
-        );
+        throw StateError(tr(AppStrings.stillReading));
       }
       final sidecar = widget.sidecar;
       final position = player.state.position - offset; // cue time, as on screen
@@ -896,9 +916,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   Future<void> pick() async {
     final file = await openFile(
-      acceptedTypeGroups: const [
-        XTypeGroup(label: 'Video files', extensions: videoExtensions),
-        XTypeGroup(label: 'All files'),
+      acceptedTypeGroups: [
+        XTypeGroup(
+          label: tr(AppStrings.videoFiles),
+          extensions: videoExtensions,
+        ),
+        XTypeGroup(label: tr(AppStrings.allFiles)),
       ],
     );
     if (file != null) open(file.path);
@@ -930,7 +953,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 : Center(
                     child: FilledButton(
                       onPressed: pick,
-                      child: const Text('Open video'),
+                      child: Text(tr(AppStrings.openVideo)),
                     ),
                   ),
           ),
@@ -942,18 +965,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 : inset + AppSize.controlButton + AppScale.s14,
             child: Row(
               children: [
-                const GlassPanel(
+                GlassPanel(
                   radius: AppRadii.control,
                   child: CtlButton(
-                    label: 'Back to library',
-                    child: Icon(Icons.chevron_left_rounded),
+                    label: tr(AppStrings.backToLibrary),
+                    child: const Icon(Icons.chevron_left_rounded),
                   ),
                 ),
                 const SizedBox(width: AppScale.s8),
                 GlassPanel(
                   radius: AppRadii.control,
                   child: CtlButton(
-                    label: 'Settings',
+                    label: tr(AppStrings.settings),
                     onPressed: openSettings,
                     child: const Icon(
                       Icons.tune_rounded,
@@ -965,7 +988,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 GlassPanel(
                   radius: AppRadii.control,
                   child: CtlButton(
-                    label: 'Vocabulary',
+                    label: tr(AppStrings.vocabulary),
                     onPressed: openVocabulary,
                     child: const Icon(
                       Icons.bookmarks_outlined,
@@ -977,7 +1000,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 GlassPanel(
                   radius: AppRadii.control,
                   child: CtlButton(
-                    label: 'Profile: ${learner.name}',
+                    label: tr(
+                      AppStrings.profileLabel,
+                      values: {'name': learner.name},
+                    ),
                     onPressed: switchProfile,
                     child: ProfileAvatar(profile: learner),
                   ),
@@ -989,7 +1015,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        path?.split(RegExp(r'[/\\]')).last ?? 'No file open',
+                        path?.split(RegExp(r'[/\\]')).last ??
+                            tr(AppStrings.noFileOpen),
                         overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.semiBold(
                           size: AppFontSize.s20,
@@ -1023,14 +1050,19 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('Resume from ${clock(resumeAt!)}?'),
+                    Text(
+                      tr(
+                        AppStrings.resumeQuestion,
+                        values: {'time': clock(resumeAt!)},
+                      ),
+                    ),
                     const SizedBox(width: AppScale.s8),
                     TextButton(
                       onPressed: () => answerResume(true),
-                      child: const Text('Resume'),
+                      child: Text(tr(AppStrings.resume)),
                     ),
                     CtlButton(
-                      label: 'Start over',
+                      label: tr(AppStrings.startOver),
                       onPressed: () => answerResume(false),
                       child: const Icon(
                         Icons.close_rounded,
@@ -1100,10 +1132,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
                               Icons.chat_bubble_outline_rounded,
                               size: AppScale.s18,
                             ),
-                            label: const Text('Ask about this'),
+                            label: Text(tr(AppStrings.askAboutThis)),
                           ),
                           CtlButton(
-                            label: 'Clear selection',
+                            label: tr(AppStrings.clearSelection),
                             onPressed: () => setState(selectedWords.clear),
                             child: const Icon(
                               Icons.close_rounded,
@@ -1164,7 +1196,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
               child: GlassPanel(
                 radius: AppRadii.control,
                 child: CtlButton(
-                  label: 'Show panel (T)',
+                  label: tr(AppStrings.showPanel),
                   onPressed: togglePanel,
                   child: const Icon(Icons.chevron_left_rounded),
                 ),
@@ -1183,13 +1215,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     Row(
                       children: [
                         PillTabs(
-                          labels: const ['Feed', 'Cards', 'Chat'],
+                          labels: [
+                            tr(AppStrings.panelFeed),
+                            tr(AppStrings.panelCards),
+                            tr(AppStrings.panelChat),
+                          ],
                           selected: tab,
                           onChanged: (i) => setState(() => tab = i),
                         ),
                         const Spacer(),
                         CtlButton(
-                          label: 'Hide panel (T)',
+                          label: tr(AppStrings.hidePanel),
                           onPressed: togglePanel,
                           child: const Icon(Icons.chevron_right_rounded),
                         ),
@@ -1199,10 +1235,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     Expanded(
                       child: feed.isEmpty
                           ? ListView(
-                              children: const [
+                              children: [
                                 Text(
-                                  'Click a word in the subtitles for its card, '
-                                  'or ask anything below. Shift+click picks several words.',
+                                  tr(AppStrings.selectHint),
                                   style: AppTextStyles.muted,
                                 ),
                               ],
@@ -1244,8 +1279,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                           ),
                                           onAskMore: () {
                                             setState(
-                                              () => askAbout =
-                                                  '${item.card?['term'] ?? item.word} — in “${item.cue.text.replaceAll('\n', ' ')}”',
+                                              () => askAbout = tr(
+                                                AppStrings.wordInLine,
+                                                values: {
+                                                  'words':
+                                                      item.card?['term'] ??
+                                                      item.word,
+                                                  'line': item.cue.text
+                                                      .replaceAll('\n', ' '),
+                                                },
+                                              ),
                                             );
                                             ask();
                                           },
@@ -1301,7 +1344,7 @@ class PlaybackError extends StatelessWidget {
       [s['codec'], if (s['profile'] != null) '(${s['profile']})'].join(' '),
       if (w != null && h != null) '$w×$h',
       s['pix_fmt'],
-      if (ch != null) '$ch ch',
+      if (ch != null) tr(AppStrings.channelsShort, values: {'n': ch}),
       s['language'],
     ].whereType<String>().join(' · ');
   }
@@ -1320,21 +1363,27 @@ class PlaybackError extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              "Can't play this file",
+              tr(AppStrings.cantPlayFile),
               style: AppTextStyles.semiBold(size: AppFontSize.s20),
             ),
             const SizedBox(height: AppScale.s6),
             Text(message, style: muted),
             const SizedBox(height: AppScale.s16),
             if (p == null)
-              const Text('Reading the file…', style: muted)
+              Text(tr(AppStrings.readingFile), style: muted)
             else ...[
-              if (p['container'] != null) Text('Container: ${p['container']}'),
+              if (p['container'] != null)
+                Text(
+                  tr(
+                    AppStrings.containerLabel,
+                    values: {'container': p['container']},
+                  ),
+                ),
               for (final s in streams ?? const []) Text(_stream(s)),
               if (p['error'] != null) ...[
                 const SizedBox(height: AppScale.s8),
                 Text(
-                  'ffprobe: ${p['error']}',
+                  tr(AppStrings.ffprobeLabel, values: {'error': p['error']}),
                   style: muted,
                   maxLines: 4,
                   overflow: TextOverflow.ellipsis,
@@ -1347,12 +1396,12 @@ class PlaybackError extends StatelessWidget {
               children: [
                 TextButton(
                   onPressed: onDismiss,
-                  child: const Text('Keep watching'),
+                  child: Text(tr(AppStrings.keepWatching)),
                 ),
                 const SizedBox(width: AppScale.s8),
                 FilledButton(
                   onPressed: onOpenOther,
-                  child: const Text('Open another file'),
+                  child: Text(tr(AppStrings.openAnotherFile)),
                 ),
               ],
             ),
@@ -1410,7 +1459,7 @@ class _DemoJobState extends State<DemoJob> {
               foregroundColor: ColorManager.text,
               side: const BorderSide(color: ColorManager.muted),
             ),
-            child: const Text('Run demo job'),
+            child: Text(tr(AppStrings.runDemoJob)),
           ),
           if (progress != null) ...[
             const SizedBox(height: AppScale.s8),

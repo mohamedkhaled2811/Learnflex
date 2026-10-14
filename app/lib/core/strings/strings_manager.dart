@@ -46,6 +46,8 @@ abstract final class AppStrings {
   static const audioSubtitles = 'audio_subtitles';
   static const audio = 'audio';
   static const noAudioTracks = 'no_audio_tracks';
+  static const audioMono = 'audio_mono';
+  static const audioStereo = 'audio_stereo';
   static const secondLine = 'second_line';
   static const trackLabel = 'track_label';
   static const imageSubtitleTrack = 'image_subtitle_track';
@@ -59,7 +61,7 @@ abstract final class AppStrings {
   static const backToPlayer = 'back_to_player';
   static const videoFiles = 'video_files';
   static const allFiles = 'all_files';
-  static const subtitleFiles = 'subtitle_files';
+  static const subtitles = 'subtitles';
   static const noFileOpen = 'no_file_open';
   static const loadingSubtitles = 'loading_subtitles';
   static const noSubtitleLines = 'no_subtitle_lines';

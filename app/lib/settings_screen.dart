@@ -6,17 +6,19 @@ import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
+import 'package:learnflex/core/strings/translations.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 
 import 'core/sidecar/sidecar_client.dart';
 
-/// A preset only fills in the base URL (SPEC › LLM provider layer).
-const presets = {
-  'ollama': ('Ollama', 'http://localhost:11434/v1'),
-  'lmstudio': ('LM Studio', 'http://localhost:1234/v1'),
-  'openai': ('OpenAI', 'https://api.openai.com/v1'),
-  'openrouter': ('OpenRouter', 'https://openrouter.ai/api/v1'),
-  'custom': ('Custom', null),
+/// A preset only fills in the base URL (SPEC › LLM provider layer). The name is
+/// the interface's, the id and the URL are not.
+Map<String, (String, String?)> presets() => {
+  'ollama': (tr(AppStrings.presetOllama), 'http://localhost:11434/v1'),
+  'lmstudio': (tr(AppStrings.presetLmStudio), 'http://localhost:1234/v1'),
+  'openai': (tr(AppStrings.presetOpenAi), 'https://api.openai.com/v1'),
+  'openrouter': (tr(AppStrings.presetOpenRouter), 'https://openrouter.ai/api/v1'),
+  'custom': (tr(AppStrings.presetCustom), null),
 };
 
 /// Same rule as the sidecar's `is_remote`: anything not on this machine.
@@ -90,7 +92,9 @@ class _ProviderSettingsState extends State<ProviderSettings> {
   Future<bool> test({String model = ''}) async {
     setState(() {
       busy = true;
-      status = model.isEmpty ? 'Connecting…' : 'Checking $model…';
+      status = model.isEmpty
+          ? tr(AppStrings.connecting)
+          : tr(AppStrings.checkingModel, values: {'model': model});
       hint = null;
     });
     final r = await widget.sidecar.send('POST', '/llm/test', {
@@ -108,8 +112,15 @@ class _ProviderSettingsState extends State<ProviderSettings> {
       status = !ok
           ? r['error'] as String
           : model.isEmpty
-          ? 'Connected · ${models.length} models'
-          : '$model works · JSON mode: ${r['mode']}';
+          ? trCount(
+              models.length,
+              AppStrings.connectedModelsOne,
+              AppStrings.connectedModelsOther,
+            )
+          : tr(
+              AppStrings.modelWorks,
+              values: {'model': model, 'json': r['mode']},
+            );
     });
     return ok;
   }
@@ -144,9 +155,11 @@ class _ProviderSettingsState extends State<ProviderSettings> {
       initialValue: options.contains(value) ? value : null,
       decoration: InputDecoration(labelText: label),
       hint: Text(
-        models.isEmpty
-            ? 'Test the connection to list models'
-            : 'Choose a model',
+        tr(
+          models.isEmpty
+              ? AppStrings.toChooseModel
+              : AppStrings.chooseAModel,
+        ),
       ),
       items: [
         for (final m in options)
@@ -170,7 +183,7 @@ class _ProviderSettingsState extends State<ProviderSettings> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Language model',
+                tr(AppStrings.languageModel),
                 style: AppTextStyles.semiBold(size: AppFontSize.s22),
               ),
               const SizedBox(height: AppScale.s16),
@@ -179,7 +192,7 @@ class _ProviderSettingsState extends State<ProviderSettings> {
                 runSpacing: AppScale.s8,
                 children: [
                   for (final MapEntry(key: id, value: (name, base))
-                      in presets.entries)
+                      in presets().entries)
                     ChoiceChip(
                       label: Text(name),
                       selected: preset == id,
@@ -197,30 +210,30 @@ class _ProviderSettingsState extends State<ProviderSettings> {
               const SizedBox(height: AppScale.s12),
               TextField(
                 controller: url,
-                decoration: const InputDecoration(labelText: 'Base URL'),
+                decoration: InputDecoration(labelText: tr(AppStrings.baseUrl)),
                 onChanged: (_) => preset = 'custom',
               ),
               TextField(
                 controller: key,
                 obscureText: true,
                 decoration: InputDecoration(
-                  labelText: 'API key',
+                  labelText: tr(AppStrings.apiKey),
                   hintText: keySet
-                      ? 'Saved in the system keychain'
-                      : (remote ? '' : 'Not needed for local servers'),
+                      ? tr(AppStrings.savedInKeychain)
+                      : (remote ? '' : tr(AppStrings.notNeededLocally)),
                 ),
               ),
               const SizedBox(height: AppScale.s12),
               _modelPicker(
-                'Analysis model',
+                tr(AppStrings.analysisModel),
                 analysisModel,
                 (m) => analysisModel = m,
               ),
               _modelPicker(
-                'Chat model',
+                tr(AppStrings.chatModel),
                 chatModel,
                 (m) => chatModel = m,
-                emptyLabel: 'Same as analysis',
+                emptyLabel: tr(AppStrings.sameAsAnalysis),
               ),
               if (remote) ...[
                 const SizedBox(height: AppScale.s16),
@@ -230,10 +243,7 @@ class _ProviderSettingsState extends State<ProviderSettings> {
                     color: ColorManager.expression.withValues(alpha: .12),
                     borderRadius: BorderRadius.circular(AppRadii.notice),
                   ),
-                  child: Text(
-                    'Subtitle text and your questions are sent to $host. '
-                    'Video and audio never leave this computer.',
-                  ),
+                  child: Text(tr(AppStrings.privacyNotice, values: {'host': host})),
                 ),
               ],
               if (status != null) ...[
@@ -250,7 +260,7 @@ class _ProviderSettingsState extends State<ProviderSettings> {
                       child: SelectableText(hint!, style: AppTextStyles.mono),
                     ),
                     CtlButton(
-                      label: 'Copy',
+                      label: tr(AppStrings.copy),
                       onPressed: () =>
                           Clipboard.setData(ClipboardData(text: hint!)),
                       child: const Icon(Icons.copy_rounded, size: AppScale.s18),
@@ -263,17 +273,17 @@ class _ProviderSettingsState extends State<ProviderSettings> {
                 children: [
                   TextButton(
                     onPressed: busy ? null : () => test(),
-                    child: const Text('Test connection'),
+                    child: Text(tr(AppStrings.testConnection)),
                   ),
                   const SizedBox(width: AppScale.s8),
                   TextButton(
                     onPressed: () => Navigator.pop(context),
-                    child: const Text('Cancel'),
+                    child: Text(tr(AppStrings.cancel)),
                   ),
                   const SizedBox(width: AppScale.s8),
                   FilledButton(
                     onPressed: busy ? null : save,
-                    child: const Text('Save'),
+                    child: Text(tr(AppStrings.save)),
                   ),
                 ],
               ),
