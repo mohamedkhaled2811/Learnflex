@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 
 import 'color_manager.dart';
+import 'typography_manager.dart';
 
 ThemeData cinemaGlassTheme() {
   final base = ThemeData(
     brightness: Brightness.dark,
-    fontFamily: 'Outfit',
+    fontFamily: FontConstants.primary,
     scaffoldBackgroundColor: ColorManager.bg,
     colorScheme: const ColorScheme.dark(
       primary: ColorManager.accent,

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/typography_manager.dart';
+import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/features/profiles/domain/known_words.dart';
 import 'package:learnflex/languages.dart';
@@ -18,18 +20,21 @@ typedef NewProfile = ({
 InputDecoration boxField() => InputDecoration(
   isDense: true,
   filled: true,
-  fillColor: Colors.white.withValues(alpha: .05),
-  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+  fillColor: ColorManager.fillSoft,
+  contentPadding: const EdgeInsets.symmetric(
+    horizontal: AppScale.s12,
+    vertical: AppScale.s9,
+  ),
   border: OutlineInputBorder(
-    borderRadius: BorderRadius.circular(12),
+    borderRadius: BorderRadius.circular(AppRadii.notice),
     borderSide: const BorderSide(color: ColorManager.glassBorder),
   ),
   enabledBorder: OutlineInputBorder(
-    borderRadius: BorderRadius.circular(12),
+    borderRadius: BorderRadius.circular(AppRadii.notice),
     borderSide: const BorderSide(color: ColorManager.glassBorder),
   ),
   focusedBorder: OutlineInputBorder(
-    borderRadius: BorderRadius.circular(12),
+    borderRadius: BorderRadius.circular(AppRadii.notice),
     borderSide: const BorderSide(color: ColorManager.accentSoft),
   ),
 );
@@ -46,9 +51,12 @@ class _Field extends StatelessWidget {
     children: [
       Text(
         label,
-        style: const TextStyle(fontSize: 13, color: ColorManager.muted),
+        style: const TextStyle(
+          fontSize: AppFontSize.s13,
+          color: ColorManager.muted,
+        ),
       ),
-      const SizedBox(height: 6),
+      const SizedBox(height: AppScale.s6),
       child,
     ],
   );
@@ -102,7 +110,7 @@ class _NewProfileFormState extends State<NewProfileForm> {
             child: Text(
               value,
               overflow: TextOverflow.ellipsis,
-              style: AppText.arabic.copyWith(fontSize: 15),
+              style: AppText.arabic.copyWith(fontSize: AppFontSize.s15),
             ),
           ),
       ],
@@ -116,29 +124,32 @@ class _NewProfileFormState extends State<NewProfileForm> {
     final ready =
         name.text.trim().isNotEmpty && targetLang != nativeLang && !widget.busy;
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 460),
+      constraints: const BoxConstraints(maxWidth: AppScale.s460),
       child: GlassPanel(
-        padding: const EdgeInsets.all(22),
+        padding: const EdgeInsets.all(AppScale.s22),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Text(
               'New profile',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+              style: TextStyle(
+                fontSize: AppFontSize.s17,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: AppScale.s14),
             _Field(
               'Name',
               TextField(
                 controller: name,
                 autofocus: true,
-                style: const TextStyle(fontSize: 15),
+                style: const TextStyle(fontSize: AppFontSize.s15),
                 decoration: boxField(),
                 onChanged: (_) => setState(() {}),
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: AppScale.s14),
             Row(
               children: [
                 Expanded(
@@ -148,7 +159,7 @@ class _NewProfileFormState extends State<NewProfileForm> {
                     (v) => targetLang = v,
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppScale.s12),
                 Expanded(
                   child: _language(
                     'Explain in',
@@ -160,26 +171,26 @@ class _NewProfileFormState extends State<NewProfileForm> {
             ),
             if (targetLang == nativeLang)
               const Padding(
-                padding: EdgeInsets.only(top: 6),
+                padding: EdgeInsets.only(top: AppScale.s6),
                 child: Text(
                   'Pick two different languages.',
                   style: TextStyle(
                     color: ColorManager.expression,
-                    fontSize: 13,
+                    fontSize: AppFontSize.s13,
                   ),
                 ),
               ),
-            const SizedBox(height: 14),
+            const SizedBox(height: AppScale.s14),
             _Field(
               'My level',
               Wrap(
-                spacing: 6,
-                runSpacing: 6,
+                spacing: AppScale.s6,
+                runSpacing: AppScale.s6,
                 children: [
                   for (final l in knownWordsByLevel.keys)
                     FilterPill(
                       l,
-                      height: 30,
+                      height: AppScale.s30,
                       on: level == l,
                       onTap: () => setState(() => level = l),
                     ),
@@ -187,7 +198,7 @@ class _NewProfileFormState extends State<NewProfileForm> {
               ),
             ),
             if (n > 0) ...[
-              const SizedBox(height: 14),
+              const SizedBox(height: AppScale.s14),
               _Bootstrap(
                 count: n,
                 lang: languageName(targetLang),
@@ -195,7 +206,7 @@ class _NewProfileFormState extends State<NewProfileForm> {
                 onChanged: (v) => setState(() => markCommon = v),
               ),
             ],
-            const SizedBox(height: 14),
+            const SizedBox(height: AppScale.s14),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
@@ -204,7 +215,7 @@ class _NewProfileFormState extends State<NewProfileForm> {
                   ghost: true,
                   onPressed: widget.onCancel,
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: AppScale.s10),
                 PillButton(
                   label: widget.busy ? 'Creating…' : 'Create profile',
                   onPressed: ready
@@ -242,7 +253,7 @@ class _Bootstrap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shape = BorderRadius.circular(12);
+    final shape = BorderRadius.circular(AppRadii.notice);
     final digits = '$count'.replaceAllMapped(
       RegExp(r'\B(?=(\d{3})+$)'),
       (_) => ',',
@@ -256,32 +267,39 @@ class _Bootstrap extends StatelessWidget {
           borderRadius: shape,
           onTap: () => onChanged(!checked),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppScale.s12,
+              vertical: AppScale.s10,
+            ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
-                  width: 18,
-                  height: 18,
-                  margin: const EdgeInsets.only(top: 2),
+                  width: AppScale.s18,
+                  height: AppScale.s18,
+                  margin: const EdgeInsets.only(top: AppScale.s2),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: checked ? ColorManager.accent : Colors.transparent,
-                    borderRadius: BorderRadius.circular(5),
+                    borderRadius: BorderRadius.circular(AppRadii.checkbox),
                     border: checked
                         ? null
                         : Border.all(color: ColorManager.muted),
                   ),
                   child: checked
-                      ? const Icon(Icons.check, size: 13, color: Colors.white)
+                      ? const Icon(
+                          Icons.check,
+                          size: AppScale.s13,
+                          color: ColorManager.white,
+                        )
                       : null,
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: AppScale.s10),
                 Expanded(
                   child: Text.rich(
                     TextSpan(
                       style: const TextStyle(
-                        fontSize: 13.5,
+                        fontSize: AppFontSize.s13_5,
                         color: ColorManager.muted,
                       ),
                       children: [

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/typography_manager.dart';
 
 /// The sentence with [term] drawn in the expression color.
 class HighlightedLine extends StatelessWidget {
@@ -7,7 +8,7 @@ class HighlightedLine extends StatelessWidget {
     super.key,
     required this.sentence,
     required this.term,
-    this.style = const TextStyle(fontSize: 17),
+    this.style = const TextStyle(fontSize: AppFontSize.s17),
     this.textAlign = TextAlign.start,
   });
 

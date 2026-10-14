@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/radii_manager.dart';
+import 'package:learnflex/core/design/sizing_manager.dart';
+import 'package:learnflex/core/design/typography_manager.dart';
+import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 
 import 'core/sidecar/sidecar_client.dart';
@@ -25,7 +29,7 @@ Future<void> showProviderSettings(
   SidecarClient sidecar,
 ) => showDialog(
   context: context,
-  barrierColor: Colors.black54,
+  barrierColor: ColorManager.scrimBarrier,
   builder: (_) => Dialog(
     backgroundColor: Colors.transparent,
     child: ProviderSettings(sidecar: sidecar),
@@ -156,9 +160,9 @@ class _ProviderSettingsState extends State<ProviderSettings> {
     final remote = isRemote(url.text.trim());
     final host = Uri.tryParse(url.text.trim())?.host ?? '';
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 560),
+      constraints: const BoxConstraints(maxWidth: AppSize.dialogMaxWidth),
       child: GlassPanel(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(AppScale.s24),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -166,12 +170,15 @@ class _ProviderSettingsState extends State<ProviderSettings> {
             children: [
               const Text(
                 'Language model',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  fontSize: AppFontSize.s22,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppScale.s16),
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: AppScale.s8,
+                runSpacing: AppScale.s8,
                 children: [
                   for (final MapEntry(key: id, value: (name, base))
                       in presets.entries)
@@ -189,7 +196,7 @@ class _ProviderSettingsState extends State<ProviderSettings> {
                     ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppScale.s12),
               TextField(
                 controller: url,
                 decoration: const InputDecoration(labelText: 'Base URL'),
@@ -205,7 +212,7 @@ class _ProviderSettingsState extends State<ProviderSettings> {
                       : (remote ? '' : 'Not needed for local servers'),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppScale.s12),
               _modelPicker(
                 'Analysis model',
                 analysisModel,
@@ -218,12 +225,12 @@ class _ProviderSettingsState extends State<ProviderSettings> {
                 emptyLabel: 'Same as analysis',
               ),
               if (remote) ...[
-                const SizedBox(height: 16),
+                const SizedBox(height: AppScale.s16),
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(AppScale.s12),
                   decoration: BoxDecoration(
                     color: ColorManager.expression.withValues(alpha: .12),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(AppRadii.notice),
                   ),
                   child: Text(
                     'Subtitle text and your questions are sent to $host. '
@@ -232,11 +239,11 @@ class _ProviderSettingsState extends State<ProviderSettings> {
                 ),
               ],
               if (status != null) ...[
-                const SizedBox(height: 16),
+                const SizedBox(height: AppScale.s16),
                 Text(
                   status!,
                   style: TextStyle(
-                    color: failed ? Colors.redAccent : ColorManager.muted,
+                    color: failed ? ColorManager.error : ColorManager.muted,
                   ),
                 ),
               ],
@@ -246,18 +253,18 @@ class _ProviderSettingsState extends State<ProviderSettings> {
                     Expanded(
                       child: SelectableText(
                         hint!,
-                        style: const TextStyle(fontFamily: 'monospace'),
+                        style: const TextStyle(fontFamily: FontConstants.mono),
                       ),
                     ),
                     CtlButton(
                       label: 'Copy',
                       onPressed: () =>
                           Clipboard.setData(ClipboardData(text: hint!)),
-                      child: const Icon(Icons.copy_rounded, size: 18),
+                      child: const Icon(Icons.copy_rounded, size: AppScale.s18),
                     ),
                   ],
                 ),
-              const SizedBox(height: 20),
+              const SizedBox(height: AppScale.s20),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
@@ -265,12 +272,12 @@ class _ProviderSettingsState extends State<ProviderSettings> {
                     onPressed: busy ? null : () => test(),
                     child: const Text('Test connection'),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppScale.s8),
                   TextButton(
                     onPressed: () => Navigator.pop(context),
                     child: const Text('Cancel'),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppScale.s8),
                   FilledButton(
                     onPressed: busy ? null : save,
                     child: const Text('Save'),

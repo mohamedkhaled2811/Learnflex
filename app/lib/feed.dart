@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/radii_manager.dart';
+import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/typography_manager.dart';
+import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/format/clock.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 
@@ -38,16 +41,19 @@ class SeenChip extends StatelessWidget {
     child: ActionChip(
       avatar: const Icon(
         Icons.history_rounded,
-        size: 16,
+        size: AppScale.s16,
         color: ColorManager.muted,
       ),
       label: Text(
         'Seen again · ${item.term.replaceAll('\n', ' ')} · ${clock(item.cue.start)}',
-        style: const TextStyle(fontSize: 13, color: ColorManager.text),
+        style: const TextStyle(
+          fontSize: AppFontSize.s13,
+          color: ColorManager.text,
+        ),
       ),
       tooltip: 'Replay line',
       onPressed: onReplay,
-      backgroundColor: Colors.white.withValues(alpha: .06),
+      backgroundColor: ColorManager.fill,
       side: BorderSide(color: ColorManager.accentSoft.withValues(alpha: .4)),
       shape: const StadiumBorder(),
     ),
@@ -73,18 +79,27 @@ class ChatBubble extends StatelessWidget {
     final mine = item.role == 'user';
     final rtl = isRtlText(item.text);
     final style = rtl
-        ? AppText.arabic.copyWith(fontSize: 17, height: 1.55)
-        : const TextStyle(fontSize: 15, height: 1.4);
+        ? AppText.arabic.copyWith(
+            fontSize: AppFontSize.s17,
+            height: AppLineHeight.loose,
+          )
+        : const TextStyle(
+            fontSize: AppFontSize.s15,
+            height: AppLineHeight.base,
+          );
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 340),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        constraints: const BoxConstraints(maxWidth: AppSize.chatBubbleMaxWidth),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppScale.s14,
+          vertical: AppScale.s10,
+        ),
         decoration: BoxDecoration(
           color: mine
               ? ColorManager.accent.withValues(alpha: .35)
-              : Colors.white.withValues(alpha: .06),
-          borderRadius: BorderRadius.circular(18),
+              : ColorManager.fill,
+          borderRadius: BorderRadius.circular(AppRadii.bubble),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -92,7 +107,10 @@ class ChatBubble extends StatelessWidget {
             if (item.text.isEmpty && item.streaming)
               const Text(
                 '…',
-                style: TextStyle(color: ColorManager.muted, fontSize: 18),
+                style: TextStyle(
+                  color: ColorManager.muted,
+                  fontSize: AppFontSize.s18,
+                ),
               )
             else
               SelectableText(
@@ -102,10 +120,10 @@ class ChatBubble extends StatelessWidget {
               ),
             if (item.error != null)
               Padding(
-                padding: const EdgeInsets.only(top: 6),
+                padding: const EdgeInsets.only(top: AppScale.s6),
                 child: Text(
                   item.error!,
-                  style: const TextStyle(color: Colors.redAccent),
+                  style: const TextStyle(color: ColorManager.error),
                 ),
               ),
           ],
@@ -143,17 +161,22 @@ class AskBox extends StatelessWidget {
       children: [
         if (about != null)
           Padding(
-            padding: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.only(bottom: AppScale.s8),
             child: InputChip(
               label: Text('About: $about', overflow: TextOverflow.ellipsis),
               onDeleted: onClearAbout,
             ),
           ),
         Container(
-          padding: const EdgeInsets.fromLTRB(18, 4, 4, 4),
+          padding: const EdgeInsets.fromLTRB(
+            AppScale.s18,
+            AppScale.s4,
+            AppScale.s4,
+            AppScale.s4,
+          ),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: .07),
-            borderRadius: BorderRadius.circular(999),
+            color: ColorManager.fillStrong,
+            borderRadius: BorderRadius.circular(AppRadii.pill),
           ),
           child: Row(
             children: [
@@ -165,7 +188,10 @@ class AskBox extends StatelessWidget {
                     onSend();
                     focusNode.requestFocus(); // Enter unfocuses; stay for the follow-up
                   },
-                  style: const TextStyle(fontSize: 15, color: Colors.white),
+                  style: const TextStyle(
+                    fontSize: AppFontSize.s15,
+                    color: ColorManager.white,
+                  ),
                   decoration: const InputDecoration(
                     hintText: 'Ask anything about this scene',
                     hintStyle: TextStyle(color: ColorManager.muted),
@@ -179,8 +205,8 @@ class AskBox extends StatelessWidget {
                 background: busy ? ColorManager.muted : ColorManager.accent,
                 child: const Icon(
                   Icons.arrow_forward_rounded,
-                  size: 18,
-                  color: Colors.white,
+                  size: AppScale.s18,
+                  color: ColorManager.white,
                 ),
               ),
             ],

@@ -17,6 +17,10 @@ abstract final class AppRadii {
   static const subtitle = AppScale.s14;
   static const notice = AppScale.s12;
 
+  // Small boxes
+  static const note = AppScale.s10;
+  static const checkbox = AppScale.s5;
+
   // Painted timeline track
   static const track = AppScale.s2;
 }

@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/typography_manager.dart';
+import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/widgets/clip_view.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/features/vocabulary/domain/entities/vocab_entry.dart';
@@ -7,13 +10,13 @@ import 'package:learnflex/features/vocabulary/domain/entities/vocab_entry.dart';
 Future<void> showClipDialog(BuildContext context, VocabEntry entry) =>
     showDialog(
       context: context,
-      barrierColor: Colors.black54,
+      barrierColor: ColorManager.scrimBarrier,
       builder: (context) => Dialog(
         backgroundColor: Colors.transparent,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
+          constraints: const BoxConstraints(maxWidth: AppScale.s640),
           child: GlassPanel(
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.all(AppScale.s18),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -24,7 +27,7 @@ Future<void> showClipDialog(BuildContext context, VocabEntry entry) =>
                       child: Text(
                         entry.term,
                         style: const TextStyle(
-                          fontSize: 18,
+                          fontSize: AppFontSize.s18,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -32,11 +35,14 @@ Future<void> showClipDialog(BuildContext context, VocabEntry entry) =>
                     CtlButton(
                       label: 'Close',
                       onPressed: () => Navigator.pop(context),
-                      child: const Icon(Icons.close_rounded, size: 18),
+                      child: const Icon(
+                        Icons.close_rounded,
+                        size: AppScale.s18,
+                      ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: AppScale.s10),
                 ClipView(
                   path: entry.mediaPath ?? '',
                   from: entry.clipFrom,

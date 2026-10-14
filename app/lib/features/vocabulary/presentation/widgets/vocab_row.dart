@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/radii_manager.dart';
+import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/typography_manager.dart';
+import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/format/clock.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/core/widgets/highlighted_line.dart';
@@ -37,55 +40,64 @@ class VocabRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Wrap(
-          spacing: 10,
-          runSpacing: 4,
+          spacing: AppScale.s10,
+          runSpacing: AppScale.s4,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text(
               e.term,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+              style: const TextStyle(
+                fontSize: AppFontSize.s18,
+                fontWeight: FontWeight.w600,
+              ),
             ),
             if (e.ipa case final String ipa when ipa.isNotEmpty)
-              Text(ipa, style: muted.copyWith(fontSize: 13.5)),
+              Text(ipa, style: muted.copyWith(fontSize: AppFontSize.s13_5)),
             Tag(kindLabel(e.kind), color: kindFg, fill: kindBg),
             Tag(e.status, color: statusFg, fill: statusBg),
           ],
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: AppScale.s6),
         Text(
           e.translation,
           textDirection: dir,
           style: AppText.arabic.copyWith(
-            fontSize: 17,
+            fontSize: AppFontSize.s17,
             color: ColorManager.translation,
           ),
         ),
         if (e.explanation.isNotEmpty) ...[
-          const SizedBox(height: 6),
+          const SizedBox(height: AppScale.s6),
           Text(
             e.explanation,
             textDirection: dir,
             style: AppText.arabic.copyWith(
-              fontSize: 14.5,
+              fontSize: AppFontSize.s14_5,
               color: ColorManager.muted,
             ),
           ),
         ],
-        const SizedBox(height: 6),
+        const SizedBox(height: AppScale.s6),
         Container(
-          padding: const EdgeInsetsDirectional.only(start: 12),
+          padding: const EdgeInsetsDirectional.only(start: AppScale.s12),
           decoration: const BoxDecoration(
             border: BorderDirectional(
-              start: BorderSide(color: ColorManager.glassBorder, width: 2),
+              start: BorderSide(
+                color: ColorManager.glassBorder,
+                width: AppScale.s2,
+              ),
             ),
           ),
           child: HighlightedLine(
             sentence: '"${e.sentence}"',
             term: e.term,
-            style: const TextStyle(fontSize: 14.5, fontStyle: FontStyle.italic),
+            style: const TextStyle(
+              fontSize: AppFontSize.s14_5,
+              fontStyle: FontStyle.italic,
+            ),
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: AppScale.s6),
         Text(
           [
             e.mediaTitle ?? 'Unknown film',
@@ -93,19 +105,25 @@ class VocabRow extends StatelessWidget {
             'saved ${savedOn(e.savedAt)}',
           ].join(' · '),
           style: muted.copyWith(
-            fontSize: 13,
+            fontSize: AppFontSize.s13,
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
         if (e.notes case final String notes when notes.isNotEmpty) ...[
-          const SizedBox(height: 6),
+          const SizedBox(height: AppScale.s6),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: .04),
-              borderRadius: BorderRadius.circular(10),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppScale.s10,
+              vertical: AppScale.s6,
             ),
-            child: Text('Note: $notes', style: const TextStyle(fontSize: 13)),
+            decoration: BoxDecoration(
+              color: ColorManager.fillFaint,
+              borderRadius: BorderRadius.circular(AppRadii.note),
+            ),
+            child: Text(
+              'Note: $notes',
+              style: const TextStyle(fontSize: AppFontSize.s13),
+            ),
           ),
         ],
       ],
@@ -127,7 +145,10 @@ class VocabRow extends StatelessWidget {
         ),
         const Text(
           'Shows text only',
-          style: TextStyle(fontSize: 12, color: ColorManager.expression),
+          style: TextStyle(
+            fontSize: AppFontSize.s12,
+            color: ColorManager.expression,
+          ),
         ),
       ],
       ActionPill(
@@ -143,22 +164,25 @@ class VocabRow extends StatelessWidget {
       ),
     ];
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppScale.s20,
+        vertical: AppScale.s18,
+      ),
       decoration: BoxDecoration(
         border: last
             ? null
             : const Border(bottom: BorderSide(color: ColorManager.glassBorder)),
       ),
       child: LayoutBuilder(
-        builder: (context, box) => box.maxWidth < 560
+        builder: (context, box) => box.maxWidth < AppSize.breakpoint
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   details,
-                  const SizedBox(height: 10),
+                  const SizedBox(height: AppScale.s10),
                   Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                    spacing: AppScale.s8,
+                    runSpacing: AppScale.s8,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: actions,
                   ),
@@ -168,12 +192,12 @@ class VocabRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(child: details),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: AppScale.s16),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       for (final (i, a) in actions.indexed) ...[
-                        if (i > 0) const SizedBox(height: 8),
+                        if (i > 0) const SizedBox(height: AppScale.s8),
                         a,
                       ],
                     ],

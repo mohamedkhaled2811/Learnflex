@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/typography_manager.dart';
+import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/features/profiles/domain/entities/profile.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_state.dart';
@@ -47,20 +48,27 @@ class _ProfilePickerState extends State<ProfilePicker> {
       children: [
         const Text(
           "Who's watching?",
-          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w500),
+          style: TextStyle(
+            fontSize: AppFontSize.s24,
+            fontWeight: FontWeight.w500,
+          ),
         ),
-        const SizedBox(height: 28),
+        const SizedBox(height: AppScale.s28),
         Wrap(
           alignment: WrapAlignment.center,
-          spacing: 18,
-          runSpacing: 18,
+          spacing: AppScale.s18,
+          runSpacing: AppScale.s18,
           children: [
             for (final p in state.all)
               _Tile(
                 selected: p.id == state.activeId,
                 autofocus: p.id == state.activeId,
                 onTap: state.busy ? null : () => pick(p),
-                avatar: ProfileAvatar(profile: p, radius: 32, fontSize: 24),
+                avatar: ProfileAvatar(
+                  profile: p,
+                  radius: AppScale.s32,
+                  fontSize: AppFontSize.s24,
+                ),
                 children: [
                   Text(
                     p.name,
@@ -71,25 +79,25 @@ class _ProfilePickerState extends State<ProfilePicker> {
                     '${languageName(p.targetLang)} → ${languageName(p.nativeLang)}',
                     overflow: TextOverflow.ellipsis,
                     style: AppText.arabic.copyWith(
-                      fontSize: 13,
+                      fontSize: AppFontSize.s13,
                       color: ColorManager.muted,
                     ),
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 2,
+                      horizontal: AppScale.s10,
+                      vertical: AppScale.s2,
                     ),
                     decoration: BoxDecoration(
                       color: ColorManager.accent.withValues(alpha: .22),
-                      borderRadius: BorderRadius.circular(999),
+                      borderRadius: BorderRadius.circular(AppRadii.pill),
                     ),
                     child: Text(
                       p.level,
                       style: const TextStyle(
-                        fontSize: 11.5,
+                        fontSize: AppFontSize.s11_5,
                         fontWeight: FontWeight.w600,
-                        letterSpacing: .7,
+                        letterSpacing: AppLetterSpacing.level,
                         color: ColorManager.accentSoft,
                       ),
                     ),
@@ -114,7 +122,7 @@ class _ProfilePickerState extends State<ProfilePicker> {
           ],
         ),
         if (adding) ...[
-          const SizedBox(height: 28),
+          const SizedBox(height: AppScale.s28),
           NewProfileForm(
             busy: state.busy,
             onCancel: () => setState(() => adding = false),
@@ -131,8 +139,8 @@ class _ProfilePickerState extends State<ProfilePicker> {
           ),
         ],
         if (state.error case final String error) ...[
-          const SizedBox(height: 16),
-          Text(error, style: const TextStyle(color: Colors.redAccent)),
+          const SizedBox(height: AppScale.s16),
+          Text(error, style: const TextStyle(color: ColorManager.error)),
         ],
       ],
     ),
@@ -145,17 +153,14 @@ class _AddAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    width: 64,
-    height: 64,
+    width: AppScale.s64,
+    height: AppScale.s64,
     alignment: Alignment.center,
-    decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: .06),
-      shape: BoxShape.circle,
-    ),
+    decoration: BoxDecoration(color: ColorManager.fill, shape: BoxShape.circle),
     child: const Text(
       '+',
       style: TextStyle(
-        fontSize: 32,
+        fontSize: AppFontSize.s32,
         fontWeight: FontWeight.w300,
         color: ColorManager.muted,
       ),
@@ -185,17 +190,25 @@ class _Tile extends StatelessWidget {
   Widget build(BuildContext context) {
     final shape = BorderRadius.circular(AppRadii.panel);
     final content = Padding(
-      padding: const EdgeInsets.fromLTRB(14, 20, 14, 16),
+      padding: const EdgeInsets.fromLTRB(
+        AppScale.s14,
+        AppScale.s20,
+        AppScale.s14,
+        AppScale.s16,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           avatar,
-          for (final c in children) ...[const SizedBox(height: 10), c],
+          for (final c in children) ...[
+            const SizedBox(height: AppScale.s10),
+            c,
+          ],
         ],
       ),
     );
     return SizedBox(
-      width: 150,
+      width: AppScale.s150,
       child: ClipRRect(
         borderRadius: shape,
         child: BackdropFilter(
@@ -213,7 +226,7 @@ class _Tile extends StatelessWidget {
                       color: selected
                           ? ColorManager.accent
                           : ColorManager.glassBorder,
-                      width: selected ? 2 : 1,
+                      width: selected ? AppScale.s2 : AppScale.s1,
                     ),
                   ),
             borderRadius: dashed ? shape : null,
@@ -244,10 +257,8 @@ class _DashedBorder extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1
-      ..color = selected
-          ? ColorManager.accent
-          : Colors.white.withValues(alpha: .25);
+      ..strokeWidth = AppScale.s1
+      ..color = selected ? ColorManager.accent : ColorManager.dashedBorder;
     final outline = Path()
       ..addRRect(
         RRect.fromRectAndRadius(
@@ -270,7 +281,7 @@ class _DashedBorder extends CustomPainter {
 /// dismissed.
 Future<Profile?> showProfilePicker(BuildContext context) => showDialog<Profile>(
   context: context,
-  barrierColor: Colors.black87,
+  barrierColor: ColorManager.scrimModal,
   builder: (context) => Dialog(
     backgroundColor: Colors.transparent,
     child: SingleChildScrollView(

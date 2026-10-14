@@ -50,15 +50,12 @@ String kindLabel(String kind) => kind.replaceAll('_', ' ');
 
 /// The foreground and fill colors of the tag for [status].
 (Color, Color) statusColors(String status) => switch (status) {
-  'known' => (
-    const Color(0xFF6FD391),
-    ColorManager.good.withValues(alpha: .18),
-  ),
+  'known' => (ColorManager.known, ColorManager.good.withValues(alpha: .18)),
   'learning' => (
     ColorManager.expression,
     ColorManager.expression.withValues(alpha: .16),
   ),
-  _ => (ColorManager.muted, Colors.white.withValues(alpha: .08)),
+  _ => (ColorManager.muted, ColorManager.fillMax),
 };
 
 /// The day and month an entry was saved: "3 Oct".

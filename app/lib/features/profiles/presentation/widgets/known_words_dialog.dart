@@ -2,6 +2,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/di/injection.dart';
 import 'package:learnflex/features/profiles/domain/known_words.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/known_words_cubit.dart';
@@ -62,7 +63,7 @@ class _KnownWordsDialogState extends State<KnownWordsDialog> {
       return AlertDialog(
         title: const Text('Import known words'),
         content: SizedBox(
-          width: 460,
+          width: AppScale.s460,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -72,7 +73,7 @@ class _KnownWordsDialogState extends State<KnownWordsDialog> {
                 'learning keep that status.',
                 style: TextStyle(color: ColorManager.muted),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppScale.s12),
               TextField(
                 controller: text,
                 minLines: 5,
@@ -85,12 +86,15 @@ class _KnownWordsDialogState extends State<KnownWordsDialog> {
                   hintText: 'Paste words, one per line or separated by commas',
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppScale.s8),
               Row(
                 children: [
                   TextButton.icon(
                     onPressed: state.busy ? null : chooseFile,
-                    icon: const Icon(Icons.upload_file_rounded, size: 18),
+                    icon: const Icon(
+                      Icons.upload_file_rounded,
+                      size: AppScale.s18,
+                    ),
                     label: const Text('Choose a CSV or text file…'),
                   ),
                   const Spacer(),
@@ -101,7 +105,7 @@ class _KnownWordsDialogState extends State<KnownWordsDialog> {
                 ],
               ),
               if (state.error case final String error)
-                Text(error, style: const TextStyle(color: Colors.redAccent)),
+                Text(error, style: const TextStyle(color: ColorManager.error)),
             ],
           ),
         ),

@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/typography_manager.dart';
+import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/widgets/clip_view.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/features/review/presentation/cubit/review_cubit.dart';
@@ -61,9 +63,11 @@ class _ReviewScreenState extends State<ReviewScreen> {
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.all(AppSize.inset),
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 560),
+                    constraints: const BoxConstraints(
+                      maxWidth: AppSize.dialogMaxWidth,
+                    ),
                     child: GlassPanel(
-                      padding: const EdgeInsets.all(26),
+                      padding: const EdgeInsets.all(AppScale.s26),
                       child: BlocBuilder<ReviewCubit, ReviewState>(
                         builder: (context, state) => _card(state),
                       ),
@@ -75,7 +79,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                 top: AppSize.inset,
                 left: AppSize.inset,
                 child: GlassPanel(
-                  radius: 22,
+                  radius: AppRadii.control,
                   child: CtlButton(
                     label: 'Back to vocabulary',
                     onPressed: () => Navigator.pop(context),
@@ -94,12 +98,12 @@ class _ReviewScreenState extends State<ReviewScreen> {
     final e = state.current;
     final dir = widget.nativeRtl ? TextDirection.rtl : TextDirection.ltr;
     if (state.loading) {
-      return const LinearProgressIndicator(minHeight: 2);
+      return const LinearProgressIndicator(minHeight: AppScale.s2);
     }
     if (state.error case final String error) {
       return Text(
         "Couldn't load the review: $error",
-        style: const TextStyle(color: Colors.redAccent),
+        style: const TextStyle(color: ColorManager.error),
       );
     }
     if (e == null) return _Done(reviewed: state.done);
@@ -112,7 +116,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
             'Review · ${state.done + 1} of ${state.done + state.entries.length}',
           ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: AppScale.s18),
         ClipView(
           key: ValueKey(e.id),
           path: e.mediaPath ?? '',
@@ -122,7 +126,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
           sentence: e.sentence,
           term: e.term,
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: AppScale.s18),
         if (!state.revealed)
           Center(
             child: PillButton(
@@ -134,39 +138,45 @@ class _ReviewScreenState extends State<ReviewScreen> {
           Text(
             e.term,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
+            style: const TextStyle(
+              fontSize: AppFontSize.s22,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           if (e.ipa case final String ipa when ipa.isNotEmpty)
             Text(
               ipa,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: ColorManager.muted, fontSize: 13.5),
+              style: const TextStyle(
+                color: ColorManager.muted,
+                fontSize: AppFontSize.s13_5,
+              ),
             ),
-          const SizedBox(height: 4),
+          const SizedBox(height: AppScale.s4),
           Text(
             e.translation,
             textAlign: TextAlign.center,
             textDirection: dir,
             style: AppText.arabic.copyWith(
-              fontSize: 17,
+              fontSize: AppFontSize.s17,
               color: ColorManager.translation,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: AppScale.s4),
           Text(
             e.explanation,
             textAlign: TextAlign.center,
             textDirection: dir,
             style: AppText.arabic.copyWith(
-              fontSize: 14.5,
+              fontSize: AppFontSize.s14_5,
               color: ColorManager.muted,
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: AppScale.s18),
           Row(
             children: [
               for (final (i, g) in grades.indexed) ...[
-                if (i > 0) const SizedBox(width: 8),
+                if (i > 0) const SizedBox(width: AppScale.s8),
                 Expanded(
                   child: _GradeButton(
                     label: g.label,
@@ -181,11 +191,14 @@ class _ReviewScreenState extends State<ReviewScreen> {
               ],
             ],
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: AppScale.s18),
           const Text(
             'Intervals come from FSRS: each word gets its own.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: ColorManager.muted, fontSize: 12.5),
+            style: TextStyle(
+              color: ColorManager.muted,
+              fontSize: AppFontSize.s12_5,
+            ),
           ),
         ],
       ],
@@ -208,9 +221,9 @@ class _GradeButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shape = BorderRadius.circular(14);
+    final shape = BorderRadius.circular(AppRadii.subtitle);
     return Material(
-      color: Colors.white.withValues(alpha: .04),
+      color: ColorManager.fillFaint,
       shape: RoundedRectangleBorder(
         borderRadius: shape,
         side: const BorderSide(color: ColorManager.glassBorder),
@@ -219,7 +232,10 @@ class _GradeButton extends StatelessWidget {
         onTap: onPressed,
         borderRadius: shape,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+          padding: const EdgeInsets.symmetric(
+            vertical: AppScale.s10,
+            horizontal: AppScale.s4,
+          ),
           child: Column(
             children: [
               Text(
@@ -227,14 +243,14 @@ class _GradeButton extends StatelessWidget {
                 style: TextStyle(
                   color: color,
                   fontWeight: FontWeight.w600,
-                  fontSize: 14.5,
+                  fontSize: AppFontSize.s14_5,
                 ),
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: AppScale.s2),
               Text(
                 hint,
                 style: const TextStyle(
-                  fontSize: 12,
+                  fontSize: AppFontSize.s12,
                   color: ColorManager.muted,
                   fontFeatures: [FontFeature.tabularFigures()],
                 ),
@@ -258,17 +274,20 @@ class _Done extends StatelessWidget {
     children: [
       const Icon(
         Icons.check_circle_outline_rounded,
-        size: 40,
+        size: AppScale.s40,
         color: ColorManager.good,
       ),
-      const SizedBox(height: 10),
+      const SizedBox(height: AppScale.s10),
       Text(
         reviewed == 0
             ? 'Nothing is due right now.'
             : 'Done for now: $reviewed reviewed.',
-        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+        style: const TextStyle(
+          fontSize: AppFontSize.s18,
+          fontWeight: FontWeight.w600,
+        ),
       ),
-      const SizedBox(height: 4),
+      const SizedBox(height: AppScale.s4),
       const Text(
         'Words come back when they are due again.',
         style: TextStyle(color: ColorManager.muted),

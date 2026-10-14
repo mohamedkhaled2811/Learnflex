@@ -3,7 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
+import 'package:learnflex/core/design/typography_manager.dart';
+import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
 import 'package:learnflex/features/profiles/presentation/widgets/known_words_dialog.dart';
@@ -156,7 +159,7 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
     tooltip: label,
     initialValue: value,
     onSelected: onSelected,
-    borderRadius: BorderRadius.circular(999),
+    borderRadius: BorderRadius.circular(AppRadii.pill),
     itemBuilder: (_) => [
       for (final MapEntry(:key, :value) in options.entries)
         PopupMenuItem(value: key, child: Text(value)),
@@ -165,7 +168,12 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
   );
 
   Widget _header(VocabularyState state) => Padding(
-    padding: const EdgeInsets.fromLTRB(14, 14, 20, 14),
+    padding: const EdgeInsets.fromLTRB(
+      AppScale.s14,
+      AppScale.s14,
+      AppScale.s20,
+      AppScale.s14,
+    ),
     child: Row(
       children: [
         CtlButton(
@@ -173,16 +181,19 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
           onPressed: () => Navigator.pop(context),
           child: const Icon(Icons.chevron_left_rounded),
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: AppScale.s6),
         Text.rich(
           TextSpan(
             text: 'Vocabulary',
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+            style: const TextStyle(
+              fontSize: AppFontSize.s20,
+              fontWeight: FontWeight.w600,
+            ),
             children: [
               TextSpan(
                 text: ' · ${state.total} words',
                 style: const TextStyle(
-                  fontSize: 14.5,
+                  fontSize: AppFontSize.s14_5,
                   fontWeight: FontWeight.w400,
                   color: ColorManager.muted,
                 ),
@@ -190,33 +201,33 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
             ],
           ),
         ),
-        const SizedBox(width: 24),
+        const SizedBox(width: AppScale.s24),
         Expanded(
           child: Container(
-            height: 40,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            height: AppScale.s40,
+            padding: const EdgeInsets.symmetric(horizontal: AppScale.s16),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: .06),
-              borderRadius: BorderRadius.circular(999),
+              color: ColorManager.fill,
+              borderRadius: BorderRadius.circular(AppRadii.pill),
             ),
             child: Row(
               children: [
                 const Icon(
                   Icons.search_rounded,
-                  size: 18,
+                  size: AppScale.s18,
                   color: ColorManager.muted,
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: AppScale.s10),
                 Expanded(
                   child: TextField(
                     controller: search,
                     onChanged: onSearch,
-                    style: const TextStyle(fontSize: 14.5),
+                    style: const TextStyle(fontSize: AppFontSize.s14_5),
                     decoration: const InputDecoration.collapsed(
                       hintText: 'Search words, translations, notes…',
                       hintStyle: TextStyle(
                         color: ColorManager.muted,
-                        fontSize: 14.5,
+                        fontSize: AppFontSize.s14_5,
                       ),
                     ),
                   ),
@@ -225,16 +236,16 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
             ),
           ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: AppScale.s12),
         PillButton(
           label: 'Review ${state.dueCount} due',
           onPressed: state.dueCount == 0 ? null : review,
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: AppScale.s12),
         PopupMenuButton<String>(
           tooltip: 'Export and import',
           onSelected: onExportMenu,
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: BorderRadius.circular(AppRadii.pill),
           itemBuilder: (_) => [
             PopupMenuItem(
               value: 'csv',
@@ -253,21 +264,27 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
             ),
           ],
           child: Container(
-            height: 40,
-            padding: const EdgeInsets.only(left: 18, right: 12),
+            height: AppScale.s40,
+            padding: const EdgeInsets.only(
+              left: AppScale.s18,
+              right: AppScale.s12,
+            ),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: .07),
-              borderRadius: BorderRadius.circular(999),
+              color: ColorManager.fillStrong,
+              borderRadius: BorderRadius.circular(AppRadii.pill),
             ),
             child: const Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   'Export',
-                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                    fontSize: AppFontSize.s14_5,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-                SizedBox(width: 2),
-                Icon(Icons.keyboard_arrow_down_rounded, size: 20),
+                SizedBox(width: AppScale.s2),
+                Icon(Icons.keyboard_arrow_down_rounded, size: AppScale.s20),
               ],
             ),
           ),
@@ -277,14 +294,17 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
   );
 
   Widget _filters(VocabularyState state) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppScale.s20,
+      vertical: AppScale.s14,
+    ),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
           child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: AppScale.s8,
+            runSpacing: AppScale.s8,
             children: [
               for (final MapEntry(:key, :value) in statusFilters.entries)
                 FilterPill(
@@ -309,7 +329,7 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
             ],
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: AppScale.s8),
         _menu<String>(
           'Sort',
           state.filter.sort,
@@ -326,14 +346,14 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
     if (state.error case final String error) {
       return _message(
         "Couldn't load the vocabulary: $error",
-        color: Colors.redAccent,
+        color: ColorManager.error,
       );
     }
     if (state.entries.isEmpty) {
       return state.loading
           ? const Align(
               alignment: Alignment.topCenter,
-              child: LinearProgressIndicator(minHeight: 2),
+              child: LinearProgressIndicator(minHeight: AppScale.s2),
             )
           : _message(
               'No saved words here yet. Press Save on any card while watching.',
@@ -359,7 +379,7 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
 
   Widget _message(String text, {Color color = ColorManager.muted}) => Center(
     child: Padding(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(AppScale.s24),
       child: Text(text, style: TextStyle(color: color)),
     ),
   );
@@ -370,19 +390,25 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
       child: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1080),
+            constraints: const BoxConstraints(maxWidth: AppScale.s1080),
             child: Padding(
               padding: const EdgeInsets.all(AppSize.inset),
               child: GlassPanel(
-                radius: 18,
+                radius: AppRadii.bubble,
                 child: BlocBuilder<VocabularyCubit, VocabularyState>(
                   builder: (context, state) => Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       _header(state),
-                      const Divider(height: 1, color: ColorManager.glassBorder),
+                      const Divider(
+                        height: AppScale.s1,
+                        color: ColorManager.glassBorder,
+                      ),
                       _filters(state),
-                      const Divider(height: 1, color: ColorManager.glassBorder),
+                      const Divider(
+                        height: AppScale.s1,
+                        color: ColorManager.glassBorder,
+                      ),
                       Expanded(child: _list(state)),
                     ],
                   ),

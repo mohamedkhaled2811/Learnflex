@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/features/vocabulary/domain/entities/vocab_entry.dart';
 
@@ -33,7 +34,7 @@ class _NotesDialogState extends State<_NotesDialog> {
   Widget build(BuildContext context) => AlertDialog(
     title: Text('Note on “${widget.term}”'),
     content: SizedBox(
-      width: 420,
+      width: AppScale.s420,
       child: TextField(
         controller: text,
         autofocus: true,

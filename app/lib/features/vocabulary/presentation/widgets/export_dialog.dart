@@ -4,6 +4,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/features/vocabulary/presentation/cubit/vocabulary_cubit.dart';
 
@@ -72,16 +73,16 @@ class _ExportDialogState extends State<ExportDialog> {
     return AlertDialog(
       title: Text(csv ? 'Export as CSV' : 'Export as Obsidian collection'),
       content: SizedBox(
-        width: 440,
+        width: AppScale.s440,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text('Words', style: TextStyle(color: ColorManager.muted)),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppScale.s8),
             Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              spacing: AppScale.s8,
+              runSpacing: AppScale.s8,
               children: [
                 FilterPill(
                   'All vocabulary',
@@ -96,7 +97,7 @@ class _ExportDialogState extends State<ExportDialog> {
                   ),
               ],
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: AppScale.s14),
             Text(
               csv
                   ? 'One spreadsheet file. Opens in Excel, Numbers or Google Sheets.'
@@ -105,8 +106,8 @@ class _ExportDialogState extends State<ExportDialog> {
               style: const TextStyle(color: ColorManager.muted),
             ),
             if (error case final String message) ...[
-              const SizedBox(height: 10),
-              Text(message, style: const TextStyle(color: Colors.redAccent)),
+              const SizedBox(height: AppScale.s10),
+              Text(message, style: const TextStyle(color: ColorManager.error)),
             ],
           ],
         ),

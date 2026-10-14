@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/radii_manager.dart';
+import 'package:learnflex/core/design/typography_manager.dart';
+import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/core/widgets/highlighted_line.dart';
 import 'package:media_kit/media_kit.dart';
@@ -83,7 +86,7 @@ class _ClipViewState extends State<ClipView> {
   Widget build(BuildContext context) {
     final playable = widget.playable && controller != null && !failed;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(AppRadii.subtitle),
       child: AspectRatio(
         aspectRatio: 16 / 7,
         child: DecoratedBox(
@@ -91,7 +94,10 @@ class _ClipViewState extends State<ClipView> {
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xFF1C2238), Color(0xFF0D0F17)],
+              colors: [
+                ColorManager.clipPlaceholderStart,
+                ColorManager.clipPlaceholderEnd,
+              ],
             ),
           ),
           child: Stack(
@@ -108,34 +114,34 @@ class _ClipViewState extends State<ClipView> {
                         : 'The file has moved or been deleted',
                     style: const TextStyle(
                       color: ColorManager.muted,
-                      fontSize: 13.5,
+                      fontSize: AppFontSize.s13_5,
                     ),
                   ),
                 ),
               Positioned(
-                left: 16,
-                right: 16,
-                bottom: 12,
+                left: AppScale.s16,
+                right: AppScale.s16,
+                bottom: AppScale.s12,
                 child: HighlightedLine(
                   sentence: '"${widget.sentence}"',
                   term: widget.term,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                    fontSize: 16,
-                    color: Colors.white,
+                    fontSize: AppFontSize.s16,
+                    color: ColorManager.white,
                     shadows: [Shadow(blurRadius: 6)],
                   ),
                 ),
               ),
               if (playable)
                 Positioned(
-                  top: 8,
-                  right: 8,
+                  top: AppScale.s8,
+                  right: AppScale.s8,
                   child: CtlButton(
                     label: 'Play again',
                     onPressed: replay,
-                    background: Colors.black38,
-                    child: const Icon(Icons.replay_rounded, size: 18),
+                    background: ColorManager.scrimSoft,
+                    child: const Icon(Icons.replay_rounded, size: AppScale.s18),
                   ),
                 ),
             ],

@@ -3,6 +3,9 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
+import 'package:learnflex/core/design/sizing_manager.dart';
+import 'package:learnflex/core/design/typography_manager.dart';
+import 'package:learnflex/core/design/values_manager.dart';
 
 /// Frosted panel: blur behind, dark translucent fill, hairline border.
 class GlassPanel extends StatelessWidget {
@@ -61,10 +64,10 @@ class CtlButton extends StatelessWidget {
       tooltip: label,
       onPressed: onPressed ?? () {},
       style: IconButton.styleFrom(
-        fixedSize: const Size.square(44),
+        fixedSize: const Size.square(AppSize.controlButton),
         foregroundColor: ColorManager.text,
         backgroundColor: background,
-        hoverColor: Colors.white.withValues(alpha: .12),
+        hoverColor: ColorManager.hoverFill,
       ),
       icon: child,
     );
@@ -80,13 +83,16 @@ class Backdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(color: Color(0xFF07080C)),
+    decoration: const BoxDecoration(color: ColorManager.backdrop),
     child: DecoratedBox(
       decoration: const BoxDecoration(
         gradient: RadialGradient(
           center: Alignment(-0.6, -1.2),
           radius: 1.2,
-          colors: [Color(0xFF1B2140), Color(0x001B2140)],
+          colors: [
+            ColorManager.backdropIndigo,
+            ColorManager.backdropIndigoFade,
+          ],
           stops: [0, .6],
         ),
       ),
@@ -95,7 +101,7 @@ class Backdrop extends StatelessWidget {
           gradient: RadialGradient(
             center: Alignment(1.2, 1.4),
             radius: 1.0,
-            colors: [Color(0xFF2A1838), Color(0x002A1838)],
+            colors: [ColorManager.backdropPlum, ColorManager.backdropPlumFade],
             stops: [0, .55],
           ),
         ),
@@ -122,18 +128,16 @@ class PillButton extends StatelessWidget {
   Widget build(BuildContext context) => TextButton(
     onPressed: onPressed,
     style: TextButton.styleFrom(
-      minimumSize: const Size(0, 40),
-      padding: const EdgeInsets.symmetric(horizontal: 18),
+      minimumSize: const Size(0, AppScale.s40),
+      padding: const EdgeInsets.symmetric(horizontal: AppScale.s18),
       shape: const StadiumBorder(),
-      backgroundColor: ghost
-          ? Colors.white.withValues(alpha: .07)
-          : ColorManager.accent,
-      foregroundColor: ghost ? ColorManager.text : Colors.white,
-      disabledBackgroundColor: Colors.white.withValues(alpha: .05),
+      backgroundColor: ghost ? ColorManager.fillStrong : ColorManager.accent,
+      foregroundColor: ghost ? ColorManager.text : ColorManager.white,
+      disabledBackgroundColor: ColorManager.fillSoft,
       disabledForegroundColor: ColorManager.muted,
       textStyle: const TextStyle(
-        fontFamily: 'Outfit',
-        fontSize: 14.5,
+        fontFamily: FontConstants.primary,
+        fontSize: AppFontSize.s14_5,
         fontWeight: FontWeight.w600,
       ),
     ),
@@ -148,7 +152,7 @@ class FilterPill extends StatelessWidget {
     super.key,
     this.on = false,
     this.onTap,
-    this.height = 32,
+    this.height = AppScale.s32,
     this.menu = false,
   });
 
@@ -160,14 +164,17 @@ class FilterPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = on ? Colors.white : ColorManager.muted;
+    final color = on ? ColorManager.white : ColorManager.muted;
     // Sized to its label: a Wrap would otherwise stretch it to the full row.
     final face = Container(
       height: height,
-      padding: EdgeInsets.only(left: 14, right: menu ? 10 : 14),
+      padding: EdgeInsets.only(
+        left: AppScale.s14,
+        right: menu ? AppScale.s10 : AppScale.s14,
+      ),
       decoration: BoxDecoration(
-        color: on ? ColorManager.accent : Colors.white.withValues(alpha: .06),
-        borderRadius: BorderRadius.circular(999),
+        color: on ? ColorManager.accent : ColorManager.fill,
+        borderRadius: BorderRadius.circular(AppRadii.pill),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -175,14 +182,18 @@ class FilterPill extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-              fontSize: 13.5,
+              fontSize: AppFontSize.s13_5,
               fontWeight: FontWeight.w500,
               color: color,
             ),
           ),
           if (menu) ...[
-            const SizedBox(width: 2),
-            Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: color),
+            const SizedBox(width: AppScale.s2),
+            Icon(
+              Icons.keyboard_arrow_down_rounded,
+              size: AppScale.s18,
+              color: color,
+            ),
           ],
         ],
       ),
@@ -193,7 +204,7 @@ class FilterPill extends StatelessWidget {
       selected: on,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(AppRadii.pill),
         child: face,
       ),
     );
@@ -220,32 +231,33 @@ class ActionPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final button = Opacity(
-      opacity: onPressed == null ? .45 : 1,
+      opacity: onPressed == null ? AppOpacity.disabled : 1,
       child: TextButton(
         onPressed: onPressed,
         style: TextButton.styleFrom(
-          minimumSize: const Size(0, 34),
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          minimumSize: const Size(0, AppScale.s34),
+          padding: const EdgeInsets.symmetric(horizontal: AppScale.s12),
           shape: const StadiumBorder(),
-          backgroundColor: primary
-              ? ColorManager.accent
-              : Colors.white.withValues(alpha: .06),
-          foregroundColor: primary ? Colors.white : ColorManager.text,
-          disabledForegroundColor: primary ? Colors.white : ColorManager.text,
+          backgroundColor: primary ? ColorManager.accent : ColorManager.fill,
+          foregroundColor: primary ? ColorManager.white : ColorManager.text,
+          disabledForegroundColor: primary
+              ? ColorManager.white
+              : ColorManager.text,
           disabledBackgroundColor: primary
               ? ColorManager.accent
-              : Colors.white.withValues(alpha: .06),
+              : ColorManager.fill,
           textStyle: const TextStyle(
-            fontFamily: 'Outfit',
-            fontSize: 13,
+            fontFamily: FontConstants.primary,
+            fontSize: AppFontSize.s13,
             fontWeight: FontWeight.w500,
           ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (icon != null) Icon(icon, size: 16),
-            if (icon != null && label != null) const SizedBox(width: 6),
+            if (icon != null) Icon(icon, size: AppScale.s16),
+            if (icon != null && label != null)
+              const SizedBox(width: AppScale.s6),
             if (label != null) Text(label!),
           ],
         ),
@@ -265,17 +277,20 @@ class Tag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppScale.s9,
+      vertical: AppScale.s2,
+    ),
     decoration: BoxDecoration(
       color: fill,
-      borderRadius: BorderRadius.circular(999),
+      borderRadius: BorderRadius.circular(AppRadii.pill),
     ),
     child: Text(
       text.toUpperCase(),
       style: TextStyle(
-        fontSize: 11,
+        fontSize: AppFontSize.s11,
         fontWeight: FontWeight.w600,
-        letterSpacing: .6,
+        letterSpacing: AppLetterSpacing.tag,
         color: color,
       ),
     ),
@@ -292,9 +307,9 @@ class Eyebrow extends StatelessWidget {
   Widget build(BuildContext context) => Text(
     text.toUpperCase(),
     style: const TextStyle(
-      fontSize: 12,
+      fontSize: AppFontSize.s12,
       fontWeight: FontWeight.w600,
-      letterSpacing: 1.4,
+      letterSpacing: AppLetterSpacing.eyebrow,
       color: ColorManager.accentSoft,
     ),
   );

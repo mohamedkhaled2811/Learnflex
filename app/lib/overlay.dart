@@ -3,7 +3,9 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/typography_manager.dart';
+import 'package:learnflex/core/design/values_manager.dart';
 import 'package:media_kit/media_kit.dart';
 
 import 'subtitles.dart';
@@ -132,11 +134,14 @@ class _SubtitleOverlayState extends State<SubtitleOverlay> {
       onExit: (_) => setState(() => hover = false),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: .45),
-          borderRadius: BorderRadius.circular(14),
+          color: ColorManager.scrimOverlay,
+          borderRadius: BorderRadius.circular(AppRadii.subtitle),
         ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppScale.s18,
+            vertical: AppScale.s8,
+          ),
           child: text,
         ),
       ),
@@ -145,16 +150,16 @@ class _SubtitleOverlayState extends State<SubtitleOverlay> {
 }
 
 const _main = TextStyle(
-  fontSize: 30,
-  height: 1.3,
+  fontSize: AppFontSize.s30,
+  height: AppLineHeight.tight,
   fontWeight: FontWeight.w500,
-  color: Colors.white,
+  color: ColorManager.white,
   shadows: [Shadow(blurRadius: 6)],
 );
 
 final _native = AppText.arabic.copyWith(
-  fontSize: 23,
-  height: 1.4,
+  fontSize: AppFontSize.s23,
+  height: AppLineHeight.base,
   color: ColorManager.translation,
 );
 

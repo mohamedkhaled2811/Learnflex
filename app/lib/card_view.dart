@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/typography_manager.dart';
+import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/format/clock.dart';
 
 import 'subtitles.dart';
@@ -39,21 +41,24 @@ class WordCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = card;
     const muted = TextStyle(color: ColorManager.muted);
-    final native = AppText.arabic.copyWith(fontSize: 17, height: 1.5);
+    final native = AppText.arabic.copyWith(
+      fontSize: AppFontSize.s17,
+      height: AppLineHeight.relaxed,
+    );
     final dir = nativeRtl ? TextDirection.rtl : TextDirection.ltr;
     Widget nativeText(String? text, {TextStyle? style}) =>
         text == null || text.isEmpty
         ? const SizedBox.shrink()
         : Padding(
-            padding: const EdgeInsets.only(top: 6),
+            padding: const EdgeInsets.only(top: AppScale.s6),
             child: Text(text, textDirection: dir, style: style ?? native),
           );
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppScale.s16),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: .06),
-        borderRadius: BorderRadius.circular(20),
+        color: ColorManager.fill,
+        borderRadius: BorderRadius.circular(AppRadii.card),
         border: Border.all(
           color: ColorManager.accentSoft.withValues(alpha: .5),
         ),
@@ -69,22 +74,22 @@ class WordCard extends StatelessWidget {
                 child: Text(
                   c?['term'] as String? ?? word,
                   style: const TextStyle(
-                    fontSize: 24,
+                    fontSize: AppFontSize.s24,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
               if (c?['ipa'] case final String ipa when ipa.isNotEmpty) ...[
-                const SizedBox(width: 10),
+                const SizedBox(width: AppScale.s10),
                 Text(ipa, style: muted),
               ],
             ],
           ),
           if (c != null)
             Padding(
-              padding: const EdgeInsets.only(top: 6),
+              padding: const EdgeInsets.only(top: AppScale.s6),
               child: Wrap(
-                spacing: 6,
+                spacing: AppScale.s6,
                 children: [
                   for (final tag in [c['type'], c['register'], c['difficulty']])
                     if (tag is String && tag != 'neutral' && tag != 'word')
@@ -93,8 +98,8 @@ class WordCard extends StatelessWidget {
               ),
             ),
           if (error != null) ...[
-            const SizedBox(height: 10),
-            Text(error!, style: const TextStyle(color: Colors.redAccent)),
+            const SizedBox(height: AppScale.s10),
+            Text(error!, style: const TextStyle(color: ColorManager.error)),
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: TextButton(
@@ -103,15 +108,15 @@ class WordCard extends StatelessWidget {
               ),
             ),
           ] else if (c == null) ...[
-            const SizedBox(height: 12),
-            const LinearProgressIndicator(minHeight: 2),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppScale.s12),
+            const LinearProgressIndicator(minHeight: AppScale.s2),
+            const SizedBox(height: AppScale.s8),
             Text('Making a card for “$word”…', style: muted),
           ] else ...[
             nativeText(
               c['translation'] as String?,
               style: native.copyWith(
-                fontSize: 22,
+                fontSize: AppFontSize.s22,
                 color: ColorManager.translation,
               ),
             ),
@@ -122,14 +127,14 @@ class WordCard extends StatelessWidget {
             ),
             if (c['example'] case final String ex when ex.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.only(top: 10),
+                padding: const EdgeInsets.only(top: AppScale.s10),
                 child: Text(
                   '“$ex”',
                   style: const TextStyle(fontStyle: FontStyle.italic),
                 ),
               ),
           ],
-          const SizedBox(height: 10),
+          const SizedBox(height: AppScale.s10),
           Text(
             '${clock(cue.start)} · ${cue.text.replaceAll('\n', ' ')}',
             style: muted,
@@ -138,12 +143,15 @@ class WordCard extends StatelessWidget {
             children: [
               TextButton.icon(
                 onPressed: onReplay,
-                icon: const Icon(Icons.replay_rounded, size: 18),
+                icon: const Icon(Icons.replay_rounded, size: AppScale.s18),
                 label: const Text('Replay line'),
               ),
               TextButton.icon(
                 onPressed: onAskMore,
-                icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+                icon: const Icon(
+                  Icons.chat_bubble_outline_rounded,
+                  size: AppScale.s18,
+                ),
                 label: const Text('Ask more'),
               ),
               if (onSave != null)
@@ -153,14 +161,14 @@ class WordCard extends StatelessWidget {
                     saved
                         ? Icons.bookmark_added_rounded
                         : Icons.bookmark_add_outlined,
-                    size: 18,
+                    size: AppScale.s18,
                   ),
                   label: Text(saved ? 'Saved' : 'Save'),
                 ),
               if (onKnown != null)
                 TextButton.icon(
                   onPressed: onKnown,
-                  icon: const Icon(Icons.check_rounded, size: 18),
+                  icon: const Icon(Icons.check_rounded, size: AppScale.s18),
                   label: const Text('I know this'),
                 ),
             ],
@@ -178,14 +186,20 @@ class _Tag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppScale.s8,
+      vertical: AppScale.s2,
+    ),
     decoration: BoxDecoration(
       color: ColorManager.expression.withValues(alpha: .15),
-      borderRadius: BorderRadius.circular(999),
+      borderRadius: BorderRadius.circular(AppRadii.pill),
     ),
     child: Text(
       text,
-      style: const TextStyle(fontSize: 12, color: ColorManager.expression),
+      style: const TextStyle(
+        fontSize: AppFontSize.s12,
+        color: ColorManager.expression,
+      ),
     ),
   );
 }

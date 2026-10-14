@@ -6,8 +6,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/app_lifecycle.dart';
 import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/theme_manager.dart';
+import 'package:learnflex/core/design/typography_manager.dart';
+import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/di/injection.dart';
 import 'package:learnflex/core/error/failure_mapper.dart';
 import 'package:learnflex/core/format/clock.dart';
@@ -904,7 +907,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final learner = context.watch<ProfilesCubit>().state.active;
     const inset = AppSize.inset;
     // The control bar stops short of the panel so the panel's column stays clear.
-    final besidePanel = panelOpen ? AppSize.panelWidth + inset + 44 : 28.0;
+    final besidePanel = panelOpen
+        ? AppSize.panelWidth + inset + AppSize.controlButton
+        : AppSize.layoutInset;
     return Scaffold(
       body: Stack(
         children: [
@@ -929,45 +934,53 @@ class _PlayerScreenState extends State<PlayerScreen> {
           ),
           Positioned(
             top: inset,
-            left: 28,
-            right: panelOpen ? besidePanel : inset + 44 + 14,
+            left: AppSize.layoutInset,
+            right: panelOpen
+                ? besidePanel
+                : inset + AppSize.controlButton + AppScale.s14,
             child: Row(
               children: [
                 const GlassPanel(
-                  radius: 22,
+                  radius: AppRadii.control,
                   child: CtlButton(
                     label: 'Back to library',
                     child: Icon(Icons.chevron_left_rounded),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppScale.s8),
                 GlassPanel(
-                  radius: 22,
+                  radius: AppRadii.control,
                   child: CtlButton(
                     label: 'Settings',
                     onPressed: openSettings,
-                    child: const Icon(Icons.tune_rounded, size: 20),
+                    child: const Icon(
+                      Icons.tune_rounded,
+                      size: AppSize.controlIconSmall,
+                    ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppScale.s8),
                 GlassPanel(
-                  radius: 22,
+                  radius: AppRadii.control,
                   child: CtlButton(
                     label: 'Vocabulary',
                     onPressed: openVocabulary,
-                    child: const Icon(Icons.bookmarks_outlined, size: 20),
+                    child: const Icon(
+                      Icons.bookmarks_outlined,
+                      size: AppSize.controlIconSmall,
+                    ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppScale.s8),
                 GlassPanel(
-                  radius: 22,
+                  radius: AppRadii.control,
                   child: CtlButton(
                     label: 'Profile: ${learner.name}',
                     onPressed: switchProfile,
                     child: ProfileAvatar(profile: learner),
                   ),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: AppScale.s14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -977,9 +990,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         path?.split(RegExp(r'[/\\]')).last ?? 'No file open',
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 20,
+                          fontSize: AppFontSize.s20,
                           fontWeight: FontWeight.w600,
-                          color: Colors.white,
+                          color: ColorManager.white,
                         ),
                       ),
                       if (subtitleStatus != null)
@@ -996,16 +1009,21 @@ class _PlayerScreenState extends State<PlayerScreen> {
           ),
           if (resumeAt != null)
             Positioned(
-              left: 28,
-              top: 100,
+              left: AppSize.layoutInset,
+              top: AppScale.s100,
               child: GlassPanel(
-                radius: 22,
-                padding: const EdgeInsets.fromLTRB(18, 4, 4, 4),
+                radius: AppRadii.control,
+                padding: const EdgeInsets.fromLTRB(
+                  AppScale.s18,
+                  AppScale.s4,
+                  AppScale.s4,
+                  AppScale.s4,
+                ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text('Resume from ${clock(resumeAt!)}?'),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppScale.s8),
                     TextButton(
                       onPressed: () => answerResume(true),
                       child: const Text('Resume'),
@@ -1013,7 +1031,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     CtlButton(
                       label: 'Start over',
                       onPressed: () => answerResume(false),
-                      child: const Icon(Icons.close_rounded, size: 18),
+                      child: const Icon(
+                        Icons.close_rounded,
+                        size: AppScale.s18,
+                      ),
                     ),
                   ],
                 ),
@@ -1021,7 +1042,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             ),
           if (prewatch && path != null)
             Positioned.fill(
-              left: 28,
+              left: AppSize.layoutInset,
               right: besidePanel,
               child: Center(
                 child: SingleChildScrollView(
@@ -1052,18 +1073,23 @@ class _PlayerScreenState extends State<PlayerScreen> {
             ),
           // Beside the panel, above the control bar: never covered.
           Positioned(
-            left: 28,
+            left: AppSize.layoutInset,
             right: besidePanel,
-            bottom: 140,
+            bottom: AppSize.subtitleBottom,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (selectedWords.isNotEmpty)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.only(bottom: AppScale.s10),
                     child: GlassPanel(
-                      radius: 22,
-                      padding: const EdgeInsets.fromLTRB(6, 2, 2, 2),
+                      radius: AppRadii.control,
+                      padding: const EdgeInsets.fromLTRB(
+                        AppScale.s6,
+                        AppScale.s2,
+                        AppScale.s2,
+                        AppScale.s2,
+                      ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -1071,14 +1097,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
                             onPressed: askAboutSelection,
                             icon: const Icon(
                               Icons.chat_bubble_outline_rounded,
-                              size: 18,
+                              size: AppScale.s18,
                             ),
                             label: const Text('Ask about this'),
                           ),
                           CtlButton(
                             label: 'Clear selection',
                             onPressed: () => setState(selectedWords.clear),
-                            child: const Icon(Icons.close_rounded, size: 18),
+                            child: const Icon(
+                              Icons.close_rounded,
+                              size: AppScale.s18,
+                            ),
                           ),
                         ],
                       ),
@@ -1099,9 +1128,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
             ),
           ),
           Positioned(
-            left: 28,
+            left: AppSize.layoutInset,
             right: besidePanel,
-            bottom: 28,
+            bottom: AppSize.layoutInset,
             child: ControlBar(
               player: player,
               loop: loop,
@@ -1132,7 +1161,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
               top: inset,
               right: inset,
               child: GlassPanel(
-                radius: 22,
+                radius: AppRadii.control,
                 child: CtlButton(
                   label: 'Show panel (T)',
                   onPressed: togglePanel,
@@ -1147,7 +1176,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
               bottom: inset,
               width: AppSize.panelWidth,
               child: GlassPanel(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(AppScale.s16),
                 child: Column(
                   children: [
                     Row(
@@ -1165,7 +1194,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: AppScale.s14),
                     Expanded(
                       child: feed.isEmpty
                           ? ListView(
@@ -1185,7 +1214,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                       (tab == 1) == (item is! ChatItem))
                                     Padding(
                                       padding: const EdgeInsets.only(
-                                        bottom: 12,
+                                        bottom: AppScale.s12,
                                       ),
                                       child: switch (item) {
                                         CardItem() => WordCard(
@@ -1228,7 +1257,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                               ],
                             ),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: AppScale.s14),
                     AskBox(
                       controller: askText,
                       focusNode: askFocus,
@@ -1280,27 +1309,30 @@ class PlaybackError extends StatelessWidget {
     final p = probe;
     final streams = (p?['streams'] as List?)?.cast<Map<String, dynamic>>();
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 560),
+      constraints: const BoxConstraints(maxWidth: AppSize.dialogMaxWidth),
       child: GlassPanel(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(AppScale.s24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
               "Can't play this file",
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+              style: TextStyle(
+                fontSize: AppFontSize.s20,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppScale.s6),
             Text(message, style: muted),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppScale.s16),
             if (p == null)
               const Text('Reading the file…', style: muted)
             else ...[
               if (p['container'] != null) Text('Container: ${p['container']}'),
               for (final s in streams ?? const []) Text(_stream(s)),
               if (p['error'] != null) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: AppScale.s8),
                 Text(
                   'ffprobe: ${p['error']}',
                   style: muted,
@@ -1309,7 +1341,7 @@ class PlaybackError extends StatelessWidget {
                 ),
               ],
             ],
-            const SizedBox(height: 20),
+            const SizedBox(height: AppScale.s20),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
@@ -1317,7 +1349,7 @@ class PlaybackError extends StatelessWidget {
                   onPressed: onDismiss,
                   child: const Text('Keep watching'),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppScale.s8),
                 FilledButton(
                   onPressed: onOpenOther,
                   child: const Text('Open another file'),
@@ -1363,10 +1395,10 @@ class _DemoJobState extends State<DemoJob> {
   Widget build(BuildContext context) {
     final running = progress != null && progress! < 1 && error == null;
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppScale.s16),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: .06),
-        borderRadius: BorderRadius.circular(20),
+        color: ColorManager.fill,
+        borderRadius: BorderRadius.circular(AppRadii.card),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1381,12 +1413,12 @@ class _DemoJobState extends State<DemoJob> {
             child: const Text('Run demo job'),
           ),
           if (progress != null) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: AppScale.s8),
             LinearProgressIndicator(value: progress),
             Text('${(progress! * 100).round()}%', textAlign: TextAlign.end),
           ],
           if (error != null)
-            Text(error!, style: const TextStyle(color: Colors.redAccent)),
+            Text(error!, style: const TextStyle(color: ColorManager.error)),
         ],
       ),
     );
