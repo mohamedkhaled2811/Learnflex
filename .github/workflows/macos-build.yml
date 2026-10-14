@@ -1,0 +1,34 @@
+name: macOS build
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+jobs:
+  build:
+    runs-on: macos-latest  # Apple Silicon; PyInstaller freezes the sidecar for this arch only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.6
+          channel: stable
+      - uses: astral-sh/setup-uv@v6
+
+      - run: ./tools/build_sidecar.sh
+      - run: flutter build macos --release
+        working-directory: app
+      # The app looks for the sidecar next to its executable, inside the bundle.
+      # Adding it breaks the bundle's signature, so sign it again (ad hoc: no Apple account).
+      - run: |
+          app=app/build/macos/Build/Products/Release/learnflex.app
+          cp -R sidecar/dist/learnflex-sidecar "$app/Contents/MacOS/"
+          codesign --force --deep --sign - "$app"
+          ditto -c -k --keepParent "$app" Learnflex-macos.zip
+
+      # Zipped with ditto first: the artifact upload drops symlinks and the executable bit.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Learnflex-macos
+          path: Learnflex-macos.zip
