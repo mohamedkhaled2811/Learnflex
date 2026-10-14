@@ -196,6 +196,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
   String? path;
   int tab = 0;
   bool fullscreen = false;
+  // In fullscreen the control bar hides once the mouse rests, unless it rests on the bar.
+  bool controlsShown = true;
+  bool overControls = false;
+  Timer? hideControls;
   bool panelOpen = true;
   (Duration?, Duration?) loop = (null, null);
   List<SubSource> sources = [];
@@ -297,6 +301,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     errors.cancel();
     cueWatch.cancel();
     slowReplay?.cancel();
+    hideControls?.cancel();
     analysis?.close();
     speech?.cancel();
     speech?.dispose();
@@ -648,6 +653,19 @@ class _PlayerScreenState extends State<PlayerScreen> {
         ? defaultExitNativeFullscreen()
         : defaultEnterNativeFullscreen());
     setState(() => fullscreen = !fullscreen);
+    wakeControls();
+  }
+
+  /// The mouse moved: show the control bar and, in fullscreen, hide it again in 3 s.
+  void wakeControls() {
+    hideControls?.cancel();
+    if (!controlsShown) setState(() => controlsShown = true);
+    if (!fullscreen) return;
+    hideControls = Timer(const Duration(seconds: 3), () {
+      if (mounted && fullscreen && !overControls) {
+        setState(() => controlsShown = false);
+      }
+    });
   }
 
   void stepFrame() => mpv.command(['frame-step']);
@@ -967,379 +985,398 @@ class _PlayerScreenState extends State<PlayerScreen> {
         ? AppSize.panelWidth + inset + AppSize.controlButton
         : AppSize.layoutInset;
     return Scaffold(
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: path != null
-                ? RotatedBox(
-                    quarterTurns: rotate ~/ 90,
-                    child: Video(
-                      controller: controller,
-                      controls: NoVideoControls,
-                      // The app draws its own clickable subtitles (P1-8).
-                      subtitleViewConfiguration:
-                          const SubtitleViewConfiguration(visible: false),
+      body: MouseRegion(
+        onHover: (_) => wakeControls(),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: path != null
+                  ? RotatedBox(
+                      quarterTurns: rotate ~/ 90,
+                      child: Video(
+                        controller: controller,
+                        controls: NoVideoControls,
+                        // The app draws its own clickable subtitles (P1-8).
+                        subtitleViewConfiguration:
+                            const SubtitleViewConfiguration(visible: false),
+                      ),
+                    )
+                  : Center(
+                      child: FilledButton(
+                        onPressed: pick,
+                        child: Text(context.l10n.openVideo),
+                      ),
                     ),
-                  )
-                : Center(
-                    child: FilledButton(
-                      onPressed: pick,
-                      child: Text(context.l10n.openVideo),
-                    ),
-                  ),
-          ),
-          Positioned(
-            top: inset,
-            left: AppSize.layoutInset,
-            right: panelOpen
-                ? besidePanel
-                : inset + AppSize.controlButton + AppScale.s14,
-            child: Row(
-              children: [
-                GlassPanel(
-                  radius: AppRadii.control,
-                  child: CtlButton(
-                    label: context.l10n.backToLibrary,
-                    onPressed: backToLibrary,
-                    child: const Icon(Icons.chevron_left_rounded),
-                  ),
-                ),
-                const SizedBox(width: AppScale.s8),
-                GlassPanel(
-                  radius: AppRadii.control,
-                  child: CtlButton(
-                    label: context.l10n.settings,
-                    onPressed: openSettings,
-                    child: const Icon(
-                      Icons.tune_rounded,
-                      size: AppSize.controlIconSmall,
+            ),
+            Positioned(
+              top: inset,
+              left: AppSize.layoutInset,
+              right: panelOpen
+                  ? besidePanel
+                  : inset + AppSize.controlButton + AppScale.s14,
+              child: Row(
+                children: [
+                  GlassPanel(
+                    radius: AppRadii.control,
+                    child: CtlButton(
+                      label: context.l10n.backToLibrary,
+                      onPressed: backToLibrary,
+                      child: const Icon(Icons.chevron_left_rounded),
                     ),
                   ),
-                ),
-                const SizedBox(width: AppScale.s8),
-                GlassPanel(
-                  radius: AppRadii.control,
-                  child: CtlButton(
-                    label: context.l10n.vocabulary,
-                    onPressed: openVocabulary,
-                    child: const Icon(
-                      Icons.bookmarks_outlined,
-                      size: AppSize.controlIconSmall,
+                  const SizedBox(width: AppScale.s8),
+                  GlassPanel(
+                    radius: AppRadii.control,
+                    child: CtlButton(
+                      label: context.l10n.settings,
+                      onPressed: openSettings,
+                      child: const Icon(
+                        Icons.tune_rounded,
+                        size: AppSize.controlIconSmall,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: AppScale.s8),
-                GlassPanel(
-                  radius: AppRadii.control,
-                  child: CtlButton(
-                    label: context.l10n.profileLabel(learner.name),
-                    onPressed: switchProfile,
-                    child: ProfileAvatar(profile: learner),
+                  const SizedBox(width: AppScale.s8),
+                  GlassPanel(
+                    radius: AppRadii.control,
+                    child: CtlButton(
+                      label: context.l10n.vocabulary,
+                      onPressed: openVocabulary,
+                      child: const Icon(
+                        Icons.bookmarks_outlined,
+                        size: AppSize.controlIconSmall,
+                      ),
+                    ),
                   ),
-                ),
-                const SizedBox(width: AppScale.s14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  const SizedBox(width: AppScale.s8),
+                  GlassPanel(
+                    radius: AppRadii.control,
+                    child: CtlButton(
+                      label: context.l10n.profileLabel(learner.name),
+                      onPressed: switchProfile,
+                      child: ProfileAvatar(profile: learner),
+                    ),
+                  ),
+                  const SizedBox(width: AppScale.s14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          path?.split(RegExp(r'[/\\]')).last ??
+                              context.l10n.noFileOpen,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.semiBold(
+                            size: AppFontSize.s20,
+                            color: ColorManager.white,
+                          ),
+                        ),
+                        if (subtitleStatus != null)
+                          Text(
+                            subtitleStatus!,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.muted,
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (resumeAt != null)
+              Positioned(
+                left: AppSize.layoutInset,
+                top: AppScale.s100,
+                child: GlassPanel(
+                  radius: AppRadii.control,
+                  padding: const EdgeInsets.fromLTRB(
+                    AppScale.s18,
+                    AppScale.s4,
+                    AppScale.s4,
+                    AppScale.s4,
+                  ),
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        path?.split(RegExp(r'[/\\]')).last ??
-                            context.l10n.noFileOpen,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.semiBold(
-                          size: AppFontSize.s20,
-                          color: ColorManager.white,
+                      Text(context.l10n.resumeQuestion(clock(resumeAt!))),
+                      const SizedBox(width: AppScale.s8),
+                      TextButton(
+                        onPressed: () => answerResume(true),
+                        child: Text(context.l10n.resume),
+                      ),
+                      CtlButton(
+                        label: context.l10n.startOver,
+                        onPressed: () => answerResume(false),
+                        child: const Icon(
+                          Icons.close_rounded,
+                          size: AppScale.s18,
                         ),
                       ),
-                      if (subtitleStatus != null)
-                        Text(
-                          subtitleStatus!,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.muted,
-                        ),
                     ],
                   ),
                 ),
-              ],
-            ),
-          ),
-          if (resumeAt != null)
-            Positioned(
-              left: AppSize.layoutInset,
-              top: AppScale.s100,
-              child: GlassPanel(
-                radius: AppRadii.control,
-                padding: const EdgeInsets.fromLTRB(
-                  AppScale.s18,
-                  AppScale.s4,
-                  AppScale.s4,
-                  AppScale.s4,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(context.l10n.resumeQuestion(clock(resumeAt!))),
-                    const SizedBox(width: AppScale.s8),
-                    TextButton(
-                      onPressed: () => answerResume(true),
-                      child: Text(context.l10n.resume),
+              ),
+            if (prewatch && path != null)
+              Positioned.fill(
+                left: AppSize.layoutInset,
+                right: besidePanel,
+                child: Center(
+                  child: SingleChildScrollView(
+                    child: PreWatch(
+                      analysis: analysis,
+                      cues: cues,
+                      onAnswer: answerQuiz,
+                      onStart: startWatching,
+                      onSettings: openSettings,
+                      speech: speech,
+                      whisperModel: whisperModel,
+                      onWhisperModel: setWhisperModel,
                     ),
-                    CtlButton(
-                      label: context.l10n.startOver,
-                      onPressed: () => answerResume(false),
-                      child: const Icon(
-                        Icons.close_rounded,
-                        size: AppScale.s18,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
-            ),
-          if (prewatch && path != null)
-            Positioned.fill(
+            if (playError != null && !errorDismissed)
+              Positioned.fill(
+                right: besidePanel,
+                child: Center(
+                  child: PlaybackError(
+                    message: playError!,
+                    probe: probe,
+                    onOpenOther: pick,
+                    onDismiss: () => setState(() => errorDismissed = true),
+                  ),
+                ),
+              ),
+            // Beside the panel, above the control bar: never covered.
+            Positioned(
               left: AppSize.layoutInset,
               right: besidePanel,
-              child: Center(
-                child: SingleChildScrollView(
-                  child: PreWatch(
-                    analysis: analysis,
-                    cues: cues,
-                    onAnswer: answerQuiz,
-                    onStart: startWatching,
-                    onSettings: openSettings,
-                    speech: speech,
-                    whisperModel: whisperModel,
-                    onWhisperModel: setWhisperModel,
+              bottom: AppSize.subtitleBottom,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (selectedWords.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: AppScale.s10),
+                      child: GlassPanel(
+                        radius: AppRadii.control,
+                        padding: const EdgeInsets.fromLTRB(
+                          AppScale.s6,
+                          AppScale.s2,
+                          AppScale.s2,
+                          AppScale.s2,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            TextButton.icon(
+                              onPressed: askAboutSelection,
+                              icon: const Icon(
+                                Icons.chat_bubble_outline_rounded,
+                                size: AppScale.s18,
+                              ),
+                              label: Text(context.l10n.askAboutThis),
+                            ),
+                            CtlButton(
+                              label: context.l10n.clearSelection,
+                              onPressed: () => setState(selectedWords.clear),
+                              child: const Icon(
+                                Icons.close_rounded,
+                                size: AppScale.s18,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  if (!prewatch) // the pre-watch panel would sit on top of the lines
+                    SubtitleOverlay(
+                      player: player,
+                      cues: cues,
+                      native: showNative ? nativeCues : const [],
+                      nativeRtl: Languages.isRtl(learner.nativeLang),
+                      offset: offset,
+                      blur: blur,
+                      selected: selectedWords.keys.toSet(),
+                      onWord: onWord,
+                    ),
+                ],
+              ),
+            ),
+            Positioned(
+              left: AppSize.layoutInset,
+              right: besidePanel,
+              bottom: AppSize.layoutInset,
+              child: MouseRegion(
+                onEnter: (_) => overControls = true,
+                onExit: (_) {
+                  overControls = false;
+                  wakeControls();
+                },
+                child: AnimatedOpacity(
+                  opacity: controlsShown ? 1 : 0,
+                  duration: const Duration(milliseconds: 200),
+                  child: IgnorePointer(
+                    ignoring: !controlsShown,
+                    child: ControlBar(
+                      player: player,
+                      loop: loop,
+                      fullscreen: fullscreen,
+                      onAbLoop: cycleLoop,
+                      onFrameStep: stepFrame,
+                      onFullscreen: toggleFullscreen,
+                      sources: sources,
+                      source: source,
+                      onSource: selectSource,
+                      onLoadFile: loadSubtitleFile,
+                      onSpeech: speech == null || speech!.running
+                          ? null
+                          : () => speech!.start(),
+                      nativeSource: nativeSource,
+                      onNative: selectNative,
+                      blur: blur,
+                      onBlur: () => setState(() => blur = !blur),
+                      onReplay: replayLine,
+                      onReplaySlow: () => replayLine(slow: true),
+                      markers: markers,
+                      pauseOnUnknown: pauseOnUnknown,
+                      onPauseOnUnknown: togglePauseOnUnknown,
+                    ),
                   ),
                 ),
               ),
             ),
-          if (playError != null && !errorDismissed)
-            Positioned.fill(
-              right: besidePanel,
-              child: Center(
-                child: PlaybackError(
-                  message: playError!,
-                  probe: probe,
-                  onOpenOther: pick,
-                  onDismiss: () => setState(() => errorDismissed = true),
+            if (!panelOpen)
+              Positioned(
+                top: inset,
+                right: inset,
+                child: GlassPanel(
+                  radius: AppRadii.control,
+                  child: CtlButton(
+                    label: context.l10n.showPanel,
+                    onPressed: togglePanel,
+                    child: const Icon(Icons.chevron_left_rounded),
+                  ),
                 ),
               ),
-            ),
-          // Beside the panel, above the control bar: never covered.
-          Positioned(
-            left: AppSize.layoutInset,
-            right: besidePanel,
-            bottom: AppSize.subtitleBottom,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (selectedWords.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppScale.s10),
-                    child: GlassPanel(
-                      radius: AppRadii.control,
-                      padding: const EdgeInsets.fromLTRB(
-                        AppScale.s6,
-                        AppScale.s2,
-                        AppScale.s2,
-                        AppScale.s2,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
+            if (panelOpen)
+              Positioned(
+                top: inset,
+                right: inset,
+                bottom: inset,
+                width: AppSize.panelWidth,
+                child: GlassPanel(
+                  padding: const EdgeInsets.all(AppScale.s16),
+                  child: Column(
+                    children: [
+                      Row(
                         children: [
-                          TextButton.icon(
-                            onPressed: askAboutSelection,
-                            icon: const Icon(
-                              Icons.chat_bubble_outline_rounded,
-                              size: AppScale.s18,
-                            ),
-                            label: Text(context.l10n.askAboutThis),
+                          PillTabs(
+                            labels: [
+                              context.l10n.panelFeed,
+                              context.l10n.panelCards,
+                              context.l10n.panelChat,
+                            ],
+                            selected: tab,
+                            onChanged: (i) => setState(() => tab = i),
                           ),
+                          const Spacer(),
                           CtlButton(
-                            label: context.l10n.clearSelection,
-                            onPressed: () => setState(selectedWords.clear),
-                            child: const Icon(
-                              Icons.close_rounded,
-                              size: AppScale.s18,
-                            ),
+                            label: context.l10n.hidePanel,
+                            onPressed: togglePanel,
+                            child: const Icon(Icons.chevron_right_rounded),
                           ),
                         ],
                       ),
-                    ),
-                  ),
-                if (!prewatch) // the pre-watch panel would sit on top of the lines
-                  SubtitleOverlay(
-                    player: player,
-                    cues: cues,
-                    native: showNative ? nativeCues : const [],
-                    nativeRtl: Languages.isRtl(learner.nativeLang),
-                    offset: offset,
-                    blur: blur,
-                    selected: selectedWords.keys.toSet(),
-                    onWord: onWord,
-                  ),
-              ],
-            ),
-          ),
-          Positioned(
-            left: AppSize.layoutInset,
-            right: besidePanel,
-            bottom: AppSize.layoutInset,
-            child: ControlBar(
-              player: player,
-              loop: loop,
-              fullscreen: fullscreen,
-              onAbLoop: cycleLoop,
-              onFrameStep: stepFrame,
-              onFullscreen: toggleFullscreen,
-              sources: sources,
-              source: source,
-              onSource: selectSource,
-              onLoadFile: loadSubtitleFile,
-              onSpeech: speech == null || speech!.running
-                  ? null
-                  : () => speech!.start(),
-              nativeSource: nativeSource,
-              onNative: selectNative,
-              blur: blur,
-              onBlur: () => setState(() => blur = !blur),
-              onReplay: replayLine,
-              onReplaySlow: () => replayLine(slow: true),
-              markers: markers,
-              pauseOnUnknown: pauseOnUnknown,
-              onPauseOnUnknown: togglePauseOnUnknown,
-            ),
-          ),
-          if (!panelOpen)
-            Positioned(
-              top: inset,
-              right: inset,
-              child: GlassPanel(
-                radius: AppRadii.control,
-                child: CtlButton(
-                  label: context.l10n.showPanel,
-                  onPressed: togglePanel,
-                  child: const Icon(Icons.chevron_left_rounded),
-                ),
-              ),
-            ),
-          if (panelOpen)
-            Positioned(
-              top: inset,
-              right: inset,
-              bottom: inset,
-              width: AppSize.panelWidth,
-              child: GlassPanel(
-                padding: const EdgeInsets.all(AppScale.s16),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        PillTabs(
-                          labels: [
-                            context.l10n.panelFeed,
-                            context.l10n.panelCards,
-                            context.l10n.panelChat,
-                          ],
-                          selected: tab,
-                          onChanged: (i) => setState(() => tab = i),
-                        ),
-                        const Spacer(),
-                        CtlButton(
-                          label: context.l10n.hidePanel,
-                          onPressed: togglePanel,
-                          child: const Icon(Icons.chevron_right_rounded),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppScale.s14),
-                    Expanded(
-                      child: feed.isEmpty
-                          ? ListView(
-                              children: [
-                                Text(
-                                  context.l10n.selectHint,
-                                  style: AppTextStyles.muted,
-                                ),
-                              ],
-                            )
-                          : ListView(
-                              controller: feedScroll,
-                              children: [
-                                for (final item in feed)
-                                  if (tab == 0 ||
-                                      (tab == 1) == (item is! ChatItem))
-                                    Padding(
-                                      padding: const EdgeInsets.only(
-                                        bottom: AppScale.s12,
-                                      ),
-                                      child: switch (item) {
-                                        CardItem() => WordCard(
-                                          cue: item.cue,
-                                          word: item.word,
-                                          card: item.card,
-                                          error: item.error,
-                                          nativeRtl: Languages.isRtl(
-                                            learner.nativeLang,
-                                          ),
-                                          onReplay: () => replayCue(item.cue),
-                                          onKnown: item.card?['lemma'] is String
-                                              ? () => analysis?.setStatus(
-                                                  item.card!['lemma'] as String,
-                                                  'known',
-                                                )
-                                              : null,
-                                          onSave: item.card == null
-                                              ? null
-                                              : () => saveCard(item),
-                                          saved: item.card?['saved'] == true,
-                                          onRetry: () => loadCard(
-                                            item,
-                                            sourceId!,
-                                            '$sourceId:${item.cue.index}:${item.word.toLowerCase()}',
-                                          ),
-                                          onAskMore: () {
-                                            setState(
-                                              () => askAbout = context.l10n
-                                                  .wordInLine(
-                                                    item.card?['term'] ??
-                                                        item.word,
-                                                    item.cue.text.replaceAll(
-                                                      '\n',
-                                                      ' ',
+                      const SizedBox(height: AppScale.s14),
+                      Expanded(
+                        child: feed.isEmpty
+                            ? ListView(
+                                children: [
+                                  Text(
+                                    context.l10n.selectHint,
+                                    style: AppTextStyles.muted,
+                                  ),
+                                ],
+                              )
+                            : ListView(
+                                controller: feedScroll,
+                                children: [
+                                  for (final item in feed)
+                                    if (tab == 0 ||
+                                        (tab == 1) == (item is! ChatItem))
+                                      Padding(
+                                        padding: const EdgeInsets.only(
+                                          bottom: AppScale.s12,
+                                        ),
+                                        child: switch (item) {
+                                          CardItem() => WordCard(
+                                            cue: item.cue,
+                                            word: item.word,
+                                            card: item.card,
+                                            error: item.error,
+                                            nativeRtl: Languages.isRtl(
+                                              learner.nativeLang,
+                                            ),
+                                            onReplay: () => replayCue(item.cue),
+                                            onKnown:
+                                                item.card?['lemma'] is String
+                                                ? () => analysis?.setStatus(
+                                                    item.card!['lemma']
+                                                        as String,
+                                                    'known',
+                                                  )
+                                                : null,
+                                            onSave: item.card == null
+                                                ? null
+                                                : () => saveCard(item),
+                                            saved: item.card?['saved'] == true,
+                                            onRetry: () => loadCard(
+                                              item,
+                                              sourceId!,
+                                              '$sourceId:${item.cue.index}:${item.word.toLowerCase()}',
+                                            ),
+                                            onAskMore: () {
+                                              setState(
+                                                () => askAbout = context.l10n
+                                                    .wordInLine(
+                                                      item.card?['term'] ??
+                                                          item.word,
+                                                      item.cue.text.replaceAll(
+                                                        '\n',
+                                                        ' ',
+                                                      ),
                                                     ),
-                                                  ),
-                                            );
-                                            ask();
-                                          },
-                                        ),
-                                        SeenItem() => SeenChip(
-                                          item: item,
-                                          onReplay: () => replayCue(item.cue),
-                                        ),
-                                        ChatItem() => ChatBubble(item: item),
-                                      },
-                                    ),
-                              ],
-                            ),
-                    ),
-                    const SizedBox(height: AppScale.s14),
-                    AskBox(
-                      controller: askText,
-                      focusNode: askFocus,
-                      about: askAbout,
-                      busy: chatting,
-                      onSend: sendQuestion,
-                      onClearAbout: () => setState(() => askAbout = null),
-                    ),
-                  ],
+                                              );
+                                              ask();
+                                            },
+                                          ),
+                                          SeenItem() => SeenChip(
+                                            item: item,
+                                            onReplay: () => replayCue(item.cue),
+                                          ),
+                                          ChatItem() => ChatBubble(item: item),
+                                        },
+                                      ),
+                                ],
+                              ),
+                      ),
+                      const SizedBox(height: AppScale.s14),
+                      AskBox(
+                        controller: askText,
+                        focusNode: askFocus,
+                        about: askAbout,
+                        busy: chatting,
+                        onSend: sendQuestion,
+                        onClearAbout: () => setState(() => askAbout = null),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
