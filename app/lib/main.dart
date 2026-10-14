@@ -15,6 +15,7 @@ import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/di/injection.dart';
 import 'package:learnflex/core/error/failure_mapper.dart';
 import 'package:learnflex/core/format/clock.dart';
+import 'package:learnflex/core/strings/languages_manager.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_state.dart';
@@ -29,7 +30,6 @@ import 'card_view.dart';
 import 'core/sidecar/sidecar_client.dart';
 import 'feed.dart';
 import 'glass.dart';
-import 'languages.dart';
 import 'markers.dart';
 import 'overlay.dart';
 import 'prewatch.dart';
@@ -1119,7 +1119,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     player: player,
                     cues: cues,
                     native: showNative ? nativeCues : const [],
-                    nativeRtl: isRtl(learner.nativeLang),
+                    nativeRtl: Languages.isRtl(learner.nativeLang),
                     offset: offset,
                     blur: blur,
                     selected: selectedWords.keys.toSet(),
@@ -1223,7 +1223,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                           word: item.word,
                                           card: item.card,
                                           error: item.error,
-                                          nativeRtl: isRtl(learner.nativeLang),
+                                          nativeRtl: Languages.isRtl(
+                                            learner.nativeLang,
+                                          ),
                                           onReplay: () => replayCue(item.cue),
                                           onKnown: item.card?['lemma'] is String
                                               ? () => analysis?.setStatus(

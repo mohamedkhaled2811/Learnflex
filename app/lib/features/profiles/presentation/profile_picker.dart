@@ -7,12 +7,12 @@ import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
+import 'package:learnflex/core/strings/languages_manager.dart';
 import 'package:learnflex/features/profiles/domain/entities/profile.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_state.dart';
 import 'package:learnflex/features/profiles/presentation/widgets/new_profile_form.dart';
 import 'package:learnflex/features/profiles/presentation/widgets/profile_avatar.dart';
-import 'package:learnflex/languages.dart';
 
 /// "Who's watching?": a tile per profile, plus a form to add one. Reads
 /// [ProfilesCubit] from the tree and reports the chosen learner through
@@ -74,7 +74,7 @@ class _ProfilePickerState extends State<ProfilePicker> {
                     style: AppTextStyles.semiBold(),
                   ),
                   Text(
-                    '${languageName(p.targetLang)} → ${languageName(p.nativeLang)}',
+                    '${Languages.name(p.targetLang)} → ${Languages.name(p.nativeLang)}',
                     overflow: TextOverflow.ellipsis,
                     style: AppTextStyles.arabic.copyWith(
                       fontSize: AppFontSize.s13,

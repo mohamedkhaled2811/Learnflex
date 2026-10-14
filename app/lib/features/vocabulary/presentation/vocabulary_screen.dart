@@ -8,6 +8,7 @@ import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
+import 'package:learnflex/core/strings/languages_manager.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
 import 'package:learnflex/features/profiles/presentation/widgets/known_words_dialog.dart';
@@ -20,7 +21,6 @@ import 'package:learnflex/features/vocabulary/presentation/widgets/clip_dialog.d
 import 'package:learnflex/features/vocabulary/presentation/widgets/export_dialog.dart';
 import 'package:learnflex/features/vocabulary/presentation/widgets/notes_dialog.dart';
 import 'package:learnflex/features/vocabulary/presentation/widgets/vocab_row.dart';
-import 'package:learnflex/languages.dart';
 import 'package:learnflex/routes_manager.dart';
 
 /// Every word the active learner saved: search, filters, play clip, notes,
@@ -145,7 +145,7 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
     final learner = context.read<ProfilesCubit>().state.activeOrNull;
     await Navigator.of(context).pushNamed(
       Routes.review,
-      arguments: learner != null && isRtl(learner.nativeLang),
+      arguments: learner != null && Languages.isRtl(learner.nativeLang),
     );
     vocabulary.refresh();
     vocabulary.loadSummary();
@@ -334,7 +334,7 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
 
   Widget _list(VocabularyState state) {
     final learner = context.watch<ProfilesCubit>().state.activeOrNull;
-    final nativeRtl = learner != null && isRtl(learner.nativeLang);
+    final nativeRtl = learner != null && Languages.isRtl(learner.nativeLang);
     if (state.error case final String error) {
       return _message(
         "Couldn't load the vocabulary: $error",

@@ -4,9 +4,9 @@ import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
+import 'package:learnflex/core/strings/languages_manager.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/features/profiles/domain/known_words.dart';
-import 'package:learnflex/languages.dart';
 
 /// The answers a new profile is created from.
 typedef NewProfile = ({
@@ -99,7 +99,7 @@ class _NewProfileFormState extends State<NewProfileForm> {
       isExpanded: true,
       decoration: boxField(),
       items: [
-        for (final MapEntry(:key, :value) in languageNames.entries)
+        for (final MapEntry(:key, :value) in Languages.names.entries)
           DropdownMenuItem(
             value: key,
             child: Text(
@@ -193,7 +193,7 @@ class _NewProfileFormState extends State<NewProfileForm> {
               const SizedBox(height: AppScale.s14),
               _Bootstrap(
                 count: n,
-                lang: languageName(targetLang),
+                lang: Languages.name(targetLang),
                 checked: markCommon,
                 onChanged: (v) => setState(() => markCommon = v),
               ),
