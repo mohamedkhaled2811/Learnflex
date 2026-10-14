@@ -18,6 +18,7 @@ import 'package:learnflex/core/format/clock.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/strings/languages_manager.dart';
 import 'package:learnflex/core/widgets/glass.dart';
+import 'package:learnflex/core/widgets/title_bar.dart';
 import 'package:learnflex/features/library/presentation/cubit/library_cubit.dart';
 import 'package:learnflex/features/library/presentation/library_screen.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
@@ -66,6 +67,7 @@ const videoExtensions = [
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
+  await hideSystemTitleBar();
 
   await configureDependencies();
   // The saved interface language, before the first frame, so it never flashes
@@ -147,6 +149,14 @@ class _LearnflexAppState extends State<LearnflexApp> {
               supportedLocales: AppLocalizations.supportedLocales,
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               home: home,
+              builder: hasCustomTitleBar
+                  ? (context, child) => Column(
+                      children: [
+                        const TitleBar(),
+                        Expanded(child: child!),
+                      ],
+                    )
+                  : null,
               onGenerateRoute: RouteGenerator.onGenerateRoute,
             ),
           );
