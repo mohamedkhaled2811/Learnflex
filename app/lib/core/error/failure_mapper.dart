@@ -27,3 +27,7 @@ Failure? toFailure(Object error) {
     _ => null,
   };
 }
+
+/// The message to show for [error]: a mapped [Failure]'s own message, or the
+/// error's text when it matches no known kind.
+String messageFor(Object error) => toFailure(error)?.message ?? '$error';

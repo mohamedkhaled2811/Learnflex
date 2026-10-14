@@ -72,6 +72,16 @@ void main() {
     });
   });
 
+  group('messageFor', () {
+    test('shows a mapped failure its own message, without the type name', () {
+      expect(messageFor(const SidecarException(503, 'boom')), 'boom');
+    });
+
+    test('falls back to the error text when it has no classification', () {
+      expect(messageFor(StateError('bad state')), 'Bad state: bad state');
+    });
+  });
+
   test('Failure.toString names the type and the message', () {
     expect(
       const NetworkFailure(message: 'connection refused').toString(),
