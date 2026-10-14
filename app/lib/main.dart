@@ -3,31 +3,36 @@ import 'dart:async';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/app_lifecycle.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/theme_manager.dart';
 import 'package:learnflex/core/di/injection.dart';
+import 'package:learnflex/core/error/failure_mapper.dart';
 import 'package:learnflex/core/format/clock.dart';
 import 'package:learnflex/core/widgets/glass.dart';
+import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
+import 'package:learnflex/features/profiles/presentation/cubit/profiles_state.dart';
+import 'package:learnflex/features/profiles/presentation/profile_picker.dart';
+import 'package:learnflex/features/profiles/presentation/widgets/profile_avatar.dart';
+import 'package:learnflex/features/vocabulary/domain/repositories/vocabulary_repository.dart';
+import 'package:learnflex/features/vocabulary/presentation/vocabulary_route.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import 'analysis.dart';
 import 'card_view.dart';
+import 'core/sidecar/sidecar_client.dart';
 import 'feed.dart';
 import 'glass.dart';
 import 'languages.dart';
 import 'markers.dart';
 import 'overlay.dart';
 import 'prewatch.dart';
-import 'profile.dart';
-import 'profile_picker.dart';
 import 'settings_screen.dart';
-import 'core/sidecar/sidecar_client.dart';
 import 'speech.dart';
 import 'subtitles.dart';
-import 'vocabulary_screen.dart';
 
 const videoExtensions = [
   'mkv',
@@ -56,10 +61,14 @@ Future<void> main(List<String> args) async {
   await configureDependencies();
 
   runApp(
-    LearnflexApp(
-      initialPath: args.isEmpty ? null : args.first,
-      sidecar: sl<SidecarClient>(),
-      profiles: sl<Profiles>(),
+    MultiBlocProvider(
+      // Above MaterialApp, so every route and dialog shares the profiles.
+      providers: [BlocProvider(create: (_) => sl<ProfilesCubit>()..load())],
+      child: LearnflexApp(
+        initialPath: args.isEmpty ? null : args.first,
+        sidecar: sl<SidecarClient>(),
+        vocabulary: sl<VocabularyRepository>(),
+      ),
     ),
   );
 }
@@ -69,20 +78,21 @@ class LearnflexApp extends StatefulWidget {
     super.key,
     this.initialPath,
     required this.sidecar,
-    required this.profiles,
+    required this.vocabulary,
   });
 
   final String? initialPath;
   final SidecarClient sidecar;
-  final Profiles profiles;
+  final VocabularyRepository vocabulary;
 
   @override
   State<LearnflexApp> createState() => _LearnflexAppState();
 }
 
 class _LearnflexAppState extends State<LearnflexApp> {
-  // SPEC: pick a profile at launch, unless there is only one.
-  late bool picking = widget.profiles.all.length > 1;
+  /// Whether the launch picker has been answered. The picker is skipped when
+  /// there is only one profile.
+  bool picked = false;
 
   @override
   void dispose() {
@@ -95,28 +105,48 @@ class _LearnflexAppState extends State<LearnflexApp> {
   }
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    debugShowCheckedModeBanner: false,
-    theme: cinemaGlassTheme(),
-    home: picking
-        ? Scaffold(
-            body: Backdrop(
-              child: Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(AppSize.inset),
-                  child: ProfilePicker(
-                    profiles: widget.profiles,
-                    onPicked: (_) => setState(() => picking = false),
+  Widget build(BuildContext context) =>
+      BlocBuilder<ProfilesCubit, ProfilesState>(
+        builder: (context, state) {
+          final Widget home;
+          if (state.loading) {
+            home = const _Splash();
+          } else if (!picked && state.all.length > 1) {
+            home = Scaffold(
+              body: Backdrop(
+                child: Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(AppSize.inset),
+                    child: ProfilePicker(
+                      onPicked: (_) => setState(() => picked = true),
+                    ),
                   ),
                 ),
               ),
-            ),
-          )
-        : PlayerScreen(
-            sidecar: widget.sidecar,
-            profiles: widget.profiles,
-            initialPath: widget.initialPath,
-          ),
+            );
+          } else {
+            home = PlayerScreen(
+              sidecar: widget.sidecar,
+              vocabulary: widget.vocabulary,
+              initialPath: widget.initialPath,
+            );
+          }
+          return MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: cinemaGlassTheme(),
+            home: home,
+          );
+        },
+      );
+}
+
+/// Shown while the profiles are still loading.
+class _Splash extends StatelessWidget {
+  const _Splash();
+
+  @override
+  Widget build(BuildContext context) => const Scaffold(
+    body: Backdrop(child: Center(child: CircularProgressIndicator())),
   );
 }
 
@@ -124,12 +154,12 @@ class PlayerScreen extends StatefulWidget {
   const PlayerScreen({
     super.key,
     required this.sidecar,
-    required this.profiles,
+    required this.vocabulary,
     this.initialPath,
   });
 
   final SidecarClient sidecar;
-  final Profiles profiles;
+  final VocabularyRepository vocabulary;
   final String? initialPath;
 
   @override
@@ -291,6 +321,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// Tells the sidecar about the file and offers its saved position. Playback never waits for this.
   Future<void> register(String path) async {
+    final learner = context.read<ProfilesCubit>().state.active;
     try {
       final sidecar = widget.sidecar;
       final media = await sidecar.send('POST', '/media/open', {'path': path});
@@ -305,7 +336,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
         offset = Duration(milliseconds: media['subtitle_offset_ms'] as int);
         rotate = media['rotate'] as int;
       });
-      final learner = widget.profiles.active;
       final pick = defaultSource(sources, learner.targetLang);
       if (pick != null) selectSource(pick);
       final second = defaultSource(
@@ -624,21 +654,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   Future<void> openVocabulary() async {
     player.pause();
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => VocabularyScreen(
-          sidecar: widget.sidecar,
-          profiles: widget.profiles,
-        ),
-      ),
-    );
+    await Navigator.of(context).push(vocabularyRoute());
   }
 
   /// Another learner: the open file starts over for them (new deck, cards and languages).
   Future<void> switchProfile() async {
     player.pause();
-    final before = widget.profiles.activeId;
-    final picked = await showProfilePicker(context, widget.profiles);
+    final profiles = context.read<ProfilesCubit>();
+    final before = profiles.state.activeId;
+    final picked = await showProfilePicker(context);
     if (picked == null || picked.id == before || !mounted) return;
     cardCache.clear(); // cards are written for a learner's languages and level
     final path = this.path;
@@ -710,16 +734,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (id == null || card == null) return;
     setState(() => card['saved'] = true);
     try {
-      await widget.sidecar.send('POST', '/vocabulary', {
-        'source_id': id,
-        'cue_index': item.cue.index,
-        'card': card,
-      });
+      await widget.vocabulary.saveCard(
+        sourceId: id,
+        cueIndex: item.cue.index,
+        card: card,
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() => card['saved'] = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Couldn't save “${item.word}”: $e")),
+        SnackBar(
+          content: Text("Couldn't save “${item.word}”: ${messageFor(e)}"),
+        ),
       );
     }
   }
@@ -875,6 +901,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final learner = context.watch<ProfilesCubit>().state.active;
     const inset = AppSize.inset;
     // The control bar stops short of the panel so the panel's column stays clear.
     final besidePanel = panelOpen ? AppSize.panelWidth + inset + 44 : 28.0;
@@ -935,21 +962,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 GlassPanel(
                   radius: 22,
                   child: CtlButton(
-                    label: 'Profile: ${widget.profiles.active.name}',
+                    label: 'Profile: ${learner.name}',
                     onPressed: switchProfile,
-                    child: CircleAvatar(
-                      radius: 13,
-                      backgroundColor: avatarColor(widget.profiles.active),
-                      child: Text(
-                        widget.profiles.active.name.characters.first
-                            .toUpperCase(),
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
+                    child: ProfileAvatar(profile: learner),
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -1074,7 +1089,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     player: player,
                     cues: cues,
                     native: showNative ? nativeCues : const [],
-                    nativeRtl: isRtl(widget.profiles.active.nativeLang),
+                    nativeRtl: isRtl(learner.nativeLang),
                     offset: offset,
                     blur: blur,
                     selected: selectedWords.keys.toSet(),
@@ -1178,9 +1193,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                           word: item.word,
                                           card: item.card,
                                           error: item.error,
-                                          nativeRtl: isRtl(
-                                            widget.profiles.active.nativeLang,
-                                          ),
+                                          nativeRtl: isRtl(learner.nativeLang),
                                           onReplay: () => replayCue(item.cue),
                                           onKnown: item.card?['lemma'] is String
                                               ? () => analysis?.setStatus(

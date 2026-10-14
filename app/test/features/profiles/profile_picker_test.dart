@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:learnflex/core/sidecar/sidecar_client.dart';
-import 'package:learnflex/profile.dart';
-import 'package:learnflex/profile_picker.dart';
+import 'package:learnflex/features/profiles/data/profiles_api_repository.dart';
+import 'package:learnflex/features/profiles/domain/entities/profile.dart';
+import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
+import 'package:learnflex/features/profiles/presentation/profile_picker.dart';
 import 'package:mocktail/mocktail.dart';
 
 class FakeSidecar extends Mock implements SidecarClient {}
@@ -17,7 +20,7 @@ Map<String, dynamic> profileJson(int id, String name, String level) => {
 
 void main() {
   late FakeSidecar sidecar;
-  late Profiles profiles;
+  late ProfilesCubit cubit;
   Profile? picked;
 
   setUp(() async {
@@ -35,8 +38,9 @@ void main() {
     when(() => sidecar.send('POST', any(), any()))
         .thenAnswer((_) async => profileJson(3, 'Youssef', 'C1'));
     when(() => sidecar.send('POST', any())).thenAnswer((_) async => {});
-    profiles = Profiles(sidecar);
-    await profiles.load();
+    cubit = ProfilesCubit(ProfilesApiRepository(sidecar));
+    addTearDown(cubit.close);
+    await cubit.load();
   });
 
   Future<void> pump(WidgetTester tester) async {
@@ -45,12 +49,12 @@ void main() {
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: ProfilePicker(
-              profiles: profiles,
-              onPicked: (p) => picked = p,
+      BlocProvider.value(
+        value: cubit,
+        child: MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ProfilePicker(onPicked: (p) => picked = p),
             ),
           ),
         ),
@@ -64,7 +68,7 @@ void main() {
     await tester.pumpAndSettle();
     verify(() => sidecar.send('POST', '/profiles/2/activate')).called(1);
     expect(picked?.id, 2);
-    expect(profiles.active.name, 'Sara');
+    expect(cubit.state.active.name, 'Sara');
   });
 
   testWidgets('a new profile is created with its common words marked known', (
@@ -103,6 +107,6 @@ void main() {
       'known_top_n': 8000,
     });
     expect(picked?.id, 3);
-    expect(profiles.activeId, 3);
+    expect(cubit.state.activeId, 3);
   });
 }

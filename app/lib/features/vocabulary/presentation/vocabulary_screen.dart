@@ -1,0 +1,397 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/sizing_manager.dart';
+import 'package:learnflex/core/widgets/glass.dart';
+import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
+import 'package:learnflex/features/profiles/presentation/widgets/known_words_dialog.dart';
+import 'package:learnflex/features/review/presentation/review_route.dart';
+import 'package:learnflex/features/vocabulary/domain/entities/vocab_entry.dart';
+import 'package:learnflex/features/vocabulary/domain/vocabulary_filter.dart';
+import 'package:learnflex/features/vocabulary/presentation/cubit/vocabulary_cubit.dart';
+import 'package:learnflex/features/vocabulary/presentation/cubit/vocabulary_state.dart';
+import 'package:learnflex/features/vocabulary/presentation/vocabulary_labels.dart';
+import 'package:learnflex/features/vocabulary/presentation/widgets/clip_dialog.dart';
+import 'package:learnflex/features/vocabulary/presentation/widgets/export_dialog.dart';
+import 'package:learnflex/features/vocabulary/presentation/widgets/notes_dialog.dart';
+import 'package:learnflex/features/vocabulary/presentation/widgets/vocab_row.dart';
+import 'package:learnflex/languages.dart';
+
+/// Every word the active learner saved: search, filters, play clip, notes,
+/// export, review. Reads [VocabularyCubit] and [ProfilesCubit] from the tree.
+class VocabularyScreen extends StatefulWidget {
+  const VocabularyScreen({super.key});
+
+  @override
+  State<VocabularyScreen> createState() => _VocabularyScreenState();
+}
+
+class _VocabularyScreenState extends State<VocabularyScreen> {
+  final search = TextEditingController();
+  final scroll = ScrollController();
+  Timer? searchDelay;
+
+  @override
+  void initState() {
+    super.initState();
+    scroll.addListener(() {
+      if (scroll.position.extentAfter < 400) {
+        context.read<VocabularyCubit>().loadMore();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    searchDelay?.cancel();
+    search.dispose();
+    scroll.dispose();
+    super.dispose();
+  }
+
+  VocabularyCubit get cubit => context.read<VocabularyCubit>();
+
+  /// Runs a search a quarter of a second after the last keystroke.
+  void onSearch(String text) {
+    searchDelay?.cancel();
+    searchDelay = Timer(
+      const Duration(milliseconds: 250),
+      () => filter((f) => f.copyWith(query: text.trim())),
+    );
+  }
+
+  void filter(VocabularyFilter Function(VocabularyFilter) change) =>
+      cubit.filterBy(change);
+
+  void snack(String text) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+
+  Future<void> toggleKnown(VocabEntry e) async {
+    final message = await cubit.setStatus(
+      e,
+      e.status == 'known' ? 'learning' : 'known',
+    );
+    if (message != null && mounted) {
+      snack("Couldn't change “${e.term}”: $message");
+    }
+  }
+
+  /// Takes the entry out of the list at once and offers Undo for 5 s; without it
+  /// the entry is deleted.
+  void delete(VocabEntry e) {
+    final vocabulary = cubit;
+    final at = vocabulary.hide(e);
+    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    messenger
+        .showSnackBar(
+          SnackBar(
+            content: Text('Deleted “${e.term}”'),
+            duration: const Duration(seconds: 5),
+            persist: false,
+            action: SnackBarAction(
+              label: 'Undo',
+              onPressed: () => vocabulary.unhide(e, at),
+            ),
+          ),
+        )
+        .closed
+        .then((reason) async {
+          if (reason == SnackBarClosedReason.action) return;
+          final message = await vocabulary.deleteForGood(e);
+          if (message == null) return;
+          vocabulary.unhide(e, at);
+          if (mounted) snack("Couldn't delete “${e.term}”: $message");
+        });
+  }
+
+  Future<void> editNotes(VocabEntry e) async {
+    final vocabulary = cubit;
+    final notes = await showNotesDialog(context, e);
+    if (notes == null) return;
+    final message = await vocabulary.saveNotes(e, notes);
+    if (message != null && mounted) snack("Couldn't save the note: $message");
+  }
+
+  Future<void> onExportMenu(String choice) async {
+    final vocabulary = cubit;
+    final String? result;
+    if (choice == 'import') {
+      result = await showKnownWordsDialog(context);
+    } else {
+      result = await showDialog<String>(
+        context: context,
+        builder: (_) => BlocProvider.value(
+          value: vocabulary,
+          child: ExportDialog(
+            format: choice,
+            initialFilm: vocabulary.state.filter.mediaId,
+          ),
+        ),
+      );
+    }
+    if (result == null || !mounted) return;
+    snack(result);
+    if (choice == 'import') vocabulary.refresh();
+  }
+
+  Future<void> review() async {
+    final vocabulary = cubit;
+    final learner = context.read<ProfilesCubit>().state.activeOrNull;
+    await Navigator.of(context).push(
+      reviewRoute(nativeRtl: learner != null && isRtl(learner.nativeLang)),
+    );
+    vocabulary.refresh();
+    vocabulary.loadSummary();
+  }
+
+  /// A filter pill that opens its choices ("Type: any ⌄").
+  Widget _menu<T>(
+    String label,
+    T value,
+    Map<T, String> options,
+    ValueChanged<T> onSelected,
+  ) => PopupMenuButton<T>(
+    tooltip: label,
+    initialValue: value,
+    onSelected: onSelected,
+    borderRadius: BorderRadius.circular(999),
+    itemBuilder: (_) => [
+      for (final MapEntry(:key, :value) in options.entries)
+        PopupMenuItem(value: key, child: Text(value)),
+    ],
+    child: FilterPill('$label: ${options[value]}', menu: true),
+  );
+
+  Widget _header(VocabularyState state) => Padding(
+    padding: const EdgeInsets.fromLTRB(14, 14, 20, 14),
+    child: Row(
+      children: [
+        CtlButton(
+          label: 'Back to the player',
+          onPressed: () => Navigator.pop(context),
+          child: const Icon(Icons.chevron_left_rounded),
+        ),
+        const SizedBox(width: 6),
+        Text.rich(
+          TextSpan(
+            text: 'Vocabulary',
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+            children: [
+              TextSpan(
+                text: ' · ${state.total} words',
+                style: const TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w400,
+                  color: ColorManager.muted,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 24),
+        Expanded(
+          child: Container(
+            height: 40,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: .06),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.search_rounded,
+                  size: 18,
+                  color: ColorManager.muted,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    controller: search,
+                    onChanged: onSearch,
+                    style: const TextStyle(fontSize: 14.5),
+                    decoration: const InputDecoration.collapsed(
+                      hintText: 'Search words, translations, notes…',
+                      hintStyle: TextStyle(
+                        color: ColorManager.muted,
+                        fontSize: 14.5,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        PillButton(
+          label: 'Review ${state.dueCount} due',
+          onPressed: state.dueCount == 0 ? null : review,
+        ),
+        const SizedBox(width: 12),
+        PopupMenuButton<String>(
+          tooltip: 'Export and import',
+          onSelected: onExportMenu,
+          borderRadius: BorderRadius.circular(999),
+          itemBuilder: (_) => [
+            PopupMenuItem(
+              value: 'csv',
+              enabled: state.total > 0,
+              child: const Text('Export as CSV…'),
+            ),
+            PopupMenuItem(
+              value: 'obsidian',
+              enabled: state.total > 0,
+              child: const Text('Export as Obsidian collection…'),
+            ),
+            const PopupMenuDivider(),
+            const PopupMenuItem(
+              value: 'import',
+              child: Text('Import known words…'),
+            ),
+          ],
+          child: Container(
+            height: 40,
+            padding: const EdgeInsets.only(left: 18, right: 12),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: .07),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Export',
+                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
+                ),
+                SizedBox(width: 2),
+                Icon(Icons.keyboard_arrow_down_rounded, size: 20),
+              ],
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _filters(VocabularyState state) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final MapEntry(:key, :value) in statusFilters.entries)
+                FilterPill(
+                  value,
+                  on: state.filter.status == key,
+                  onTap: () => filter((f) => f.copyWith(status: key)),
+                ),
+              _menu<String?>('Type', state.filter.kind, {
+                null: 'any',
+                for (final k in vocabKinds) k: kindLabel(k),
+              }, (k) => filter((f) => f.copyWith(kind: k))),
+              _menu<String?>('Film', state.filter.mediaId, {
+                null: 'any',
+                for (final f in state.films) f.mediaId: f.title,
+              }, (m) => filter((f) => f.copyWith(mediaId: m))),
+              _menu<int?>(
+                'Added',
+                state.filter.sinceDays,
+                addedFilters,
+                (d) => filter((f) => f.copyWith(sinceDays: d)),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        _menu<String>(
+          'Sort',
+          state.filter.sort,
+          sortFilters,
+          (s) => filter((f) => f.copyWith(sort: s)),
+        ),
+      ],
+    ),
+  );
+
+  Widget _list(VocabularyState state) {
+    final learner = context.watch<ProfilesCubit>().state.activeOrNull;
+    final nativeRtl = learner != null && isRtl(learner.nativeLang);
+    if (state.error case final String error) {
+      return _message(
+        "Couldn't load the vocabulary: $error",
+        color: Colors.redAccent,
+      );
+    }
+    if (state.entries.isEmpty) {
+      return state.loading
+          ? const Align(
+              alignment: Alignment.topCenter,
+              child: LinearProgressIndicator(minHeight: 2),
+            )
+          : _message(
+              'No saved words here yet. Press Save on any card while watching.',
+            );
+    }
+    return ListView.builder(
+      controller: scroll,
+      itemCount: state.entries.length,
+      itemBuilder: (_, i) {
+        final e = state.entries[i];
+        return VocabRow(
+          entry: e,
+          last: i == state.entries.length - 1,
+          nativeRtl: nativeRtl,
+          onPlay: () => showClipDialog(context, e),
+          onToggleKnown: () => toggleKnown(e),
+          onNotes: () => editNotes(e),
+          onDelete: () => delete(e),
+        );
+      },
+    );
+  }
+
+  Widget _message(String text, {Color color = ColorManager.muted}) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Text(text, style: TextStyle(color: color)),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: Backdrop(
+      child: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1080),
+            child: Padding(
+              padding: const EdgeInsets.all(AppSize.inset),
+              child: GlassPanel(
+                radius: 18,
+                child: BlocBuilder<VocabularyCubit, VocabularyState>(
+                  builder: (context, state) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _header(state),
+                      const Divider(height: 1, color: ColorManager.glassBorder),
+                      _filters(state),
+                      const Divider(height: 1, color: ColorManager.glassBorder),
+                      Expanded(child: _list(state)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
