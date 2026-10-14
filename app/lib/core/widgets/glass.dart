@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
+import 'package:learnflex/core/design/gradient_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
@@ -75,8 +76,8 @@ class CtlButton extends StatelessWidget {
   }
 }
 
-/// Behind the full-screen views (vocabulary, review, profiles): deep blue at the top left,
-/// plum at the bottom right, as in the Phase 3 mockups.
+/// Behind the full-screen views (vocabulary, review, profiles): deep blue at
+/// the top left, plum at the bottom right.
 class Backdrop extends StatelessWidget {
   const Backdrop({super.key, required this.child});
 
@@ -86,26 +87,9 @@ class Backdrop extends StatelessWidget {
   Widget build(BuildContext context) => DecoratedBox(
     decoration: const BoxDecoration(color: ColorManager.backdrop),
     child: DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: RadialGradient(
-          center: Alignment(-0.6, -1.2),
-          radius: 1.2,
-          colors: [
-            ColorManager.backdropIndigo,
-            ColorManager.backdropIndigoFade,
-          ],
-          stops: [0, .6],
-        ),
-      ),
+      decoration: const BoxDecoration(gradient: AppGradients.backdropIndigo),
       child: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: RadialGradient(
-            center: Alignment(1.2, 1.4),
-            radius: 1.0,
-            colors: [ColorManager.backdropPlum, ColorManager.backdropPlumFade],
-            stops: [0, .55],
-          ),
-        ),
+        decoration: const BoxDecoration(gradient: AppGradients.backdropPlum),
         child: child,
       ),
     ),

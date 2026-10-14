@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
+import 'package:learnflex/core/design/gradient_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
@@ -92,14 +93,7 @@ class _ClipViewState extends State<ClipView> {
         aspectRatio: 16 / 7,
         child: DecoratedBox(
           decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                ColorManager.clipPlaceholderStart,
-                ColorManager.clipPlaceholderEnd,
-              ],
-            ),
+            gradient: AppGradients.clipPlaceholder,
           ),
           child: Stack(
             fit: StackFit.expand,
