@@ -4,6 +4,9 @@ on:
   workflow_dispatch:
   push:
     tags: ['v*']
+    # Manual runs only work once this file is on main; until then, a push that
+    # changes it runs it.
+    paths: ['.github/workflows/macos-build.yml']
 
 jobs:
   build:
