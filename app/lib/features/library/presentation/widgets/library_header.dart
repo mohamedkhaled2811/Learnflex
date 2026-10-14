@@ -8,6 +8,7 @@ import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/widgets/glass.dart';
+import 'package:learnflex/core/widgets/logo_mark.dart';
 import 'package:learnflex/features/library/presentation/cubit/library_cubit.dart';
 import 'package:learnflex/features/library/presentation/library_labels.dart';
 import 'package:learnflex/features/library/presentation/widgets/glass_segments.dart';
@@ -61,31 +62,12 @@ class _LibraryHeaderState extends State<LibraryHeader> {
     final l10n = context.l10n;
     final provider = context.select((LibraryCubit c) => c.state.provider);
     final learner = context.watch<ProfilesCubit>().state.activeOrNull;
-    final brand = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: LibrarySize.logo,
-          height: LibrarySize.logo,
-          decoration: const BoxDecoration(
-            color: ColorManager.accent,
-            shape: BoxShape.circle,
-          ),
-          child: const Icon(
-            Icons.play_arrow_rounded,
-            size: AppScale.s20,
-            color: ColorManager.white,
-          ),
-        ),
-        const SizedBox(width: AppScale.s10),
-        Text(
-          'Learnflex',
-          style: AppTextStyles.bold(
-            size: AppFontSize.s22,
-            color: ColorManager.white,
-          ),
-        ),
-      ],
+    final brand = Wordmark(
+      markSize: LibrarySize.logo,
+      style: AppTextStyles.bold(
+        size: AppFontSize.s22,
+        color: ColorManager.white,
+      ),
     );
     final nav = GlassSegments(
       labels: [l10n.library, l10n.vocabulary, l10n.review],

@@ -10,6 +10,7 @@ import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/widgets/clip_view.dart';
 import 'package:learnflex/core/widgets/glass.dart';
+import 'package:learnflex/core/widgets/logo_mark.dart';
 import 'package:learnflex/features/review/presentation/cubit/review_cubit.dart';
 import 'package:learnflex/features/review/presentation/cubit/review_state.dart';
 import 'package:learnflex/features/review/presentation/review_intervals.dart';
@@ -72,6 +73,24 @@ class _ReviewScreenState extends State<ReviewScreen> {
                       padding: const EdgeInsets.all(AppScale.s26),
                       child: BlocBuilder<ReviewCubit, ReviewState>(
                         builder: (context, state) => _card(state),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                top: AppSize.inset,
+                left: 0,
+                right: 0,
+                // Level with the back button, centered over the card.
+                child: SizedBox(
+                  height: AppSize.controlButton,
+                  child: Center(
+                    child: Wordmark(
+                      markSize: AppScale.s26,
+                      style: AppTextStyles.bold(
+                        size: AppFontSize.s20,
+                        color: ColorManager.white,
                       ),
                     ),
                   ),

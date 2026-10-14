@@ -2,16 +2,19 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/widgets/logo_mark.dart';
 import 'package:window_manager/window_manager.dart';
 
 /// macOS keeps its own title bar: its traffic lights sit inside the window anyway.
 final hasCustomTitleBar = !Platform.isMacOS;
 
 /// Hides the system title bar, before the first frame, so [TitleBar] takes its place.
+/// Also gives the Linux window its icon; Windows and macOS take theirs from the build.
 Future<void> hideSystemTitleBar() async {
   if (!hasCustomTitleBar) return;
   await windowManager.ensureInitialized();
   await windowManager.setTitleBarStyle(TitleBarStyle.hidden);
+  if (Platform.isLinux) await windowManager.setIcon('assets/logo/app_icon.png');
 }
 
 /// The app's own title bar, above every screen: drag to move, double-click to
@@ -49,10 +52,27 @@ class _TitleBarState extends State<TitleBar> with WindowListener {
       ? const SizedBox.shrink()
       : const SizedBox(
           height: kWindowCaptionHeight,
-          child: WindowCaption(
-            brightness: Brightness.dark,
-            backgroundColor: ColorManager.bg,
-            title: Text('Learnflex'),
+          // Above every screen's Scaffold, so the text needs its own Material,
+          // or it gets Flutter's yellow "no Material" underline.
+          child: Material(
+            type: MaterialType.transparency,
+            child: Stack(
+              children: [
+                WindowCaption(
+                  brightness: Brightness.dark,
+                  backgroundColor: ColorManager.bg,
+                ),
+                // Centered over the whole bar; ignores the pointer so the bar still drags.
+                IgnorePointer(
+                  child: Center(
+                    child: Wordmark(
+                      markSize: 18,
+                      style: TextStyle(color: Colors.white, fontSize: 14),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         );
 }

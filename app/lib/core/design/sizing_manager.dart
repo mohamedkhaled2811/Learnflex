@@ -60,7 +60,7 @@ abstract final class LibrarySize {
   static const tileMin = AppScale.s280;
   static const menuWidth = AppScale.s260;
 
-  static const logo = AppScale.s32;
+  static const logo = AppScale.s40;
   static const bigButton = AppScale.s52;
   static const playDisc = AppScale.s56;
   static const tick = AppScale.s30;

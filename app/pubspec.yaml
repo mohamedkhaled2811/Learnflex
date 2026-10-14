@@ -35,6 +35,9 @@ flutter:
   generate: true
   uses-material-design: true
 
+  assets:
+    - assets/logo/app_icon.png  # the Linux window icon
+
   fonts:
     - family: Outfit
       fonts:
