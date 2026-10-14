@@ -776,10 +776,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
       });
       return;
     }
+    postCard(cue, word);
+  }
+
+  /// Posts the card for [term] as used in [cue]: a word, picked words or a whole line.
+  void postCard(Cue cue, String term) {
     player.pause(); // ponytail: always pauses; a "pause on click" switch can join settings later
     final id = sourceId;
-    final key = '$id:${cue.index}:${word.toLowerCase()}';
-    final item = CardItem(cue, word, card: cardCache[key]);
+    final key = '$id:${cue.index}:${term.toLowerCase()}';
+    final item = CardItem(cue, term, card: cardCache[key]);
     changeFeed(() {
       feed.add(item);
       panelOpen = true;
@@ -826,15 +831,31 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
-  void askAboutSelection() {
-    final words = selectedWords.values.toList()
-      ..sort(
+  /// The shift+clicked words in reading order.
+  List<({Cue cue, int line, int token, String word})> get pickedWords =>
+      selectedWords.values.toList()..sort(
         (a, b) => a.cue.index != b.cue.index
             ? a.cue.index - b.cue.index
             : a.line != b.line
             ? a.line - b.line
             : a.token - b.token,
       );
+
+  /// One card for the picked words together, read in the line of the first.
+  void translateSelection() {
+    final words = pickedWords;
+    setState(selectedWords.clear);
+    postCard(words.first.cue, words.map((w) => w.word).join(' '));
+  }
+
+  /// C: one card for the whole line being heard (or the last one).
+  void translateLine() {
+    final i = lastStarted(cues, player.state.position - offset);
+    if (i >= 0) postCard(cues[i], cues[i].text.replaceAll('\n', ' '));
+  }
+
+  void askAboutSelection() {
+    final words = pickedWords;
     final line = words.first.cue.text.replaceAll('\n', ' ');
     setState(() {
       askAbout = context.l10n.wordInLine(
@@ -956,6 +977,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       LogicalKeyboardKey.keyT => togglePanel,
       LogicalKeyboardKey.keyF => toggleFullscreen,
       LogicalKeyboardKey.keyR => replayLine,
+      LogicalKeyboardKey.keyC => translateLine,
       LogicalKeyboardKey.keyS => () => replayLine(slow: true),
       LogicalKeyboardKey.keyB => () => setState(() => blur = !blur),
       LogicalKeyboardKey.keyL => () => setState(() => showNative = !showNative),
@@ -1178,6 +1200,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
                               ),
                               label: Text(context.l10n.askAboutThis),
                             ),
+                            TextButton.icon(
+                              onPressed: translateSelection,
+                              icon: const Icon(
+                                Icons.translate_rounded,
+                                size: AppScale.s18,
+                              ),
+                              label: Text(context.l10n.translateSelection),
+                            ),
                             CtlButton(
                               label: context.l10n.clearSelection,
                               onPressed: () => setState(selectedWords.clear),
@@ -1239,6 +1269,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       onBlur: () => setState(() => blur = !blur),
                       onReplay: replayLine,
                       onReplaySlow: () => replayLine(slow: true),
+                      onTranslateLine: translateLine,
                       markers: markers,
                       pauseOnUnknown: pauseOnUnknown,
                       onPauseOnUnknown: togglePauseOnUnknown,

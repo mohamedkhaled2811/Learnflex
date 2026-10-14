@@ -87,6 +87,7 @@ class ControlBar extends StatelessWidget {
     required this.onBlur,
     required this.onReplay,
     required this.onReplaySlow,
+    required this.onTranslateLine,
     this.onSpeech,
     this.markers = const [],
     this.pauseOnUnknown = false,
@@ -109,6 +110,7 @@ class ControlBar extends StatelessWidget {
   final VoidCallback onBlur;
   final VoidCallback onReplay;
   final VoidCallback onReplaySlow;
+  final VoidCallback onTranslateLine;
   final VoidCallback? onSpeech; // make subtitles from the audio
   final List<Marker> markers; // unknown words, at player time
   final bool pauseOnUnknown;
@@ -166,6 +168,14 @@ class ControlBar extends StatelessWidget {
                 child: Text(
                   '.75×',
                   style: AppTextStyles.bold(size: AppFontSize.s13),
+                ),
+              ),
+              CtlButton(
+                label: context.l10n.translateLineKey,
+                onPressed: onTranslateLine,
+                child: const Icon(
+                  Icons.translate_rounded,
+                  size: AppSize.controlIconSmall,
                 ),
               ),
               CtlButton(
