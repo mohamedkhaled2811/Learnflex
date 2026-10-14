@@ -6,7 +6,7 @@ import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/format/clock.dart';
-import 'package:learnflex/core/strings/translations.dart';
+import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:media_kit/media_kit.dart';
 
@@ -143,7 +143,7 @@ class ControlBar extends StatelessWidget {
                 builder: (_, _) {
                   final playing = player.state.playing;
                   return CtlButton(
-                    label: tr(playing ? AppStrings.pause : AppStrings.play),
+                    label: playing ? context.l10n.pause : context.l10n.play,
                     onPressed: player.playOrPause,
                     child: Icon(
                       playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
@@ -153,7 +153,7 @@ class ControlBar extends StatelessWidget {
                 },
               ),
               CtlButton(
-                label: tr(AppStrings.replayLineKey),
+                label: context.l10n.replayLineKey,
                 onPressed: onReplay,
                 child: const Icon(
                   Icons.replay_rounded,
@@ -161,7 +161,7 @@ class ControlBar extends StatelessWidget {
                 ),
               ),
               CtlButton(
-                label: tr(AppStrings.replaySlowKey),
+                label: context.l10n.replaySlowKey,
                 onPressed: onReplaySlow,
                 child: Text(
                   '.75×',
@@ -169,7 +169,7 @@ class ControlBar extends StatelessWidget {
                 ),
               ),
               CtlButton(
-                label: tr(AppStrings.nextFrame),
+                label: context.l10n.nextFrame,
                 onPressed: onFrameStep,
                 child: const Icon(
                   Icons.skip_next_rounded,
@@ -177,13 +177,11 @@ class ControlBar extends StatelessWidget {
                 ),
               ),
               CtlButton(
-                label: tr(
-                  a == null
-                      ? AppStrings.loopStart
-                      : b == null
-                      ? AppStrings.loopEnd
-                      : AppStrings.loopClear,
-                ),
+                label: a == null
+                    ? context.l10n.loopStart
+                    : b == null
+                    ? context.l10n.loopEnd
+                    : context.l10n.loopClear,
                 onPressed: onAbLoop,
                 background: a == null ? null : ColorManager.accent,
                 child: Text(
@@ -203,7 +201,7 @@ class ControlBar extends StatelessWidget {
               StreamBuilder(
                 stream: s.rate,
                 builder: (_, _) => PopupMenuButton<double>(
-                  tooltip: tr(AppStrings.speed),
+                  tooltip: context.l10n.speed,
                   initialValue: player.state.rate,
                   onSelected: player.setRate,
                   itemBuilder: (_) => [
@@ -226,11 +224,9 @@ class ControlBar extends StatelessWidget {
                 builder: (_, _) => _Volume(player: player),
               ),
               CtlButton(
-                label: tr(
-                  pauseOnUnknown
-                      ? AppStrings.stopPausingOnUnknown
-                      : AppStrings.pauseOnUnknown,
-                ),
+                label: pauseOnUnknown
+                    ? context.l10n.stopPausingOnUnknown
+                    : context.l10n.pauseOnUnknown,
                 onPressed: onPauseOnUnknown,
                 background: pauseOnUnknown ? ColorManager.accent : null,
                 child: const Icon(
@@ -239,9 +235,9 @@ class ControlBar extends StatelessWidget {
                 ),
               ),
               CtlButton(
-                label: tr(
-                  blur ? AppStrings.showSubtitles : AppStrings.blurSubtitles,
-                ),
+                label: blur
+                    ? context.l10n.showSubtitles
+                    : context.l10n.blurSubtitles,
                 onPressed: onBlur,
                 background: blur ? ColorManager.accent : null,
                 child: Icon(
@@ -262,9 +258,9 @@ class ControlBar extends StatelessWidget {
                 onNative: onNative,
               ),
               CtlButton(
-                label: tr(
-                  fullscreen ? AppStrings.exitFullscreen : AppStrings.fullscreen,
-                ),
+                label: fullscreen
+                    ? context.l10n.exitFullscreen
+                    : context.l10n.fullscreen,
                 onPressed: onFullscreen,
                 child: Icon(
                   fullscreen
@@ -319,21 +315,19 @@ class _TracksMenu extends StatelessWidget {
   // mpv lists 'auto' and 'no' as tracks too.
   static bool _real(dynamic t) => t.id != 'auto' && t.id != 'no';
 
-  static String _label(dynamic t) {
+  static String _label(AppLocalizations l10n, dynamic t) {
     final int? n = t.channelscount;
     final channels = switch (n) {
       null => null,
-      1 => tr(AppStrings.audioMono),
-      2 => tr(AppStrings.audioStereo),
+      1 => l10n.audioMono,
+      2 => l10n.audioStereo,
       6 => '5.1',
       8 => '7.1',
-      _ => tr(AppStrings.channelsShort, values: {'n': n}),
+      _ => l10n.channelsShort(n),
     };
     final parts = <String?>[t.language, t.title, t.codec, channels];
     final text = parts.whereType<String>().where((p) => p.isNotEmpty);
-    return text.isEmpty
-        ? tr(AppStrings.trackLabel, values: {'id': t.id})
-        : text.join(' · ');
+    return text.isEmpty ? l10n.trackLabel(t.id) : text.join(' · ');
   }
 
   static PopupMenuEntry<Object> _header(String text) => PopupMenuItem(
@@ -356,7 +350,7 @@ class _TracksMenu extends StatelessWidget {
     final picked = await showMenu<Object>(
       context: context,
       position: position,
-      items: _items(playing),
+      items: _items(context, playing),
     );
     switch (picked) {
       case AudioTrack t:
@@ -376,28 +370,28 @@ class _TracksMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CtlButton(
-    label: tr(AppStrings.audioSubtitles),
+    label: context.l10n.audioSubtitles,
     onPressed: () => _open(context),
     child: const Icon(Icons.subtitles_outlined, size: AppSize.controlIconSmall),
   );
 
-  List<PopupMenuEntry<Object>> _items(String playing) {
+  List<PopupMenuEntry<Object>> _items(BuildContext context, String playing) {
     final audio = player.state.tracks.audio.where(_real);
     return [
-      _header(tr(AppStrings.audio)),
-      if (audio.isEmpty) _header(tr(AppStrings.noAudioTracks)),
+      _header(context.l10n.audio),
+      if (audio.isEmpty) _header(context.l10n.noAudioTracks),
       for (final t in audio)
         CheckedPopupMenuItem(
           value: t,
           checked: t.id == playing,
-          child: Text(_label(t)),
+          child: Text(_label(context.l10n, t)),
         ),
       const PopupMenuDivider(),
-      _header(tr(AppStrings.subtitles)),
+      _header(context.l10n.subtitles),
       CheckedPopupMenuItem(
         value: 'off',
         checked: source == null,
-        child: Text(tr(AppStrings.off)),
+        child: Text(context.l10n.off),
       ),
       for (final s in sources)
         CheckedPopupMenuItem(
@@ -406,25 +400,22 @@ class _TracksMenu extends StatelessWidget {
           checked: sameSource(s, source),
           child: Text(
             s['image'] == true
-                ? tr(
-                    AppStrings.imageSubtitleTrack,
-                    values: {'label': _sourceLabel(s)},
-                  )
+                ? context.l10n.imageSubtitleTrack(_sourceLabel(s))
                 : _sourceLabel(s),
           ),
         ),
-      PopupMenuItem(value: 'file', child: Text(tr(AppStrings.loadSubtitleFile))),
+      PopupMenuItem(value: 'file', child: Text(context.l10n.loadSubtitleFile)),
       PopupMenuItem(
         value: 'speech',
         enabled: onSpeech != null,
-        child: Text(tr(AppStrings.makeSubtitles)),
+        child: Text(context.l10n.makeSubtitles),
       ),
       const PopupMenuDivider(),
-      _header(tr(AppStrings.secondLine)),
+      _header(context.l10n.secondLine),
       CheckedPopupMenuItem(
         value: ('native', null),
         checked: nativeSource == null,
-        child: Text(tr(AppStrings.off)),
+        child: Text(context.l10n.off),
       ),
       for (final s in sources.where((s) => s['image'] != true))
         CheckedPopupMenuItem(
@@ -449,7 +440,7 @@ class _Volume extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         CtlButton(
-          label: tr(volume == 0 ? AppStrings.unmute : AppStrings.mute),
+          label: volume == 0 ? context.l10n.unmute : context.l10n.mute,
           onPressed: () => player.setVolume(volume == 0 ? 100 : 0),
           child: Icon(
             volume == 0 ? Icons.volume_off_rounded : Icons.volume_up_rounded,
@@ -643,7 +634,7 @@ class _MarkerList extends StatelessWidget {
               ),
             if (terms.length > 8)
               Text(
-                tr(AppStrings.moreTerms, values: {'n': terms.length - 8}),
+                context.l10n.moreTerms(terms.length - 8),
                 style: AppTextStyles.mutedAt(AppFontSize.s12),
               ),
             Text(clock(c.first), style: AppTextStyles.mutedAt(AppFontSize.s12)),

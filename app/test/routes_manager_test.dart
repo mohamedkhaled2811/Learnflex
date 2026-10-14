@@ -11,6 +11,7 @@ import 'package:learnflex/features/review/presentation/review_screen.dart';
 import 'package:learnflex/features/vocabulary/data/vocabulary_api_repository.dart';
 import 'package:learnflex/features/vocabulary/presentation/cubit/vocabulary_cubit.dart';
 import 'package:learnflex/features/vocabulary/presentation/vocabulary_screen.dart';
+import 'package:learnflex/l10n/app_localizations.dart';
 import 'package:learnflex/routes_manager.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -103,6 +104,9 @@ void main() {
       BlocProvider(
         create: (_) => ProfilesCubit(ProfilesApiRepository(sidecar))..load(),
         child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           onGenerateRoute: RouteGenerator.onGenerateRoute,
           home: Builder(
             builder: (context) => TextButton(

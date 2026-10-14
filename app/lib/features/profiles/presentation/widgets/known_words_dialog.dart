@@ -4,7 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/di/injection.dart';
-import 'package:learnflex/core/strings/translations.dart';
+import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/features/profiles/domain/known_words.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/known_words_cubit.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/known_words_state.dart';
@@ -37,7 +37,7 @@ class _KnownWordsDialogState extends State<KnownWordsDialog> {
     final file = await openFile(
       acceptedTypeGroups: [
         XTypeGroup(
-          label: tr(AppStrings.wordLists),
+          label: context.l10n.wordLists,
           extensions: const ['csv', 'txt'],
         ),
       ],
@@ -55,10 +55,7 @@ class _KnownWordsDialogState extends State<KnownWordsDialog> {
   Future<void> run() async {
     final added = await context.read<KnownWordsCubit>().mark(words);
     if (added == null || !mounted) return;
-    Navigator.pop(
-      context,
-      trCount(added, AppStrings.markedWordsOne, AppStrings.markedWordsOther),
-    );
+    Navigator.pop(context, context.l10n.markedWords(added));
   }
 
   @override
@@ -67,7 +64,7 @@ class _KnownWordsDialogState extends State<KnownWordsDialog> {
         builder: (context, state) {
           final n = words.length;
           return AlertDialog(
-            title: Text(tr(AppStrings.importKnownWords)),
+            title: Text(context.l10n.importKnownWords),
             content: SizedBox(
               width: AppScale.s460,
               child: Column(
@@ -75,7 +72,7 @@ class _KnownWordsDialogState extends State<KnownWordsDialog> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    tr(AppStrings.importKnownWordsBlurb),
+                    context.l10n.importKnownWordsBlurb,
                     style: AppTextStyles.muted,
                   ),
                   const SizedBox(height: AppScale.s12),
@@ -88,7 +85,7 @@ class _KnownWordsDialogState extends State<KnownWordsDialog> {
                       fileName = null;
                     }),
                     decoration: InputDecoration(
-                      hintText: tr(AppStrings.pasteWordsHint),
+                      hintText: context.l10n.pasteWordsHint,
                     ),
                   ),
                   const SizedBox(height: AppScale.s8),
@@ -100,22 +97,13 @@ class _KnownWordsDialogState extends State<KnownWordsDialog> {
                           Icons.upload_file_rounded,
                           size: AppScale.s18,
                         ),
-                        label: Text(tr(AppStrings.chooseWordList)),
+                        label: Text(context.l10n.chooseWordList),
                       ),
                       const Spacer(),
                       Text(
                         fileName == null
-                            ? trCount(
-                                n,
-                                AppStrings.wordsCountOne,
-                                AppStrings.wordsCountOther,
-                              )
-                            : trCount(
-                                n,
-                                AppStrings.wordsFromFileOne,
-                                AppStrings.wordsFromFileOther,
-                                values: {'file': fileName},
-                              ),
+                            ? context.l10n.wordsCount(n)
+                            : context.l10n.wordsFromFile(fileName!, n),
                         style: AppTextStyles.muted,
                       ),
                     ],
@@ -128,14 +116,14 @@ class _KnownWordsDialogState extends State<KnownWordsDialog> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: Text(tr(AppStrings.cancel)),
+                child: Text(context.l10n.cancel),
               ),
               FilledButton(
                 onPressed: state.busy || n == 0 ? null : run,
                 child: Text(
                   state.busy
-                      ? tr(AppStrings.marking)
-                      : tr(AppStrings.markCountKnown, values: {'n': n}),
+                      ? context.l10n.marking
+                      : context.l10n.markCountKnown(n),
                 ),
               ),
             ],

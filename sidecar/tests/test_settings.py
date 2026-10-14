@@ -52,6 +52,11 @@ def test_defaults_then_partial_update(client):
     assert client.put("/settings", json={"nope": 1}).status_code == 422
 
 
+def test_ui_language_defaults_to_english_and_round_trips(client):
+    assert client.get("/settings").json()["ui_language"] == "en"
+    assert client.put("/settings", json={"ui_language": "ar"}).json()["ui_language"] == "ar"
+
+
 def test_api_key_lives_in_the_keychain_only(client, ring, db):
     s = client.put("/settings", json={"preset": "openai", "base_url": "https://api.openai.com/v1", "api_key": "sk-123"}).json()
     assert s["remote"] is True and s["api_key_set"] is True and "api_key" not in s

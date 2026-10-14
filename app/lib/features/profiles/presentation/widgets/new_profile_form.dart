@@ -4,8 +4,8 @@ import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
+import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/strings/languages_manager.dart';
-import 'package:learnflex/core/strings/translations.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/features/profiles/domain/known_words.dart';
 
@@ -128,12 +128,12 @@ class _NewProfileFormState extends State<NewProfileForm> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              tr(AppStrings.newProfile),
+              context.l10n.newProfile,
               style: AppTextStyles.semiBold(size: AppFontSize.s17),
             ),
             const SizedBox(height: AppScale.s14),
             _Field(
-              tr(AppStrings.nameLabel),
+              context.l10n.nameLabel,
               TextField(
                 controller: name,
                 autofocus: true,
@@ -147,7 +147,7 @@ class _NewProfileFormState extends State<NewProfileForm> {
               children: [
                 Expanded(
                   child: _language(
-                    tr(AppStrings.imLearning),
+                    context.l10n.imLearning,
                     targetLang,
                     (v) => targetLang = v,
                   ),
@@ -155,7 +155,7 @@ class _NewProfileFormState extends State<NewProfileForm> {
                 const SizedBox(width: AppScale.s12),
                 Expanded(
                   child: _language(
-                    tr(AppStrings.explainIn),
+                    context.l10n.explainIn,
                     nativeLang,
                     (v) => nativeLang = v,
                   ),
@@ -166,7 +166,7 @@ class _NewProfileFormState extends State<NewProfileForm> {
               Padding(
                 padding: const EdgeInsets.only(top: AppScale.s6),
                 child: Text(
-                  tr(AppStrings.pickTwoLanguages),
+                  context.l10n.pickTwoLanguages,
                   style: AppTextStyles.sized(
                     AppFontSize.s13,
                     color: ColorManager.expression,
@@ -175,7 +175,7 @@ class _NewProfileFormState extends State<NewProfileForm> {
               ),
             const SizedBox(height: AppScale.s14),
             _Field(
-              tr(AppStrings.myLevel),
+              context.l10n.myLevel,
               Wrap(
                 spacing: AppScale.s6,
                 runSpacing: AppScale.s6,
@@ -204,15 +204,15 @@ class _NewProfileFormState extends State<NewProfileForm> {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 PillButton(
-                  label: tr(AppStrings.cancel),
+                  label: context.l10n.cancel,
                   ghost: true,
                   onPressed: widget.onCancel,
                 ),
                 const SizedBox(width: AppScale.s10),
                 PillButton(
                   label: widget.busy
-                      ? tr(AppStrings.creating)
-                      : tr(AppStrings.createProfile),
+                      ? context.l10n.creating
+                      : context.l10n.createProfile,
                   onPressed: ready
                       ? () => widget.onCreate((
                           name: name.text.trim(),
@@ -295,7 +295,7 @@ class _Bootstrap extends StatelessWidget {
                     TextSpan(
                       style: AppTextStyles.mutedAt(AppFontSize.s13_5),
                       children: [
-                        TextSpan(text: tr(AppStrings.markKnownPrefix)),
+                        TextSpan(text: context.l10n.markKnownPrefix),
                         TextSpan(
                           text: digits,
                           style: AppTextStyles.semiBold(
@@ -303,12 +303,7 @@ class _Bootstrap extends StatelessWidget {
                           ),
                         ),
                         // Two halves around the count, which is styled on its own.
-                        TextSpan(
-                          text: tr(
-                            AppStrings.markKnownSuffix,
-                            values: {'lang': lang},
-                          ),
-                        ),
+                        TextSpan(text: context.l10n.markKnownSuffix(lang)),
                       ],
                     ),
                   ),

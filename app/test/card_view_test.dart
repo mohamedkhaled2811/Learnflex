@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:learnflex/card_view.dart';
+import 'package:learnflex/l10n/app_localizations.dart';
 import 'package:learnflex/subtitles.dart';
 
 void main() {
   Future<void> pump(WidgetTester tester, Map<String, dynamic> card) =>
       tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: WordCard(
               cue: Cue(0, Duration.zero, const Duration(seconds: 1), 'x'),

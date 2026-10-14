@@ -8,8 +8,8 @@ import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
+import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/strings/languages_manager.dart';
-import 'package:learnflex/core/strings/translations.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
 import 'package:learnflex/features/profiles/presentation/widgets/known_words_dialog.dart';
@@ -79,12 +79,7 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
       e.status == 'known' ? 'learning' : 'known',
     );
     if (message != null && mounted) {
-      snack(
-        tr(
-          AppStrings.couldntChangeTerm,
-          values: {'term': e.term, 'message': message},
-        ),
-      );
+      snack(context.l10n.couldntChangeTerm(e.term, message));
     }
   }
 
@@ -97,11 +92,11 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
     messenger
         .showSnackBar(
           SnackBar(
-            content: Text(tr(AppStrings.deletedTerm, values: {'term': e.term})),
+            content: Text(context.l10n.deletedTerm(e.term)),
             duration: const Duration(seconds: 5),
             persist: false,
             action: SnackBarAction(
-              label: tr(AppStrings.undo),
+              label: context.l10n.undo,
               onPressed: () => vocabulary.unhide(e, at),
             ),
           ),
@@ -113,12 +108,7 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
           if (message == null) return;
           vocabulary.unhide(e, at);
           if (mounted) {
-            snack(
-              tr(
-                AppStrings.couldntDeleteTerm,
-                values: {'term': e.term, 'message': message},
-              ),
-            );
+            snack(context.l10n.couldntDeleteTerm(e.term, message));
           }
         });
   }
@@ -129,7 +119,7 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
     if (notes == null) return;
     final message = await vocabulary.saveNotes(e, notes);
     if (message != null && mounted) {
-      snack(tr(AppStrings.couldntSaveNote, values: {'message': message}));
+      snack(context.l10n.couldntSaveNote(message));
     }
   }
 
@@ -182,10 +172,7 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
         PopupMenuItem(value: key, child: Text(value)),
     ],
     child: FilterPill(
-      tr(
-        AppStrings.filterLabel,
-        values: {'label': label, 'value': options[value]},
-      ),
+      context.l10n.filterLabel(label, options[value] ?? ''),
       menu: true,
     ),
   );
@@ -200,22 +187,18 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
     child: Row(
       children: [
         CtlButton(
-          label: tr(AppStrings.backToPlayer),
+          label: context.l10n.backToPlayer,
           onPressed: () => Navigator.pop(context),
           child: const Icon(Icons.chevron_left_rounded),
         ),
         const SizedBox(width: AppScale.s6),
         Text.rich(
           TextSpan(
-            text: tr(AppStrings.vocabulary),
+            text: context.l10n.vocabulary,
             style: AppTextStyles.semiBold(size: AppFontSize.s20),
             children: [
               TextSpan(
-                text: trCount(
-                  state.total,
-                  AppStrings.wordsTotalOne,
-                  AppStrings.wordsTotalOther,
-                ),
+                text: context.l10n.wordsTotal(state.total),
                 style: AppTextStyles.regular(
                   size: AppFontSize.s14_5,
                   color: ColorManager.muted,
@@ -247,7 +230,7 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
                     onChanged: onSearch,
                     style: AppTextStyles.sized(AppFontSize.s14_5),
                     decoration: InputDecoration.collapsed(
-                      hintText: tr(AppStrings.searchWordsHint),
+                      hintText: context.l10n.searchWordsHint,
                       hintStyle: AppTextStyles.mutedAt(AppFontSize.s14_5),
                     ),
                   ),
@@ -258,29 +241,29 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
         ),
         const SizedBox(width: AppScale.s12),
         PillButton(
-          label: tr(AppStrings.reviewDue, values: {'n': state.dueCount}),
+          label: context.l10n.reviewDue(state.dueCount),
           onPressed: state.dueCount == 0 ? null : review,
         ),
         const SizedBox(width: AppScale.s12),
         PopupMenuButton<String>(
-          tooltip: tr(AppStrings.exportAndImport),
+          tooltip: context.l10n.exportAndImport,
           onSelected: onExportMenu,
           borderRadius: BorderRadius.circular(AppRadii.pill),
           itemBuilder: (_) => [
             PopupMenuItem(
               value: 'csv',
               enabled: state.total > 0,
-              child: Text(tr(AppStrings.exportAsCsvMenu)),
+              child: Text(context.l10n.exportAsCsvMenu),
             ),
             PopupMenuItem(
               value: 'obsidian',
               enabled: state.total > 0,
-              child: Text(tr(AppStrings.exportAsObsidianMenu)),
+              child: Text(context.l10n.exportAsObsidianMenu),
             ),
             const PopupMenuDivider(),
             PopupMenuItem(
               value: 'import',
-              child: Text(tr(AppStrings.importKnownWordsMenu)),
+              child: Text(context.l10n.importKnownWordsMenu),
             ),
           ],
           child: Container(
@@ -297,7 +280,7 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  tr(AppStrings.export),
+                  context.l10n.export,
                   style: AppTextStyles.semiBold(size: AppFontSize.s14_5),
                 ),
                 SizedBox(width: AppScale.s2),
@@ -323,24 +306,26 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
             spacing: AppScale.s8,
             runSpacing: AppScale.s8,
             children: [
-              for (final MapEntry(:key, :value) in statusFilters().entries)
+              for (final MapEntry(:key, :value) in statusFilters(
+                context.l10n,
+              ).entries)
                 FilterPill(
                   value,
                   on: state.filter.status == key,
                   onTap: () => filter((f) => f.copyWith(status: key)),
                 ),
-              _menu<String?>(tr(AppStrings.typeColumn), state.filter.kind, {
-                null: anyChoice,
+              _menu<String?>(context.l10n.typeColumn, state.filter.kind, {
+                null: context.l10n.filterAny,
                 for (final k in vocabKinds) k: kindLabel(k),
               }, (k) => filter((f) => f.copyWith(kind: k))),
-              _menu<String?>(tr(AppStrings.filmColumn), state.filter.mediaId, {
-                null: anyChoice,
+              _menu<String?>(context.l10n.filmColumn, state.filter.mediaId, {
+                null: context.l10n.filterAny,
                 for (final f in state.films) f.mediaId: f.title,
               }, (m) => filter((f) => f.copyWith(mediaId: m))),
               _menu<int?>(
-                tr(AppStrings.addedColumn),
+                context.l10n.addedColumn,
                 state.filter.sinceDays,
-                addedFilters(),
+                addedFilters(context.l10n),
                 (d) => filter((f) => f.copyWith(sinceDays: d)),
               ),
             ],
@@ -348,9 +333,9 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
         ),
         const SizedBox(width: AppScale.s8),
         _menu<String>(
-          tr(AppStrings.sortLabel),
+          context.l10n.sortLabel,
           state.filter.sort,
-          sortFilters(),
+          sortFilters(context.l10n),
           (s) => filter((f) => f.copyWith(sort: s)),
         ),
       ],
@@ -362,7 +347,7 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
     final nativeRtl = learner != null && Languages.isRtl(learner.nativeLang);
     if (state.error case final String error) {
       return _message(
-        tr(AppStrings.couldntLoadVocabulary, values: {'error': error}),
+        context.l10n.couldntLoadVocabulary(error),
         color: ColorManager.error,
       );
     }
@@ -372,7 +357,7 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
               alignment: Alignment.topCenter,
               child: LinearProgressIndicator(minHeight: AppScale.s2),
             )
-          : _message(tr(AppStrings.noSavedWords));
+          : _message(context.l10n.noSavedWords);
     }
     return ListView.builder(
       controller: scroll,

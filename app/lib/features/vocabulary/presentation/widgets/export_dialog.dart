@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
-import 'package:learnflex/core/strings/translations.dart';
+import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/features/vocabulary/presentation/cubit/vocabulary_cubit.dart';
 
@@ -39,12 +39,12 @@ class _ExportDialogState extends State<ExportDialog> {
       path = (await getSaveLocation(
         suggestedName: 'learnflex-vocabulary.csv',
         acceptedTypeGroups: [
-          XTypeGroup(label: tr(AppStrings.csvFiles), extensions: const ['csv']),
+          XTypeGroup(label: context.l10n.csvFiles, extensions: const ['csv']),
         ],
       ))?.path;
     } else {
       final dir = await getDirectoryPath(
-        confirmButtonText: tr(AppStrings.exportHere),
+        confirmButtonText: context.l10n.exportHere,
       );
       if (dir != null) path = '$dir${Platform.pathSeparator}Learnflex';
     }
@@ -67,15 +67,7 @@ class _ExportDialogState extends State<ExportDialog> {
       });
       return;
     }
-    Navigator.pop(
-      context,
-      trCount(
-        result.written,
-        AppStrings.exportedWordsOne,
-        AppStrings.exportedWordsOther,
-        values: {'path': path},
-      ),
-    );
+    Navigator.pop(context, context.l10n.exportedWords(path, result.written));
   }
 
   @override
@@ -83,7 +75,7 @@ class _ExportDialogState extends State<ExportDialog> {
     final films = context.watch<VocabularyCubit>().state.films;
     return AlertDialog(
       title: Text(
-        tr(csv ? AppStrings.exportAsCsv : AppStrings.exportAsObsidian),
+        csv ? context.l10n.exportAsCsv : context.l10n.exportAsObsidian,
       ),
       content: SizedBox(
         width: AppScale.s440,
@@ -91,23 +83,20 @@ class _ExportDialogState extends State<ExportDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(tr(AppStrings.wordsHeading), style: AppTextStyles.muted),
+            Text(context.l10n.wordsHeading, style: AppTextStyles.muted),
             const SizedBox(height: AppScale.s8),
             Wrap(
               spacing: AppScale.s8,
               runSpacing: AppScale.s8,
               children: [
                 FilterPill(
-                  tr(AppStrings.allVocabulary),
+                  context.l10n.allVocabulary,
                   on: film == null,
                   onTap: () => setState(() => film = null),
                 ),
                 for (final f in films)
                   FilterPill(
-                    tr(
-                      AppStrings.filmChoice,
-                      values: {'title': f.title, 'count': f.count},
-                    ),
+                    context.l10n.filmChoice(f.title, f.count),
                     on: film == f.mediaId,
                     onTap: () => setState(() => film = f.mediaId),
                   ),
@@ -115,7 +104,7 @@ class _ExportDialogState extends State<ExportDialog> {
             ),
             const SizedBox(height: AppScale.s14),
             Text(
-              tr(csv ? AppStrings.csvBlurb : AppStrings.obsidianBlurb),
+              csv ? context.l10n.csvBlurb : context.l10n.obsidianBlurb,
               style: AppTextStyles.muted,
             ),
             if (error case final String message) ...[
@@ -127,12 +116,12 @@ class _ExportDialogState extends State<ExportDialog> {
       ),
       actions: [
         PillButton(
-          label: tr(AppStrings.cancel),
+          label: context.l10n.cancel,
           ghost: true,
           onPressed: () => Navigator.pop(context),
         ),
         PillButton(
-          label: tr(busy ? AppStrings.exporting : AppStrings.chooseWhere),
+          label: busy ? context.l10n.exporting : context.l10n.chooseWhere,
           onPressed: busy ? null : run,
         ),
       ],

@@ -9,6 +9,9 @@ import 'package:learnflex/features/profiles/profiles_di.dart';
 import 'package:learnflex/features/review/domain/repositories/review_repository.dart';
 import 'package:learnflex/features/review/presentation/cubit/review_cubit.dart';
 import 'package:learnflex/features/review/review_di.dart';
+import 'package:learnflex/features/settings/domain/repositories/interface_language_repository.dart';
+import 'package:learnflex/features/settings/presentation/cubit/interface_language_cubit.dart';
+import 'package:learnflex/features/settings/settings_di.dart';
 import 'package:learnflex/features/vocabulary/domain/repositories/vocabulary_repository.dart';
 import 'package:learnflex/features/vocabulary/presentation/cubit/vocabulary_cubit.dart';
 import 'package:learnflex/features/vocabulary/vocabulary_di.dart';
@@ -34,10 +37,13 @@ void main() {
   test('each feature module registers its repository and its cubits', () {
     final locator = GetIt.asNewInstance();
 
+    registerSettingsFeature(locator);
     registerProfilesFeature(locator);
     registerVocabularyFeature(locator);
     registerReviewFeature(locator);
 
+    expect(locator.isRegistered<InterfaceLanguageRepository>(), isTrue);
+    expect(locator.isRegistered<InterfaceLanguageCubit>(), isTrue);
     expect(locator.isRegistered<ProfilesRepository>(), isTrue);
     expect(locator.isRegistered<ProfilesCubit>(), isTrue);
     expect(locator.isRegistered<KnownWordsCubit>(), isTrue);

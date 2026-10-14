@@ -8,6 +8,7 @@ import 'package:learnflex/features/review/data/review_api_repository.dart';
 import 'package:learnflex/features/vocabulary/data/vocabulary_api_repository.dart';
 import 'package:learnflex/features/vocabulary/presentation/cubit/vocabulary_cubit.dart';
 import 'package:learnflex/features/vocabulary/presentation/vocabulary_screen.dart';
+import 'package:learnflex/l10n/app_localizations.dart';
 import 'package:mocktail/mocktail.dart';
 
 class FakeSidecar extends Mock implements SidecarClient {}
@@ -106,7 +107,12 @@ void main() {
             )..load(),
           ),
         ],
-        child: const MaterialApp(home: VocabularyScreen()),
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const VocabularyScreen(),
+        ),
       ),
     );
     await tester.pumpAndSettle();

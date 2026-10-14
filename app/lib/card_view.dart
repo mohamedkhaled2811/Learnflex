@@ -5,7 +5,7 @@ import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/format/clock.dart';
-import 'package:learnflex/core/strings/translations.dart';
+import 'package:learnflex/core/strings/l10n.dart';
 
 import 'subtitles.dart';
 
@@ -102,17 +102,14 @@ class WordCard extends StatelessWidget {
               alignment: AlignmentDirectional.centerStart,
               child: TextButton(
                 onPressed: onRetry,
-                child: Text(tr(AppStrings.tryAgain)),
+                child: Text(context.l10n.tryAgain),
               ),
             ),
           ] else if (c == null) ...[
             const SizedBox(height: AppScale.s12),
             const LinearProgressIndicator(minHeight: AppScale.s2),
             const SizedBox(height: AppScale.s8),
-            Text(
-              tr(AppStrings.makingCard, values: {'word': word}),
-              style: AppTextStyles.muted,
-            ),
+            Text(context.l10n.makingCard(word), style: AppTextStyles.muted),
           ] else ...[
             nativeText(
               c['translation'] as String?,
@@ -142,7 +139,7 @@ class WordCard extends StatelessWidget {
               TextButton.icon(
                 onPressed: onReplay,
                 icon: const Icon(Icons.replay_rounded, size: AppScale.s18),
-                label: Text(tr(AppStrings.replayLine)),
+                label: Text(context.l10n.replayLine),
               ),
               TextButton.icon(
                 onPressed: onAskMore,
@@ -150,7 +147,7 @@ class WordCard extends StatelessWidget {
                   Icons.chat_bubble_outline_rounded,
                   size: AppScale.s18,
                 ),
-                label: Text(tr(AppStrings.askMore)),
+                label: Text(context.l10n.askMore),
               ),
               if (onSave != null)
                 TextButton.icon(
@@ -161,13 +158,13 @@ class WordCard extends StatelessWidget {
                         : Icons.bookmark_add_outlined,
                     size: AppScale.s18,
                   ),
-                  label: Text(tr(saved ? AppStrings.saved : AppStrings.save)),
+                  label: Text(saved ? context.l10n.saved : context.l10n.save),
                 ),
               if (onKnown != null)
                 TextButton.icon(
                   onPressed: onKnown,
                   icon: const Icon(Icons.check_rounded, size: AppScale.s18),
-                  label: Text(tr(AppStrings.iKnowThis)),
+                  label: Text(context.l10n.iKnowThis),
                 ),
             ],
           ),

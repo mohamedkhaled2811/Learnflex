@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:learnflex/core/sidecar/sidecar_client.dart';
+import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/features/review/data/review_api_repository.dart';
 import 'package:learnflex/features/review/presentation/cubit/review_cubit.dart';
 import 'package:learnflex/features/review/presentation/review_intervals.dart';
@@ -63,7 +64,12 @@ void main() {
     await tester.pumpWidget(
       BlocProvider(
         create: (_) => ReviewCubit(ReviewApiRepository(sidecar))..load(),
-        child: const MaterialApp(home: ReviewScreen(nativeRtl: true)),
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const ReviewScreen(nativeRtl: true),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -84,11 +90,12 @@ void main() {
   });
 
   test('intervals read like a person would say them', () {
-    expect(interval(20), '<1 min');
-    expect(interval(600), '10 min');
-    expect(interval(7200), '2 h');
-    expect(interval(86400), '1 day');
-    expect(interval(259200), '3 days');
-    expect(interval(86400 * 90), '3 mo');
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    expect(interval(l10n, 20), '<1 min');
+    expect(interval(l10n, 600), '10 min');
+    expect(interval(l10n, 7200), '2 h');
+    expect(interval(l10n, 86400), '1 day');
+    expect(interval(l10n, 259200), '3 days');
+    expect(interval(l10n, 86400 * 90), '3 mo');
   });
 }

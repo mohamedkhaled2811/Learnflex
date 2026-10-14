@@ -3,7 +3,7 @@ import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
-import 'package:learnflex/core/strings/translations.dart';
+import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/widgets/clip_view.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/features/vocabulary/domain/entities/vocab_entry.dart';
@@ -32,7 +32,7 @@ Future<void> showClipDialog(BuildContext context, VocabEntry entry) =>
                       ),
                     ),
                     CtlButton(
-                      label: tr(AppStrings.close),
+                      label: context.l10n.close,
                       onPressed: () => Navigator.pop(context),
                       child: const Icon(
                         Icons.close_rounded,

@@ -5,7 +5,7 @@ import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
-import 'package:learnflex/core/strings/translations.dart';
+import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 
 import 'analysis.dart';
@@ -51,7 +51,7 @@ class PreWatch extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              tr(AppStrings.beforeYouWatch),
+              context.l10n.beforeYouWatch,
               style: AppTextStyles.semiBold(size: AppFontSize.s22),
             ),
             const SizedBox(height: AppScale.s4),
@@ -70,23 +70,16 @@ class PreWatch extends StatelessWidget {
                 ),
                 const SizedBox(height: AppScale.s6),
                 Text(
-                  tr(
-                    AppStrings.findingWords,
-                    values: {
-                      'percent': (a.progress * 100).round(),
-                      'cards': trCount(
-                        a.cards.length,
-                        AppStrings.cardsOne,
-                        AppStrings.cardsOther,
-                      ),
-                    },
+                  context.l10n.findingWords(
+                    (a.progress * 100).round(),
+                    context.l10n.cards(a.cards.length),
                   ),
                   style: AppTextStyles.muted,
                 ),
               ],
               if (a.status == 'failed') ...[
                 Text(
-                  a.error ?? tr(AppStrings.analysisStopped),
+                  a.error ?? context.l10n.analysisStopped,
                   style: AppTextStyles.error,
                 ),
                 Wrap(
@@ -94,12 +87,12 @@ class PreWatch extends StatelessWidget {
                   children: [
                     TextButton(
                       onPressed: a.start,
-                      child: Text(tr(AppStrings.tryAgain)),
+                      child: Text(context.l10n.tryAgain),
                     ),
                     if (a.error?.contains('Settings') ?? false)
                       TextButton(
                         onPressed: onSettings,
-                        child: Text(tr(AppStrings.openSettings)),
+                        child: Text(context.l10n.openSettings),
                       ),
                   ],
                 ),
@@ -109,14 +102,14 @@ class PreWatch extends StatelessWidget {
                 Text.rich(
                   TextSpan(
                     children: [
-                      TextSpan(text: tr(AppStrings.youKnowAboutPrefix)),
+                      TextSpan(text: context.l10n.youKnowAboutPrefix),
                       TextSpan(
                         text: '${(estimate * 100).toStringAsFixed(1)}%',
                         style: AppTextStyles.semiBold(
                           color: ColorManager.progress,
                         ),
                       ),
-                      TextSpan(text: tr(AppStrings.youKnowAboutSuffix)),
+                      TextSpan(text: context.l10n.youKnowAboutSuffix),
                     ],
                   ),
                 ),
@@ -133,9 +126,9 @@ class PreWatch extends StatelessWidget {
                 Text(
                   !a.preparing
                       ? (a.cards.isEmpty
-                            ? tr(AppStrings.noNewWords)
-                            : tr(AppStrings.allWordsAnswered))
-                      : tr(AppStrings.wordsShowUpHere),
+                            ? context.l10n.noNewWords
+                            : context.l10n.allWordsAnswered)
+                      : context.l10n.wordsShowUpHere,
                   style: AppTextStyles.muted,
                 ),
             ],
@@ -146,12 +139,12 @@ class PreWatch extends StatelessWidget {
                 if (next != null)
                   TextButton(
                     onPressed: onStart,
-                    child: Text(tr(AppStrings.skipQuiz)),
+                    child: Text(context.l10n.skipQuiz),
                   ),
                 const SizedBox(width: AppScale.s8),
                 FilledButton(
                   onPressed: onStart,
-                  child: Text(tr(AppStrings.startWatching)),
+                  child: Text(context.l10n.startWatching),
                 ),
               ],
             ),
@@ -183,10 +176,7 @@ class _SpeechOffer extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          tr(AppStrings.noSubtitlesInLanguage),
-          style: AppTextStyles.muted,
-        ),
+        Text(context.l10n.noSubtitlesInLanguage, style: AppTextStyles.muted),
         const SizedBox(height: AppScale.s14),
         if (s != null && s.running) ...[
           LinearProgressIndicator(
@@ -197,7 +187,7 @@ class _SpeechOffer extends StatelessWidget {
           Row(
             children: [
               Expanded(child: Text(s.label, style: AppTextStyles.muted)),
-              TextButton(onPressed: s.cancel, child: Text(tr(AppStrings.cancel))),
+              TextButton(onPressed: s.cancel, child: Text(context.l10n.cancel)),
             ],
           ),
         ] else
@@ -206,7 +196,7 @@ class _SpeechOffer extends StatelessWidget {
               OutlinedButton.icon(
                 onPressed: s?.start,
                 icon: const Icon(Icons.graphic_eq_rounded, size: AppScale.s18),
-                label: Text(tr(AppStrings.makeSubtitles)),
+                label: Text(context.l10n.makeSubtitles),
               ),
               const SizedBox(width: AppScale.s12),
               DropdownButton<String>(
@@ -215,9 +205,9 @@ class _SpeechOffer extends StatelessWidget {
                 onChanged: (v) => v == null ? null : onModel(v),
                 items: [
                   for (final (v, label) in [
-                    ('small', tr(AppStrings.modelSmall)),
-                    ('medium', tr(AppStrings.modelMedium)),
-                    ('large-v3', tr(AppStrings.modelLarge)),
+                    ('small', context.l10n.modelSmall),
+                    ('medium', context.l10n.modelMedium),
+                    ('large-v3', context.l10n.modelLarge),
                   ])
                     DropdownMenuItem(value: v, child: Text(label)),
                 ],
@@ -267,7 +257,7 @@ class _QuizCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            tr(AppStrings.leftInQuiz, values: {'left': left}),
+            context.l10n.leftInQuiz(left),
             textAlign: TextAlign.end,
             style: AppTextStyles.mutedAt(AppFontSize.s13),
           ),
@@ -294,7 +284,7 @@ class _QuizCard extends StatelessWidget {
                     side: const BorderSide(color: ColorManager.muted),
                     padding: const EdgeInsets.symmetric(vertical: AppScale.s14),
                   ),
-                  child: Text(tr(AppStrings.dontKnow)),
+                  child: Text(context.l10n.dontKnow),
                 ),
               ),
               const SizedBox(width: AppScale.s12),
@@ -304,7 +294,7 @@ class _QuizCard extends StatelessWidget {
                   style: FilledButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: AppScale.s14),
                   ),
-                  child: Text(tr(AppStrings.knowIt)),
+                  child: Text(context.l10n.knowIt),
                 ),
               ),
             ],

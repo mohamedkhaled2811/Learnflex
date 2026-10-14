@@ -15,13 +15,15 @@ import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/di/injection.dart';
 import 'package:learnflex/core/error/failure_mapper.dart';
 import 'package:learnflex/core/format/clock.dart';
+import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/strings/languages_manager.dart';
-import 'package:learnflex/core/strings/translations.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_state.dart';
 import 'package:learnflex/features/profiles/presentation/profile_picker.dart';
 import 'package:learnflex/features/profiles/presentation/widgets/profile_avatar.dart';
+import 'package:learnflex/features/settings/presentation/cubit/interface_language_cubit.dart';
+import 'package:learnflex/features/settings/presentation/cubit/interface_language_state.dart';
 import 'package:learnflex/features/vocabulary/domain/repositories/vocabulary_repository.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
@@ -64,11 +66,19 @@ Future<void> main(List<String> args) async {
   MediaKit.ensureInitialized();
 
   await configureDependencies();
+  // The saved interface language, before the first frame, so it never flashes
+  // the wrong way round. A sidecar that will not answer leaves English standing.
+  await sl<InterfaceLanguageCubit>().load();
 
   runApp(
     MultiBlocProvider(
-      // Above MaterialApp, so every route and dialog shares the profiles.
-      providers: [BlocProvider(create: (_) => sl<ProfilesCubit>()..load())],
+      // Above MaterialApp, so every route and dialog shares the profiles and the
+      // interface language. The language cubit is the locator's singleton, so
+      // the app draws what `main` already loaded.
+      providers: [
+        BlocProvider(create: (_) => sl<ProfilesCubit>()..load()),
+        BlocProvider.value(value: sl<InterfaceLanguageCubit>()),
+      ],
       child: LearnflexApp(
         initialPath: args.isEmpty ? null : args.first,
         sidecar: sl<SidecarClient>(),
@@ -136,11 +146,18 @@ class _LearnflexAppState extends State<LearnflexApp> {
               initialPath: widget.initialPath,
             );
           }
-          return MaterialApp(
-            debugShowCheckedModeBanner: false,
-            theme: cinemaGlassTheme(),
-            home: home,
-            onGenerateRoute: RouteGenerator.onGenerateRoute,
+          // One choice redraws every line: the cubit picks the locale, and this
+          // rebuild turns it into new text and a new direction.
+          return BlocBuilder<InterfaceLanguageCubit, InterfaceLanguageState>(
+            builder: (context, language) => MaterialApp(
+              debugShowCheckedModeBanner: false,
+              theme: cinemaGlassTheme(),
+              locale: Locale(language.language),
+              supportedLocales: AppLocalizations.supportedLocales,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              home: home,
+              onGenerateRoute: RouteGenerator.onGenerateRoute,
+            ),
           );
         },
       );
@@ -244,9 +261,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       savePosition();
       // Some damaged files (e.g. truncated) only make mpv warn, then sit at one spot forever.
       if (s.position == lastPosition && !s.buffering && !s.completed) {
-        onPlayError(
-          tr(AppStrings.playbackStuck, values: {'time': clock(s.position)}),
-        );
+        onPlayError(context.l10n.playbackStuck(clock(s.position)));
       }
       lastPosition = s.position;
     });
@@ -334,7 +349,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       final saved = Duration(milliseconds: media['last_position_ms'] as int);
       setState(() {
         mediaId = media['media_id'] as String;
-        speech = Speech(sidecar, mediaId!, onSpeechDone)
+        speech = Speech(sidecar, mediaId!, context.l10n, onSpeechDone)
           ..addListener(onSpeechProgress);
         if (saved > const Duration(seconds: 5)) resumeAt = saved;
         sources = (media['subtitle_sources'] as List).cast<SubSource>();
@@ -390,7 +405,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       analysis = null;
       source = s;
       cues = [];
-      subtitleStatus = s == null ? null : tr(AppStrings.loadingSubtitles);
+      subtitleStatus = s == null ? null : context.l10n.loadingSubtitles;
     });
     if (s == null || mediaId == null) return;
     try {
@@ -400,22 +415,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
         sourceId = id;
         cues = loaded;
         subtitleStatus = loaded.isEmpty
-            ? tr(AppStrings.noSubtitleLines)
-            : trCount(
-                loaded.length,
-                AppStrings.subtitleLinesOne,
-                AppStrings.subtitleLinesOther,
-              );
+            ? context.l10n.noSubtitleLines
+            : context.l10n.subtitleLines(loaded.length);
       });
       if (loaded.isNotEmpty) startAnalysis(id);
     } catch (e) {
       if (mounted && this.path == path && sameSource(source, s)) {
-        setState(
-          () => subtitleStatus = tr(
-            AppStrings.couldntLoadSubtitles,
-            values: {'error': e},
-          ),
-        );
+        setState(() => subtitleStatus = context.l10n.couldntLoadSubtitles(e));
       }
     }
   }
@@ -493,9 +499,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (!mounted || s == null) return;
     setState(() {
       if (s.running) subtitleStatus = s.label;
-      if (s.error != null) {
-        subtitleStatus = tr(AppStrings.speechError, values: {'error': s.error});
-      }
+      final error = s.error;
+      if (error != null) subtitleStatus = context.l10n.speechError(error);
     });
   }
 
@@ -549,10 +554,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final file = await openFile(
       acceptedTypeGroups: [
         XTypeGroup(
-          label: tr(AppStrings.subtitles),
+          label: context.l10n.subtitles,
           extensions: const ['srt', 'vtt', 'ass', 'ssa', 'sub'],
         ),
-        XTypeGroup(label: tr(AppStrings.allFiles)),
+        XTypeGroup(label: context.l10n.allFiles),
       ],
     );
     if (file == null) return;
@@ -627,10 +632,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     setState(() {
       offset += Duration(milliseconds: ms);
       final v = offset.inMilliseconds;
-      subtitleStatus = tr(
-        AppStrings.subtitleOffset,
-        values: {'offset': '${v > 0 ? '+' : ''}$v'},
-      );
+      subtitleStatus = context.l10n.subtitleOffset('${v > 0 ? '+' : ''}$v');
     });
     final id = mediaId;
     if (id == null) return;
@@ -763,12 +765,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       setState(() => card['saved'] = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            tr(
-              AppStrings.couldntSaveWord,
-              values: {'word': item.word, 'message': messageFor(e)},
-            ),
-          ),
+          content: Text(context.l10n.couldntSaveWord(item.word, messageFor(e))),
         ),
       );
     }
@@ -785,9 +782,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
       );
     final line = words.first.cue.text.replaceAll('\n', ' ');
     setState(() {
-      askAbout = tr(
-        AppStrings.wordInLine,
-        values: {'words': words.map((w) => w.word).join(' '), 'line': line},
+      askAbout = context.l10n.wordInLine(
+        words.map((w) => w.word).join(' '),
+        line,
       );
       selectedWords.clear();
     });
@@ -812,7 +809,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     });
     try {
       if (id == null) {
-        throw StateError(tr(AppStrings.stillReading));
+        throw StateError(context.l10n.stillReading);
       }
       final sidecar = widget.sidecar;
       final position = player.state.position - offset; // cue time, as on screen
@@ -917,11 +914,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Future<void> pick() async {
     final file = await openFile(
       acceptedTypeGroups: [
-        XTypeGroup(
-          label: tr(AppStrings.videoFiles),
-          extensions: videoExtensions,
-        ),
-        XTypeGroup(label: tr(AppStrings.allFiles)),
+        XTypeGroup(label: context.l10n.videoFiles, extensions: videoExtensions),
+        XTypeGroup(label: context.l10n.allFiles),
       ],
     );
     if (file != null) open(file.path);
@@ -953,7 +947,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 : Center(
                     child: FilledButton(
                       onPressed: pick,
-                      child: Text(tr(AppStrings.openVideo)),
+                      child: Text(context.l10n.openVideo),
                     ),
                   ),
           ),
@@ -968,7 +962,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 GlassPanel(
                   radius: AppRadii.control,
                   child: CtlButton(
-                    label: tr(AppStrings.backToLibrary),
+                    label: context.l10n.backToLibrary,
                     child: const Icon(Icons.chevron_left_rounded),
                   ),
                 ),
@@ -976,7 +970,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 GlassPanel(
                   radius: AppRadii.control,
                   child: CtlButton(
-                    label: tr(AppStrings.settings),
+                    label: context.l10n.settings,
                     onPressed: openSettings,
                     child: const Icon(
                       Icons.tune_rounded,
@@ -988,7 +982,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 GlassPanel(
                   radius: AppRadii.control,
                   child: CtlButton(
-                    label: tr(AppStrings.vocabulary),
+                    label: context.l10n.vocabulary,
                     onPressed: openVocabulary,
                     child: const Icon(
                       Icons.bookmarks_outlined,
@@ -1000,10 +994,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 GlassPanel(
                   radius: AppRadii.control,
                   child: CtlButton(
-                    label: tr(
-                      AppStrings.profileLabel,
-                      values: {'name': learner.name},
-                    ),
+                    label: context.l10n.profileLabel(learner.name),
                     onPressed: switchProfile,
                     child: ProfileAvatar(profile: learner),
                   ),
@@ -1016,7 +1007,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     children: [
                       Text(
                         path?.split(RegExp(r'[/\\]')).last ??
-                            tr(AppStrings.noFileOpen),
+                            context.l10n.noFileOpen,
                         overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.semiBold(
                           size: AppFontSize.s20,
@@ -1050,19 +1041,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      tr(
-                        AppStrings.resumeQuestion,
-                        values: {'time': clock(resumeAt!)},
-                      ),
-                    ),
+                    Text(context.l10n.resumeQuestion(clock(resumeAt!))),
                     const SizedBox(width: AppScale.s8),
                     TextButton(
                       onPressed: () => answerResume(true),
-                      child: Text(tr(AppStrings.resume)),
+                      child: Text(context.l10n.resume),
                     ),
                     CtlButton(
-                      label: tr(AppStrings.startOver),
+                      label: context.l10n.startOver,
                       onPressed: () => answerResume(false),
                       child: const Icon(
                         Icons.close_rounded,
@@ -1132,10 +1118,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
                               Icons.chat_bubble_outline_rounded,
                               size: AppScale.s18,
                             ),
-                            label: Text(tr(AppStrings.askAboutThis)),
+                            label: Text(context.l10n.askAboutThis),
                           ),
                           CtlButton(
-                            label: tr(AppStrings.clearSelection),
+                            label: context.l10n.clearSelection,
                             onPressed: () => setState(selectedWords.clear),
                             child: const Icon(
                               Icons.close_rounded,
@@ -1196,7 +1182,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
               child: GlassPanel(
                 radius: AppRadii.control,
                 child: CtlButton(
-                  label: tr(AppStrings.showPanel),
+                  label: context.l10n.showPanel,
                   onPressed: togglePanel,
                   child: const Icon(Icons.chevron_left_rounded),
                 ),
@@ -1216,16 +1202,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       children: [
                         PillTabs(
                           labels: [
-                            tr(AppStrings.panelFeed),
-                            tr(AppStrings.panelCards),
-                            tr(AppStrings.panelChat),
+                            context.l10n.panelFeed,
+                            context.l10n.panelCards,
+                            context.l10n.panelChat,
                           ],
                           selected: tab,
                           onChanged: (i) => setState(() => tab = i),
                         ),
                         const Spacer(),
                         CtlButton(
-                          label: tr(AppStrings.hidePanel),
+                          label: context.l10n.hidePanel,
                           onPressed: togglePanel,
                           child: const Icon(Icons.chevron_right_rounded),
                         ),
@@ -1237,7 +1223,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                           ? ListView(
                               children: [
                                 Text(
-                                  tr(AppStrings.selectHint),
+                                  context.l10n.selectHint,
                                   style: AppTextStyles.muted,
                                 ),
                               ],
@@ -1279,16 +1265,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                           ),
                                           onAskMore: () {
                                             setState(
-                                              () => askAbout = tr(
-                                                AppStrings.wordInLine,
-                                                values: {
-                                                  'words':
-                                                      item.card?['term'] ??
-                                                      item.word,
-                                                  'line': item.cue.text
-                                                      .replaceAll('\n', ' '),
-                                                },
-                                              ),
+                                              () => askAbout = context.l10n
+                                                  .wordInLine(
+                                                    item.card?['term'] ??
+                                                        item.word,
+                                                    item.cue.text.replaceAll(
+                                                      '\n',
+                                                      ' ',
+                                                    ),
+                                                  ),
                                             );
                                             ask();
                                           },
@@ -1337,14 +1322,14 @@ class PlaybackError extends StatelessWidget {
   final VoidCallback onOpenOther;
   final VoidCallback onDismiss;
 
-  static String _stream(Map<String, dynamic> s) {
+  static String _stream(AppLocalizations l10n, Map<String, dynamic> s) {
     final w = s['width'], h = s['height'], ch = s['channels'];
     return [
       '#${s['index']} ${s['type']}',
       [s['codec'], if (s['profile'] != null) '(${s['profile']})'].join(' '),
       if (w != null && h != null) '$w×$h',
       s['pix_fmt'],
-      if (ch != null) tr(AppStrings.channelsShort, values: {'n': ch}),
+      if (ch != null) l10n.channelsShort(ch),
       s['language'],
     ].whereType<String>().join(' · ');
   }
@@ -1363,27 +1348,23 @@ class PlaybackError extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              tr(AppStrings.cantPlayFile),
+              context.l10n.cantPlayFile,
               style: AppTextStyles.semiBold(size: AppFontSize.s20),
             ),
             const SizedBox(height: AppScale.s6),
             Text(message, style: muted),
             const SizedBox(height: AppScale.s16),
             if (p == null)
-              Text(tr(AppStrings.readingFile), style: muted)
+              Text(context.l10n.readingFile, style: muted)
             else ...[
               if (p['container'] != null)
-                Text(
-                  tr(
-                    AppStrings.containerLabel,
-                    values: {'container': p['container']},
-                  ),
-                ),
-              for (final s in streams ?? const []) Text(_stream(s)),
+                Text(context.l10n.containerLabel(p['container'])),
+              for (final s in streams ?? const [])
+                Text(_stream(context.l10n, s)),
               if (p['error'] != null) ...[
                 const SizedBox(height: AppScale.s8),
                 Text(
-                  tr(AppStrings.ffprobeLabel, values: {'error': p['error']}),
+                  context.l10n.ffprobeLabel(p['error']),
                   style: muted,
                   maxLines: 4,
                   overflow: TextOverflow.ellipsis,
@@ -1396,12 +1377,12 @@ class PlaybackError extends StatelessWidget {
               children: [
                 TextButton(
                   onPressed: onDismiss,
-                  child: Text(tr(AppStrings.keepWatching)),
+                  child: Text(context.l10n.keepWatching),
                 ),
                 const SizedBox(width: AppScale.s8),
                 FilledButton(
                   onPressed: onOpenOther,
-                  child: Text(tr(AppStrings.openAnotherFile)),
+                  child: Text(context.l10n.openAnotherFile),
                 ),
               ],
             ),
@@ -1459,7 +1440,7 @@ class _DemoJobState extends State<DemoJob> {
               foregroundColor: ColorManager.text,
               side: const BorderSide(color: ColorManager.muted),
             ),
-            child: Text(tr(AppStrings.runDemoJob)),
+            child: Text(context.l10n.runDemoJob),
           ),
           if (progress != null) ...[
             const SizedBox(height: AppScale.s8),

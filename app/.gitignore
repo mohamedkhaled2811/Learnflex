@@ -44,6 +44,11 @@ coverage/
 **/GeneratedPluginRegistrant.*
 **/Flutter/ephemeral/
 
+# `flutter gen-l10n` output. The ARB files in lib/l10n are the source of truth;
+# these are generated from them on every build, so they are not edited or kept.
+lib/l10n/app_localizations*.dart
+l10n_untranslated.json
+
 # Flutter symbolication / obfuscation output
 
 app.*.symbols

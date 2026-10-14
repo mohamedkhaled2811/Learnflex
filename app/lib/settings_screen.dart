@@ -6,19 +6,20 @@ import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
-import 'package:learnflex/core/strings/translations.dart';
+import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/widgets/glass.dart';
+import 'package:learnflex/features/settings/presentation/widgets/interface_language_picker.dart';
 
 import 'core/sidecar/sidecar_client.dart';
 
 /// A preset only fills in the base URL (SPEC › LLM provider layer). The name is
 /// the interface's, the id and the URL are not.
-Map<String, (String, String?)> presets() => {
-  'ollama': (tr(AppStrings.presetOllama), 'http://localhost:11434/v1'),
-  'lmstudio': (tr(AppStrings.presetLmStudio), 'http://localhost:1234/v1'),
-  'openai': (tr(AppStrings.presetOpenAi), 'https://api.openai.com/v1'),
-  'openrouter': (tr(AppStrings.presetOpenRouter), 'https://openrouter.ai/api/v1'),
-  'custom': (tr(AppStrings.presetCustom), null),
+Map<String, (String, String?)> presets(AppLocalizations l10n) => {
+  'ollama': (l10n.presetOllama, 'http://localhost:11434/v1'),
+  'lmstudio': (l10n.presetLmStudio, 'http://localhost:1234/v1'),
+  'openai': (l10n.presetOpenAi, 'https://api.openai.com/v1'),
+  'openrouter': (l10n.presetOpenRouter, 'https://openrouter.ai/api/v1'),
+  'custom': (l10n.presetCustom, null),
 };
 
 /// Same rule as the sidecar's `is_remote`: anything not on this machine.
@@ -93,8 +94,8 @@ class _ProviderSettingsState extends State<ProviderSettings> {
     setState(() {
       busy = true;
       status = model.isEmpty
-          ? tr(AppStrings.connecting)
-          : tr(AppStrings.checkingModel, values: {'model': model});
+          ? context.l10n.connecting
+          : context.l10n.checkingModel(model);
       hint = null;
     });
     final r = await widget.sidecar.send('POST', '/llm/test', {
@@ -112,15 +113,8 @@ class _ProviderSettingsState extends State<ProviderSettings> {
       status = !ok
           ? r['error'] as String
           : model.isEmpty
-          ? trCount(
-              models.length,
-              AppStrings.connectedModelsOne,
-              AppStrings.connectedModelsOther,
-            )
-          : tr(
-              AppStrings.modelWorks,
-              values: {'model': model, 'json': r['mode']},
-            );
+          ? context.l10n.connectedModels(models.length)
+          : context.l10n.modelWorks(model, r['mode']);
     });
     return ok;
   }
@@ -155,11 +149,7 @@ class _ProviderSettingsState extends State<ProviderSettings> {
       initialValue: options.contains(value) ? value : null,
       decoration: InputDecoration(labelText: label),
       hint: Text(
-        tr(
-          models.isEmpty
-              ? AppStrings.toChooseModel
-              : AppStrings.chooseAModel,
-        ),
+        models.isEmpty ? context.l10n.toChooseModel : context.l10n.chooseAModel,
       ),
       items: [
         for (final m in options)
@@ -182,8 +172,18 @@ class _ProviderSettingsState extends State<ProviderSettings> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // The interface's own language, apart from the model below it and
+              // apart from the languages a profile learns. Each chip names a
+              // language in that language.
               Text(
-                tr(AppStrings.languageModel),
+                context.l10n.interfaceLanguage,
+                style: AppTextStyles.semiBold(size: AppFontSize.s22),
+              ),
+              const SizedBox(height: AppScale.s12),
+              const InterfaceLanguagePicker(),
+              const Divider(height: AppScale.s32),
+              Text(
+                context.l10n.languageModel,
                 style: AppTextStyles.semiBold(size: AppFontSize.s22),
               ),
               const SizedBox(height: AppScale.s16),
@@ -191,8 +191,9 @@ class _ProviderSettingsState extends State<ProviderSettings> {
                 spacing: AppScale.s8,
                 runSpacing: AppScale.s8,
                 children: [
-                  for (final MapEntry(key: id, value: (name, base))
-                      in presets().entries)
+                  for (final MapEntry(key: id, value: (name, base)) in presets(
+                    context.l10n,
+                  ).entries)
                     ChoiceChip(
                       label: Text(name),
                       selected: preset == id,
@@ -210,30 +211,30 @@ class _ProviderSettingsState extends State<ProviderSettings> {
               const SizedBox(height: AppScale.s12),
               TextField(
                 controller: url,
-                decoration: InputDecoration(labelText: tr(AppStrings.baseUrl)),
+                decoration: InputDecoration(labelText: context.l10n.baseUrl),
                 onChanged: (_) => preset = 'custom',
               ),
               TextField(
                 controller: key,
                 obscureText: true,
                 decoration: InputDecoration(
-                  labelText: tr(AppStrings.apiKey),
+                  labelText: context.l10n.apiKey,
                   hintText: keySet
-                      ? tr(AppStrings.savedInKeychain)
-                      : (remote ? '' : tr(AppStrings.notNeededLocally)),
+                      ? context.l10n.savedInKeychain
+                      : (remote ? '' : context.l10n.notNeededLocally),
                 ),
               ),
               const SizedBox(height: AppScale.s12),
               _modelPicker(
-                tr(AppStrings.analysisModel),
+                context.l10n.analysisModel,
                 analysisModel,
                 (m) => analysisModel = m,
               ),
               _modelPicker(
-                tr(AppStrings.chatModel),
+                context.l10n.chatModel,
                 chatModel,
                 (m) => chatModel = m,
-                emptyLabel: tr(AppStrings.sameAsAnalysis),
+                emptyLabel: context.l10n.sameAsAnalysis,
               ),
               if (remote) ...[
                 const SizedBox(height: AppScale.s16),
@@ -243,7 +244,7 @@ class _ProviderSettingsState extends State<ProviderSettings> {
                     color: ColorManager.expression.withValues(alpha: .12),
                     borderRadius: BorderRadius.circular(AppRadii.notice),
                   ),
-                  child: Text(tr(AppStrings.privacyNotice, values: {'host': host})),
+                  child: Text(context.l10n.privacyNotice(host)),
                 ),
               ],
               if (status != null) ...[
@@ -260,7 +261,7 @@ class _ProviderSettingsState extends State<ProviderSettings> {
                       child: SelectableText(hint!, style: AppTextStyles.mono),
                     ),
                     CtlButton(
-                      label: tr(AppStrings.copy),
+                      label: context.l10n.copy,
                       onPressed: () =>
                           Clipboard.setData(ClipboardData(text: hint!)),
                       child: const Icon(Icons.copy_rounded, size: AppScale.s18),
@@ -273,17 +274,17 @@ class _ProviderSettingsState extends State<ProviderSettings> {
                 children: [
                   TextButton(
                     onPressed: busy ? null : () => test(),
-                    child: Text(tr(AppStrings.testConnection)),
+                    child: Text(context.l10n.testConnection),
                   ),
                   const SizedBox(width: AppScale.s8),
                   TextButton(
                     onPressed: () => Navigator.pop(context),
-                    child: Text(tr(AppStrings.cancel)),
+                    child: Text(context.l10n.cancel),
                   ),
                   const SizedBox(width: AppScale.s8),
                   FilledButton(
                     onPressed: busy ? null : save,
-                    child: Text(tr(AppStrings.save)),
+                    child: Text(context.l10n.save),
                   ),
                 ],
               ),
