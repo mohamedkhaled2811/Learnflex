@@ -362,3 +362,9 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 - The move changed no value. Sizes, weights, colours, line heights, letter spacing, font features and shadows were read out of the tree before and after and compared.
 - `app/lib/routes_manager.dart` holds `Routes` (`/vocabulary`, `/review`) and `RouteGenerator.onGenerateRoute`, which builds each screen with the cubit that lasts as long as the visit. `vocabulary_route.dart` and `review_route.dart` are deleted: the player pushes `Routes.vocabulary`, and the vocabulary screen pushes `Routes.review` with the learner's reading direction as the argument. A name no screen answers to throws `FlutterError`, so a typo shows up at once.
 - The routes manager sits at `app/lib/`, not in `core/`: it imports every feature, and core imports none. `test/routes_manager_test.dart` pushes both names through the generator.
+
+## 2026-10-14 · Gradient manager
+
+- `core/design/gradient_manager.dart` holds `AppGradients`: the indigo and plum backdrop glows and the clip placeholder, each with its colours, its alignments, its radius and its stops. The backdrop and the clip view ask for one by name. The color sweep left this geometry literal and named this file as where it would go.
+- The geometry stays a number inside the manager rather than an `AppScale` step. An alignment factor, a radius multiplier and a stop mean something only inside the gradient they belong to, unlike a gap or a corner radius.
+- The three gradients resolve to the same colours, alignments, radii and stops as before the move.
