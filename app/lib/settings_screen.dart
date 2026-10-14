@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:learnflex/core/design/color_manager.dart';
 
 import 'core/sidecar/sidecar_client.dart';
 import 'glass.dart';
-import 'theme.dart';
 
 /// A preset only fills in the base URL (SPEC › LLM provider layer).
 const presets = {
@@ -222,7 +222,7 @@ class _ProviderSettingsState extends State<ProviderSettings> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Tokens.expression.withValues(alpha: .12),
+                    color: ColorManager.expression.withValues(alpha: .12),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
@@ -236,7 +236,7 @@ class _ProviderSettingsState extends State<ProviderSettings> {
                 Text(
                   status!,
                   style: TextStyle(
-                    color: failed ? Colors.redAccent : Tokens.muted,
+                    color: failed ? Colors.redAccent : ColorManager.muted,
                   ),
                 ),
               ],

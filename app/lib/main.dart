@@ -4,6 +4,9 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:learnflex/app_lifecycle.dart';
+import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/sizing_manager.dart';
+import 'package:learnflex/core/design/theme_manager.dart';
 import 'package:learnflex/core/di/injection.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
@@ -22,7 +25,6 @@ import 'settings_screen.dart';
 import 'core/sidecar/sidecar_client.dart';
 import 'speech.dart';
 import 'subtitles.dart';
-import 'theme.dart';
 import 'vocabulary_screen.dart';
 
 const videoExtensions = [
@@ -99,7 +101,7 @@ class _LearnflexAppState extends State<LearnflexApp> {
             body: Backdrop(
               child: Center(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(Tokens.inset),
+                  padding: const EdgeInsets.all(AppSize.inset),
                   child: ProfilePicker(
                     profiles: widget.profiles,
                     onPicked: (_) => setState(() => picking = false),
@@ -871,9 +873,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const inset = Tokens.inset;
+    const inset = AppSize.inset;
     // The control bar stops short of the panel so the panel's column stays clear.
-    final besidePanel = panelOpen ? Tokens.panelWidth + inset + 44 : 28.0;
+    final besidePanel = panelOpen ? AppSize.panelWidth + inset + 44 : 28.0;
     return Scaffold(
       body: Stack(
         children: [
@@ -967,7 +969,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         Text(
                           subtitleStatus!,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Tokens.muted),
+                          style: const TextStyle(color: ColorManager.muted),
                         ),
                     ],
                   ),
@@ -1126,7 +1128,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
               top: inset,
               right: inset,
               bottom: inset,
-              width: Tokens.panelWidth,
+              width: AppSize.panelWidth,
               child: GlassPanel(
                 padding: const EdgeInsets.all(16),
                 child: Column(
@@ -1154,7 +1156,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                 Text(
                                   'Click a word in the subtitles for its card, '
                                   'or ask anything below. Shift+click picks several words.',
-                                  style: TextStyle(color: Tokens.muted),
+                                  style: TextStyle(color: ColorManager.muted),
                                 ),
                               ],
                             )
@@ -1259,7 +1261,7 @@ class PlaybackError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const muted = TextStyle(color: Tokens.muted);
+    const muted = TextStyle(color: ColorManager.muted);
     final p = probe;
     final streams = (p?['streams'] as List?)?.cast<Map<String, dynamic>>();
     return ConstrainedBox(
@@ -1358,8 +1360,8 @@ class _DemoJobState extends State<DemoJob> {
           OutlinedButton(
             onPressed: running ? null : run,
             style: OutlinedButton.styleFrom(
-              foregroundColor: Tokens.text,
-              side: const BorderSide(color: Tokens.muted),
+              foregroundColor: ColorManager.text,
+              side: const BorderSide(color: ColorManager.muted),
             ),
             child: const Text('Run demo job'),
           ),

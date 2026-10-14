@@ -1,17 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/sizing_manager.dart';
+import 'package:learnflex/core/design/typography_manager.dart';
 
 import 'clip_player.dart';
 import 'core/sidecar/sidecar_client.dart';
 import 'glass.dart';
-import 'theme.dart';
 import 'vocabulary.dart';
 
 const _grades = [
-  ('again', 'Again', Tokens.again),
-  ('hard', 'Hard', Tokens.expression),
-  ('good', 'Good', Tokens.good),
-  ('easy', 'Easy', Tokens.progress),
+  ('again', 'Again', ColorManager.again),
+  ('hard', 'Hard', ColorManager.expression),
+  ('good', 'Good', ColorManager.good),
+  ('easy', 'Easy', ColorManager.progress),
 ];
 
 /// "10 min", "3 days": how long until a card comes back.
@@ -172,16 +174,16 @@ class _ReviewScreenState extends State<ReviewScreen> {
               Text(
                 ipa,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Tokens.muted, fontSize: 13.5),
+                style: const TextStyle(color: ColorManager.muted, fontSize: 13.5),
               ),
             const SizedBox(height: 4),
             Text(
               e.translation,
               textAlign: TextAlign.center,
               textDirection: dir,
-              style: Tokens.arabic.copyWith(
+              style: AppText.arabic.copyWith(
                 fontSize: 17,
-                color: Tokens.translation,
+                color: ColorManager.translation,
               ),
             ),
             const SizedBox(height: 4),
@@ -189,9 +191,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
               e.explanation,
               textAlign: TextAlign.center,
               textDirection: dir,
-              style: Tokens.arabic.copyWith(
+              style: AppText.arabic.copyWith(
                 fontSize: 14.5,
-                color: Tokens.muted,
+                color: ColorManager.muted,
               ),
             ),
             const SizedBox(height: 18),
@@ -216,7 +218,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
             const Text(
               'Intervals come from FSRS: each word gets its own.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Tokens.muted, fontSize: 12.5),
+              style: TextStyle(color: ColorManager.muted, fontSize: 12.5),
             ),
           ],
         ],
@@ -232,7 +234,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
               children: [
                 Center(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(Tokens.inset),
+                    padding: const EdgeInsets.all(AppSize.inset),
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 560),
                       child: GlassPanel(
@@ -243,8 +245,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
                   ),
                 ),
                 Positioned(
-                  top: Tokens.inset,
-                  left: Tokens.inset,
+                  top: AppSize.inset,
+                  left: AppSize.inset,
                   child: GlassPanel(
                     radius: 22,
                     child: CtlButton(
@@ -283,7 +285,7 @@ class _GradeButton extends StatelessWidget {
       color: Colors.white.withValues(alpha: .04),
       shape: RoundedRectangleBorder(
         borderRadius: shape,
-        side: const BorderSide(color: Tokens.glassBorder),
+        side: const BorderSide(color: ColorManager.glassBorder),
       ),
       child: InkWell(
         onTap: onPressed,
@@ -305,7 +307,7 @@ class _GradeButton extends StatelessWidget {
                 hint,
                 style: const TextStyle(
                   fontSize: 12,
-                  color: Tokens.muted,
+                  color: ColorManager.muted,
                   fontFeatures: [FontFeature.tabularFigures()],
                 ),
               ),
@@ -329,7 +331,7 @@ class _Done extends StatelessWidget {
       const Icon(
         Icons.check_circle_outline_rounded,
         size: 40,
-        color: Tokens.good,
+        color: ColorManager.good,
       ),
       const SizedBox(height: 10),
       Text(
@@ -341,7 +343,7 @@ class _Done extends StatelessWidget {
       const SizedBox(height: 4),
       const Text(
         'Words come back when they are due again.',
-        style: TextStyle(color: Tokens.muted),
+        style: TextStyle(color: ColorManager.muted),
       ),
     ],
   );

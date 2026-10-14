@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
+import 'core/design/color_manager.dart';
 import 'core/sidecar/sidecar_client.dart';
-import 'theme.dart';
 
 /// Words from a pasted list (split on new lines and commas) or a file (the first column of each row).
 // ponytail: no quoted CSV fields; a word list never needs them. Add a CSV parser if one does.
@@ -93,7 +93,7 @@ class _KnownWordsDialogState extends State<KnownWordsDialog> {
             const Text(
               "Words you already know won't become cards. Words you are "
               'learning keep that status.',
-              style: TextStyle(color: Tokens.muted),
+              style: TextStyle(color: ColorManager.muted),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -119,7 +119,7 @@ class _KnownWordsDialogState extends State<KnownWordsDialog> {
                 const Spacer(),
                 Text(
                   fileName == null ? '$n words' : '$n words from $fileName',
-                  style: const TextStyle(color: Tokens.muted),
+                  style: const TextStyle(color: ColorManager.muted),
                 ),
               ],
             ),

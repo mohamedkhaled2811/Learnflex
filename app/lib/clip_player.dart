@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import 'core/design/color_manager.dart';
 import 'glass.dart';
-import 'theme.dart';
 import 'vocabulary.dart';
 
 const clipLead = Duration(seconds: 2); // heard before the line starts
@@ -102,7 +102,7 @@ class _ClipViewState extends State<ClipView> {
                     failed
                         ? "Can't play this clip"
                         : 'The file has moved or been deleted',
-                    style: const TextStyle(color: Tokens.muted, fontSize: 13.5),
+                    style: const TextStyle(color: ColorManager.muted, fontSize: 13.5),
                   ),
                 ),
               Positioned(
@@ -168,7 +168,7 @@ class HighlightedLine extends StatelessWidget {
           TextSpan(
             text: text.substring(at, at + term.length),
             style: const TextStyle(
-              color: Tokens.expression,
+              color: ColorManager.expression,
               fontWeight: FontWeight.w600,
             ),
           ),

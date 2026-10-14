@@ -1,11 +1,13 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/radii_manager.dart';
+import 'package:learnflex/core/design/typography_manager.dart';
 
 import 'glass.dart';
 import 'languages.dart';
 import 'profile.dart';
-import 'theme.dart';
 
 const _avatarColors = [
   Color(0xFF5865F2),
@@ -100,9 +102,9 @@ class _ProfilePickerState extends State<ProfilePicker> {
                   Text(
                     '${languageName(p.targetLang)} → ${languageName(p.nativeLang)}',
                     overflow: TextOverflow.ellipsis,
-                    style: Tokens.arabic.copyWith(
+                    style: AppText.arabic.copyWith(
                       fontSize: 13,
-                      color: Tokens.muted,
+                      color: ColorManager.muted,
                     ),
                   ),
                   Container(
@@ -111,7 +113,7 @@ class _ProfilePickerState extends State<ProfilePicker> {
                       vertical: 2,
                     ),
                     decoration: BoxDecoration(
-                      color: Tokens.accent.withValues(alpha: .22),
+                      color: ColorManager.accent.withValues(alpha: .22),
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
@@ -120,7 +122,7 @@ class _ProfilePickerState extends State<ProfilePicker> {
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
                         letterSpacing: .7,
-                        color: Tokens.accentSoft,
+                        color: ColorManager.accentSoft,
                       ),
                     ),
                   ),
@@ -137,7 +139,7 @@ class _ProfilePickerState extends State<ProfilePicker> {
                   style: TextStyle(
                     fontSize: 32,
                     fontWeight: FontWeight.w300,
-                    color: Tokens.muted,
+                    color: ColorManager.muted,
                   ),
                 ),
               ),
@@ -146,7 +148,7 @@ class _ProfilePickerState extends State<ProfilePicker> {
                   'Add profile',
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
-                    color: Tokens.muted,
+                    color: ColorManager.muted,
                   ),
                 ),
               ],
@@ -214,7 +216,7 @@ class _Tile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shape = BorderRadius.circular(Tokens.panelRadius);
+    final shape = BorderRadius.circular(AppRadii.panel);
     final content = Padding(
       padding: const EdgeInsets.fromLTRB(14, 20, 14, 16),
       child: Column(
@@ -231,18 +233,18 @@ class _Tile extends StatelessWidget {
         borderRadius: shape,
         child: BackdropFilter(
           filter: ImageFilter.blur(
-            sigmaX: Tokens.glassBlur,
-            sigmaY: Tokens.glassBlur,
+            sigmaX: ColorManager.glassBlurSigma,
+            sigmaY: ColorManager.glassBlurSigma,
           ),
           child: Material(
-            color: Tokens.glass,
+            color: ColorManager.glass,
             shape: dashed
                 ? null
                 : RoundedRectangleBorder(
                     borderRadius: shape,
                     // Selected: the border plus a 1 px ring, as in the mockup.
                     side: BorderSide(
-                      color: selected ? Tokens.accent : Tokens.glassBorder,
+                      color: selected ? ColorManager.accent : ColorManager.glassBorder,
                       width: selected ? 2 : 1,
                     ),
                   ),
@@ -275,12 +277,12 @@ class _DashedBorder extends CustomPainter {
     final paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1
-      ..color = selected ? Tokens.accent : Colors.white.withValues(alpha: .25);
+      ..color = selected ? ColorManager.accent : Colors.white.withValues(alpha: .25);
     final outline = Path()
       ..addRRect(
         RRect.fromRectAndRadius(
           Offset.zero & size,
-          const Radius.circular(Tokens.panelRadius),
+          const Radius.circular(AppRadii.panel),
         ).deflate(.5),
       );
     for (final metric in outline.computeMetrics()) {
@@ -310,15 +312,15 @@ InputDecoration boxField() => InputDecoration(
   contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
   border: OutlineInputBorder(
     borderRadius: BorderRadius.circular(12),
-    borderSide: const BorderSide(color: Tokens.glassBorder),
+    borderSide: const BorderSide(color: ColorManager.glassBorder),
   ),
   enabledBorder: OutlineInputBorder(
     borderRadius: BorderRadius.circular(12),
-    borderSide: const BorderSide(color: Tokens.glassBorder),
+    borderSide: const BorderSide(color: ColorManager.glassBorder),
   ),
   focusedBorder: OutlineInputBorder(
     borderRadius: BorderRadius.circular(12),
-    borderSide: const BorderSide(color: Tokens.accentSoft),
+    borderSide: const BorderSide(color: ColorManager.accentSoft),
   ),
 );
 
@@ -332,7 +334,7 @@ class _Field extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Text(label, style: const TextStyle(fontSize: 13, color: Tokens.muted)),
+      Text(label, style: const TextStyle(fontSize: 13, color: ColorManager.muted)),
       const SizedBox(height: 6),
       child,
     ],
@@ -387,7 +389,7 @@ class _NewProfileFormState extends State<NewProfileForm> {
             child: Text(
               value,
               overflow: TextOverflow.ellipsis,
-              style: Tokens.arabic.copyWith(fontSize: 15),
+              style: AppText.arabic.copyWith(fontSize: 15),
             ),
           ),
       ],
@@ -448,7 +450,7 @@ class _NewProfileFormState extends State<NewProfileForm> {
                 padding: EdgeInsets.only(top: 6),
                 child: Text(
                   'Pick two different languages.',
-                  style: TextStyle(color: Tokens.expression, fontSize: 13),
+                  style: TextStyle(color: ColorManager.expression, fontSize: 13),
                 ),
               ),
             const SizedBox(height: 14),
@@ -532,7 +534,7 @@ class _Bootstrap extends StatelessWidget {
     return Semantics(
       checked: checked,
       child: Material(
-        color: Tokens.progress.withValues(alpha: .08),
+        color: ColorManager.progress.withValues(alpha: .08),
         borderRadius: shape,
         child: InkWell(
           borderRadius: shape,
@@ -548,9 +550,9 @@ class _Bootstrap extends StatelessWidget {
                   margin: const EdgeInsets.only(top: 2),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: checked ? Tokens.accent : Colors.transparent,
+                    color: checked ? ColorManager.accent : Colors.transparent,
                     borderRadius: BorderRadius.circular(5),
-                    border: checked ? null : Border.all(color: Tokens.muted),
+                    border: checked ? null : Border.all(color: ColorManager.muted),
                   ),
                   child: checked
                       ? const Icon(Icons.check, size: 13, color: Colors.white)
@@ -562,14 +564,14 @@ class _Bootstrap extends StatelessWidget {
                     TextSpan(
                       style: const TextStyle(
                         fontSize: 13.5,
-                        color: Tokens.muted,
+                        color: ColorManager.muted,
                       ),
                       children: [
                         const TextSpan(text: 'Mark the '),
                         TextSpan(
                           text: digits,
                           style: const TextStyle(
-                            color: Tokens.text,
+                            color: ColorManager.text,
                             fontWeight: FontWeight.w600,
                           ),
                         ),

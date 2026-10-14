@@ -3,6 +3,9 @@ import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/sizing_manager.dart';
+import 'package:learnflex/core/design/typography_manager.dart';
 
 import 'clip_player.dart';
 import 'core/sidecar/sidecar_client.dart';
@@ -11,7 +14,6 @@ import 'known_words_dialog.dart';
 import 'languages.dart';
 import 'profile.dart';
 import 'review_screen.dart';
-import 'theme.dart';
 import 'vocabulary.dart';
 
 const _statuses = {
@@ -44,7 +46,7 @@ const _months = [
 
 String kindLabel(String kind) => kind.replaceAll('_', ' ');
 
-const _line = BorderSide(color: Tokens.glassBorder);
+const _line = BorderSide(color: ColorManager.glassBorder);
 
 /// Every word the active learner saved: search, filters, play clip, notes, export, review.
 class VocabularyScreen extends StatefulWidget {
@@ -220,7 +222,7 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
                 style: const TextStyle(
                   fontSize: 14.5,
                   fontWeight: FontWeight.w400,
-                  color: Tokens.muted,
+                  color: ColorManager.muted,
                 ),
               ),
             ],
@@ -237,7 +239,7 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
             ),
             child: Row(
               children: [
-                const Icon(Icons.search_rounded, size: 18, color: Tokens.muted),
+                const Icon(Icons.search_rounded, size: 18, color: ColorManager.muted),
                 const SizedBox(width: 10),
                 Expanded(
                   child: TextField(
@@ -246,7 +248,7 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
                     style: const TextStyle(fontSize: 14.5),
                     decoration: const InputDecoration.collapsed(
                       hintText: 'Search words, translations, notes…',
-                      hintStyle: TextStyle(color: Tokens.muted, fontSize: 14.5),
+                      hintStyle: TextStyle(color: ColorManager.muted, fontSize: 14.5),
                     ),
                   ),
                 ),
@@ -385,7 +387,7 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
     );
   }
 
-  Widget _message(String text, {Color color = Tokens.muted}) => Center(
+  Widget _message(String text, {Color color = ColorManager.muted}) => Center(
     child: Padding(
       padding: const EdgeInsets.all(24),
       child: Text(text, style: TextStyle(color: color)),
@@ -400,16 +402,16 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1080),
             child: Padding(
-              padding: const EdgeInsets.all(Tokens.inset),
+              padding: const EdgeInsets.all(AppSize.inset),
               child: GlassPanel(
                 radius: 18,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _header(),
-                    const Divider(height: 1, color: Tokens.glassBorder),
+                    const Divider(height: 1, color: ColorManager.glassBorder),
                     _filters(),
-                    const Divider(height: 1, color: Tokens.glassBorder),
+                    const Divider(height: 1, color: ColorManager.glassBorder),
                     Expanded(child: _list()),
                   ],
                 ),
@@ -423,13 +425,13 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
 }
 
 (Color, Color) kindColors(String kind) => kind == 'word'
-    ? (Tokens.accentSoft, Tokens.accentSoft.withValues(alpha: .14))
-    : (Tokens.expression, Tokens.expression.withValues(alpha: .14));
+    ? (ColorManager.accentSoft, ColorManager.accentSoft.withValues(alpha: .14))
+    : (ColorManager.expression, ColorManager.expression.withValues(alpha: .14));
 
 (Color, Color) statusColors(String status) => switch (status) {
-  'known' => (const Color(0xFF6FD391), Tokens.good.withValues(alpha: .18)),
-  'learning' => (Tokens.expression, Tokens.expression.withValues(alpha: .16)),
-  _ => (Tokens.muted, Colors.white.withValues(alpha: .08)),
+  'known' => (const Color(0xFF6FD391), ColorManager.good.withValues(alpha: .18)),
+  'learning' => (ColorManager.expression, ColorManager.expression.withValues(alpha: .16)),
+  _ => (ColorManager.muted, Colors.white.withValues(alpha: .08)),
 };
 
 class _VocabRow extends StatelessWidget {
@@ -451,7 +453,7 @@ class _VocabRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final e = entry;
-    const muted = TextStyle(color: Tokens.muted);
+    const muted = TextStyle(color: ColorManager.muted);
     final dir = nativeRtl ? TextDirection.rtl : TextDirection.ltr;
     final (kindFg, kindBg) = kindColors(e.kind);
     final (statusFg, statusBg) = statusColors(e.status);
@@ -478,9 +480,9 @@ class _VocabRow extends StatelessWidget {
         Text(
           e.translation,
           textDirection: dir,
-          style: Tokens.arabic.copyWith(
+          style: AppText.arabic.copyWith(
             fontSize: 17,
-            color: Tokens.translation,
+            color: ColorManager.translation,
           ),
         ),
         if (e.explanation.isNotEmpty) ...[
@@ -488,7 +490,7 @@ class _VocabRow extends StatelessWidget {
           Text(
             e.explanation,
             textDirection: dir,
-            style: Tokens.arabic.copyWith(fontSize: 14.5, color: Tokens.muted),
+            style: AppText.arabic.copyWith(fontSize: 14.5, color: ColorManager.muted),
           ),
         ],
         const SizedBox(height: 6),
@@ -496,7 +498,7 @@ class _VocabRow extends StatelessWidget {
           padding: const EdgeInsetsDirectional.only(start: 12),
           decoration: const BoxDecoration(
             border: BorderDirectional(
-              start: BorderSide(color: Tokens.glassBorder, width: 2),
+              start: BorderSide(color: ColorManager.glassBorder, width: 2),
             ),
           ),
           child: HighlightedLine(
@@ -547,7 +549,7 @@ class _VocabRow extends StatelessWidget {
         ),
         const Text(
           'Shows text only',
-          style: TextStyle(fontSize: 12, color: Tokens.expression),
+          style: TextStyle(fontSize: 12, color: ColorManager.expression),
         ),
       ],
       ActionPill(
@@ -715,7 +717,7 @@ class _ExportDialogState extends State<_ExportDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Words', style: TextStyle(color: Tokens.muted)),
+          const Text('Words', style: TextStyle(color: ColorManager.muted)),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -740,7 +742,7 @@ class _ExportDialogState extends State<_ExportDialog> {
                 ? 'One spreadsheet file. Opens in Excel, Numbers or Google Sheets.'
                 : 'A note per word plus an index note, in a "Learnflex" folder inside '
                       'the folder you pick. Notes with the same name there are replaced.',
-            style: const TextStyle(color: Tokens.muted),
+            style: const TextStyle(color: ColorManager.muted),
           ),
           if (error != null) ...[
             const SizedBox(height: 10),
