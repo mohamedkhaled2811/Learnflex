@@ -404,3 +404,10 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 - The library and vocabulary screens now import `core/routing/routes.dart` instead of the root file, so no feature depends on the app shell. `main.dart` imports both: the names for its own push, the generator for `MaterialApp`.
 - `PlayerRequest` is the one argument the routes declare; the library builds it as a record literal, so the name is what the generator reads rather than a type the screens import.
 - Unchanged: the generator still imports `main.dart` for `PlayerScreen`, so the cycle between the two root files stays until the player leaves `main.dart` — a separate change.
+
+## 2026-10-15 · The player leaves main.dart
+
+- `PlayerScreen`, its state, `PlaybackError`, `DemoJob` and `videoExtensions` move from `lib/main.dart` to `lib/player_screen.dart`. `main.dart` keeps the app shell: `main`, `LearnflexApp` and `_Splash`.
+- `lib/routes_manager.dart` imports `player_screen.dart` instead of `main.dart`, so the cycle between the two root files is gone. `main.dart` no longer imports the route names: the only push that used them was the player's.
+- The player stays at `lib/`, beside its own widgets (`glass.dart`, `card_view.dart`, `feed.dart`, `overlay.dart`, `prewatch.dart`, `analysis.dart`, `subtitles.dart`, `speech.dart`, `settings_screen.dart`, `markers.dart`). Folding them into a `features/player/` is still a change of its own; this only takes the screen out of the shell.
+- `DemoJob` is unused — a Phase 0 check whose real jobs never came. It moves with the player unchanged; deleting it is a separate change.
