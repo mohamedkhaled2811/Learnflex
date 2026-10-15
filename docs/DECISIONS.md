@@ -397,3 +397,17 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
 - Right-to-left comes from `flutter_localizations` (`GlobalWidgetsLocalizations` reads the `locale`), added from the Flutter SDK rather than the reference project's `easy_localization`. `MaterialApp` takes `locale`, and its `supportedLocales` and `localizationsDelegates` from `AppLocalizations`, which carries the three global delegates with it. Only text direction mirrors for now: the player positions its panels physically (`left`/`right`), so the layout does not flip, and moving it to `start`/`end` is a separate change.
 - The picker is a row of chips at the top of the provider settings dialog, each naming a language in that language (`Languages.name`). It is the interface's own setting, so it sits above the language-model section, not inside it.
 - `test/l10n/arb_test.dart` holds `interfaceLanguages` and the ARB files to each other. `test/features/settings/interface_language_api_repository_test.dart` covers the saved value, the fallback and a mapped `Failure`; `interface_language_cubit_test.dart` covers load, an unreachable sidecar, a switch, a save that fails and an unknown code; `injection_test.dart` covers the module. `sidecar/tests/test_settings.py` covers the default and the round trip. The widget tests pump `AppLocalizations.localizationsDelegates` for English, because `context.l10n` has nothing to read without them.
+
+## 2026-10-15 · Route names move to core
+
+- `Routes` and `PlayerRequest` move from `lib/routes_manager.dart` to `core/routing/routes.dart`. They are the vocabulary a screen pushes with — the names and the argument shape — and they import nothing, so a feature can name a route without importing the app root. `lib/routes_manager.dart` keeps `RouteGenerator`, the composition root that turns a name into a screen and imports every feature; it is the one file that must know them, which is why it stays at `lib/` and not in `core/`.
+- The library and vocabulary screens now import `core/routing/routes.dart` instead of the root file, so no feature depends on the app shell. `main.dart` imports both: the names for its own push, the generator for `MaterialApp`.
+- `PlayerRequest` is the one argument the routes declare; the library builds it as a record literal, so the name is what the generator reads rather than a type the screens import.
+- Unchanged: the generator still imports `main.dart` for `PlayerScreen`, so the cycle between the two root files stays until the player leaves `main.dart` — a separate change.
+
+## 2026-10-15 · The player leaves main.dart
+
+- `PlayerScreen`, its state, `PlaybackError`, `DemoJob` and `videoExtensions` move from `lib/main.dart` to `lib/player_screen.dart`. `main.dart` keeps the app shell: `main`, `LearnflexApp` and `_Splash`.
+- `lib/routes_manager.dart` imports `player_screen.dart` instead of `main.dart`, so the cycle between the two root files is gone. `main.dart` no longer imports the route names: the only push that used them was the player's.
+- The player stays at `lib/`, beside its own widgets (`glass.dart`, `card_view.dart`, `feed.dart`, `overlay.dart`, `prewatch.dart`, `analysis.dart`, `subtitles.dart`, `speech.dart`, `settings_screen.dart`, `markers.dart`). Folding them into a `features/player/` is still a change of its own; this only takes the screen out of the shell.
+- `DemoJob` is unused — a Phase 0 check whose real jobs never came. It moves with the player unchanged; deleting it is a separate change.

@@ -27,6 +27,7 @@ DEFAULT_SETTINGS = {
     "pause_on_unknown": False,  # player: pause at the start of a line with an unknown word
     "whisper_model": "small",  # speech recognition: small, medium or large-v3
     "ui_language": "en",  # the language the interface is drawn in; a learner's own languages are on the profile
+    "last_folder": None,  # the folder the library shows at launch
 }
 
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "0.0.0.0"}

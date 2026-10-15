@@ -19,7 +19,8 @@ def probe_media(body: OpenMedia, request: Request):
 
 @router.put("/{media_id}/position")
 def save_position(media_id: str, body: SavePosition, request: Request):
-    request.app.state.media.update(media_id, last_position_ms=body.position_ms)
+    fields = {"watched": True} if body.finished else {}
+    request.app.state.media.update(media_id, last_position_ms=body.position_ms, **fields)
     return {"ok": True}
 
 

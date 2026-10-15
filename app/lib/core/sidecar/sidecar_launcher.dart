@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:learnflex/core/design/assets_manager.dart';
 import 'package:learnflex/core/error/failure.dart';
 import 'package:learnflex/core/sidecar/error/sidecar_startup_exception.dart';
 import 'package:learnflex/core/sidecar/sidecar_client.dart';
@@ -143,22 +144,27 @@ class SidecarLauncher {
   static (String, List<String>) _command() {
     var dir = File(Platform.resolvedExecutable).parent;
     final frozen = File(
-      '${dir.path}/learnflex-sidecar/learnflex-sidecar${Platform.isWindows ? '.exe' : ''}',
+      SidecarPath.packagedBinaryIn(
+        dir.path,
+        macOS: Platform.isMacOS,
+        windows: Platform.isWindows,
+      ),
     );
     if (frozen.existsSync()) return (frozen.path, []);
 
     while (dir.parent.path != dir.path) {
-      final main = File('${dir.path}/sidecar/main.py');
+      final main = File(SidecarPath.mainIn(dir.path));
       if (main.existsSync()) {
-        final python = Platform.isWindows
-            ? '${dir.path}/sidecar/.venv/Scripts/python.exe'
-            : '${dir.path}/sidecar/.venv/bin/python';
+        final python = SidecarPath.pythonIn(
+          dir.path,
+          windows: Platform.isWindows,
+        );
         return (python, [main.path]);
       }
       dir = dir.parent;
     }
     throw SidecarStartupException(
-      'sidecar/main.py not found above ${Platform.resolvedExecutable}',
+      '${SidecarPath.main} not found above ${Platform.resolvedExecutable}',
     );
   }
 }

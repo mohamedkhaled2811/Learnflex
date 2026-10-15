@@ -1,5 +1,6 @@
 import 'package:get_it/get_it.dart';
 import 'package:learnflex/core/sidecar/sidecar_di.dart';
+import 'package:learnflex/features/library/library_di.dart';
 import 'package:learnflex/features/profiles/profiles_di.dart';
 import 'package:learnflex/features/review/review_di.dart';
 import 'package:learnflex/features/settings/settings_di.dart';
@@ -15,6 +16,7 @@ Future<void> configureDependencies() async {
   registerProfilesFeature(sl);
   registerVocabularyFeature(sl);
   registerReviewFeature(sl);
+  registerLibraryFeature(sl);
   await sl.allReady();
 }
 

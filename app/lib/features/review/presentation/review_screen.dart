@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
+import 'package:learnflex/core/design/icons_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
@@ -10,6 +11,7 @@ import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/widgets/clip_view.dart';
 import 'package:learnflex/core/widgets/glass.dart';
+import 'package:learnflex/core/widgets/logo_mark.dart';
 import 'package:learnflex/features/review/presentation/cubit/review_cubit.dart';
 import 'package:learnflex/features/review/presentation/cubit/review_state.dart';
 import 'package:learnflex/features/review/presentation/review_intervals.dart';
@@ -79,13 +81,31 @@ class _ReviewScreenState extends State<ReviewScreen> {
               ),
               Positioned(
                 top: AppSize.inset,
+                left: 0,
+                right: 0,
+                // Level with the back button, centered over the card.
+                child: SizedBox(
+                  height: AppSize.controlButton,
+                  child: Center(
+                    child: Wordmark(
+                      markSize: AppScale.s26,
+                      style: AppTextStyles.bold(
+                        size: AppFontSize.s20,
+                        color: ColorManager.white,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                top: AppSize.inset,
                 left: AppSize.inset,
                 child: GlassPanel(
                   radius: AppRadii.control,
                   child: CtlButton(
                     label: context.l10n.backToVocabulary,
                     onPressed: () => Navigator.pop(context),
-                    child: const Icon(Icons.chevron_left_rounded),
+                    child: const Icon(AppIcons.back),
                   ),
                 ),
               ),
@@ -261,7 +281,7 @@ class _Done extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     children: [
       const Icon(
-        Icons.check_circle_outline_rounded,
+        AppIcons.checkCircle,
         size: AppScale.s40,
         color: ColorManager.good,
       ),

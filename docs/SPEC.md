@@ -248,6 +248,7 @@ The main screen has the video on the left (about 70% of the width), a collapsibl
 | ← / → | Seek 5 s back or forward |
 | R | Replay the current line |
 | S | Replay the current line at 0.75× |
+| C | Translate the current line |
 | A | Pause and focus the chat box |
 | B | Toggle subtitle blur |
 | L | Toggle the native-language line |

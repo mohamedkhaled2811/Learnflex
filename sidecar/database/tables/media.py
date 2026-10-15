@@ -15,3 +15,5 @@ class Media(Base):
     last_position_ms: Mapped[int | None] = mapped_column(default=0)  # nullable: the first schema allowed it
     subtitle_offset_ms: Mapped[int | None] = mapped_column(default=0)
     created_at: Mapped[int]  # Unix milliseconds
+    opened_at: Mapped[int | None]  # Unix milliseconds; the library resumes the last one opened
+    watched: Mapped[bool] = mapped_column(default=False)  # played to the end at least once

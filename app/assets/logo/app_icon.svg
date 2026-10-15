@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Logo 7 "Flex stroke": a lowercase l that bends into an f in one line. -->
+  <rect width="1024" height="1024" rx="230" fill="#ffffff"/>
+  <g transform="translate(134.4 134.4) scale(6.293)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="13">
+    <path d="M32 20V84A16 16 0 0 0 64 84V40A16 16 0 0 1 80 24H88" stroke="#111218"/>
+    <path d="M50 56H78" stroke="#5865f2"/>
+  </g>
+</svg>

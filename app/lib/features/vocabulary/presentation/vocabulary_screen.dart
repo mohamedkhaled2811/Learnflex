@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
+import 'package:learnflex/core/design/icons_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
+import 'package:learnflex/core/routing/routes.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/strings/languages_manager.dart';
 import 'package:learnflex/core/widgets/glass.dart';
@@ -22,7 +24,6 @@ import 'package:learnflex/features/vocabulary/presentation/widgets/clip_dialog.d
 import 'package:learnflex/features/vocabulary/presentation/widgets/export_dialog.dart';
 import 'package:learnflex/features/vocabulary/presentation/widgets/notes_dialog.dart';
 import 'package:learnflex/features/vocabulary/presentation/widgets/vocab_row.dart';
-import 'package:learnflex/routes_manager.dart';
 
 /// Every word the active learner saved: search, filters, play clip, notes,
 /// export, review. Reads [VocabularyCubit] and [ProfilesCubit] from the tree.
@@ -189,7 +190,7 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
         CtlButton(
           label: context.l10n.backToPlayer,
           onPressed: () => Navigator.pop(context),
-          child: const Icon(Icons.chevron_left_rounded),
+          child: const Icon(AppIcons.back),
         ),
         const SizedBox(width: AppScale.s6),
         Text.rich(
@@ -219,7 +220,7 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
             child: Row(
               children: [
                 const Icon(
-                  Icons.search_rounded,
+                  AppIcons.search,
                   size: AppScale.s18,
                   color: ColorManager.muted,
                 ),
@@ -284,7 +285,7 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
                   style: AppTextStyles.semiBold(size: AppFontSize.s14_5),
                 ),
                 SizedBox(width: AppScale.s2),
-                Icon(Icons.keyboard_arrow_down_rounded, size: AppScale.s20),
+                Icon(AppIcons.expand, size: AppScale.s20),
               ],
             ),
           ),

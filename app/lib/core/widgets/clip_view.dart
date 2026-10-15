@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/gradient_manager.dart';
+import 'package:learnflex/core/design/icons_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
@@ -128,7 +129,7 @@ class _ClipViewState extends State<ClipView> {
                     label: context.l10n.playAgain,
                     onPressed: replay,
                     background: ColorManager.scrimSoft,
-                    child: const Icon(Icons.replay_rounded, size: AppScale.s18),
+                    child: const Icon(AppIcons.replay, size: AppScale.s18),
                   ),
                 ),
             ],

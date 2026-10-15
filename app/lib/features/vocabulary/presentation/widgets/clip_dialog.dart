@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
+import 'package:learnflex/core/design/icons_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/strings/l10n.dart';
@@ -14,7 +15,7 @@ Future<void> showClipDialog(BuildContext context, VocabEntry entry) =>
       context: context,
       barrierColor: ColorManager.scrimBarrier,
       builder: (context) => Dialog(
-        backgroundColor: Colors.transparent,
+        backgroundColor: ColorManager.transparent,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: AppScale.s640),
           child: GlassPanel(
@@ -35,7 +36,7 @@ Future<void> showClipDialog(BuildContext context, VocabEntry entry) =>
                       label: context.l10n.close,
                       onPressed: () => Navigator.pop(context),
                       child: const Icon(
-                        Icons.close_rounded,
+                        AppIcons.close,
                         size: AppScale.s18,
                       ),
                     ),

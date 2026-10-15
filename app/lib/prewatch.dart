@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
+import 'package:learnflex/core/design/icons_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
@@ -195,7 +196,7 @@ class _SpeechOffer extends StatelessWidget {
             children: [
               OutlinedButton.icon(
                 onPressed: s?.start,
-                icon: const Icon(Icons.graphic_eq_rounded, size: AppScale.s18),
+                icon: const Icon(AppIcons.graphicEq, size: AppScale.s18),
                 label: Text(context.l10n.makeSubtitles),
               ),
               const SizedBox(width: AppScale.s12),

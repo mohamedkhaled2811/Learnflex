@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/gradient_manager.dart';
+import 'package:learnflex/core/design/icons_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
@@ -167,7 +168,7 @@ class FilterPill extends StatelessWidget {
           if (menu) ...[
             const SizedBox(width: AppScale.s2),
             Icon(
-              Icons.keyboard_arrow_down_rounded,
+              AppIcons.expand,
               size: AppScale.s18,
               color: color,
             ),

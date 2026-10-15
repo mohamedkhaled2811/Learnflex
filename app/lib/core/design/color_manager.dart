@@ -13,6 +13,66 @@ abstract final class ColorManager {
   static const backdropPlum = Color(0xFF2A1838);
   static const backdropPlumFade = Color(0x002A1838);
 
+  // The library: a darker ground, and the plum glow its hero and thumbnails
+  // are lit with.
+  static const libraryBase = Color(0xFF07070B);
+  static const libraryBaseFade = Color(0x0007070B);
+  static const libraryPlum = Color(0xFF5A3A52);
+  static const libraryPlumDeep = Color(0xFF24182A);
+
+  /// The hero's left and top shade, over the glow, so its text stays readable.
+  static const libraryShade = Color.fromRGBO(7, 7, 11, .94);
+  static const libraryShadeSoft = Color.fromRGBO(7, 7, 11, .7);
+  static const libraryShadeTop = Color.fromRGBO(7, 7, 11, .6);
+
+  /// Behind a thumbnail's duration, its watched tick, and its hover play.
+  static const thumbBadge = Color.fromRGBO(7, 7, 11, .72);
+  static const thumbTick = Color.fromRGBO(7, 7, 11, .62);
+  static const thumbHover = Color.fromRGBO(7, 7, 11, .28);
+  static const thumbBase = Color(0xFF111218);
+
+  /// The play disc on a hovered thumbnail.
+  static const playDisc = Color.fromRGBO(255, 255, 255, .92);
+
+  /// The bar under a watched thumbnail.
+  static const watchedBar = Color.fromRGBO(230, 232, 239, .6);
+
+  /// Dark text on a white button.
+  static const onWhite = Color(0xFF111218);
+  static const whiteHover = Color(0xFFDFE2EC);
+
+  /// Dark text on the expression yellow.
+  static const onExpression = Color(0xFF1A1300);
+
+  /// A file name under a video's title.
+  static const fileName = Color(0xFF868C9E);
+
+  /// The level's outline, and a hovered thumbnail's.
+  static const levelBorder = Color.fromRGBO(255, 255, 255, .3);
+  static const thumbOutline = Color.fromRGBO(255, 255, 255, .2);
+
+  /// The picked folder in the folder menu.
+  static const accentFill = Color.fromRGBO(88, 101, 242, .35);
+
+  /// The drop shadow of a lifted thumbnail or an open menu.
+  static const liftShadow = Color.fromRGBO(0, 0, 0, .55);
+
+  /// The light text of a menu option.
+  static const option = Color(0xFFD4D7E2);
+
+  /// The glow and its fade-out of a video's placeholder frame, by position in
+  /// the folder.
+  static const framePalette = [
+    (Color(0xFF3A4F6B), Color(0xFF151D2B)),
+    (Color(0xFF5A3A52), Color(0xFF24182A)),
+    (Color(0xFF2F5A4E), Color(0xFF12221D)),
+    (Color(0xFF5A3A52), Color(0xFF24182A)),
+    (Color(0xFF3D3A6B), Color(0xFF18162B)),
+    (Color(0xFF6B2F3A), Color(0xFF2B1218)),
+    (Color(0xFF2B4A6B), Color(0xFF101C2B)),
+    (Color(0xFF55603A), Color(0xFF1F2414)),
+  ];
+
   static const glass = Color.fromRGBO(22, 24, 32, .62);
 
   static const glassBorder = Color.fromRGBO(255, 255, 255, .09);
@@ -32,6 +92,10 @@ abstract final class ColorManager {
   /// The brightest text and paint: on an accent fill, on the picture, or as a
   /// drawn knob.
   static const white = Colors.white;
+
+  /// No colour at all: the fill of a control that draws nothing where it sits,
+  /// or a surface that keeps the window's own background.
+  static const transparent = Colors.transparent;
 
   static const accent = Color(0xFF5865F2);
 
@@ -62,6 +126,9 @@ abstract final class ColorManager {
   static const fill = Color.fromRGBO(255, 255, 255, .06);
   static const fillStrong = Color.fromRGBO(255, 255, 255, .07);
   static const fillMax = Color.fromRGBO(255, 255, 255, .08);
+  static const fillButton = Color.fromRGBO(255, 255, 255, .1);
+  static const fillRaised = Color.fromRGBO(255, 255, 255, .14);
+  static const fillRaisedHover = Color.fromRGBO(255, 255, 255, .24);
 
   /// A control button under the pointer.
   static const hoverFill = Color.fromRGBO(255, 255, 255, .12);
