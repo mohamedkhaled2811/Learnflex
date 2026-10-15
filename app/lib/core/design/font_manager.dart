@@ -44,6 +44,12 @@ abstract final class AppFontSize {
 
 /// Line-height multipliers for multi-line text.
 abstract final class AppLineHeight {
+  /// A headline that keeps the leading of a single line.
+  static const single = 1.0;
+
+  /// A display headline: its lines sit close, but not touching.
+  static const display = 1.1;
+
   /// The subtitles and their second line.
   static const tight = 1.3;
   static const base = 1.4;
@@ -51,8 +57,12 @@ abstract final class AppLineHeight {
   static const loose = 1.55;
 }
 
-/// Letter spacing of the small uppercase labels.
+/// Letter spacing: a length for the labels, a ratio for display type.
 abstract final class AppLetterSpacing {
+  /// Display type, tracked inwards in proportion to its own size. It is a
+  /// ratio, not a length: multiply it by the font size.
+  static const display = -.02;
+
   /// A card's type or a word's status tag.
   static const tag = .6;
 

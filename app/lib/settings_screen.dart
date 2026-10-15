@@ -35,7 +35,7 @@ Future<void> showProviderSettings(
   context: context,
   barrierColor: ColorManager.scrimBarrier,
   builder: (_) => Dialog(
-    backgroundColor: Colors.transparent,
+    backgroundColor: ColorManager.transparent,
     child: ProviderSettings(sidecar: sidecar),
   ),
 );

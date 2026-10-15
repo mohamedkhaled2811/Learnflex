@@ -260,7 +260,10 @@ class _HeroText extends StatelessWidget {
             style: AppTextStyles.bold(
               size: titleSize,
               color: ColorManager.white,
-            ).copyWith(height: 1, letterSpacing: -.02 * titleSize),
+            ).copyWith(
+              height: AppLineHeight.single,
+              letterSpacing: AppLetterSpacing.display * titleSize,
+            ),
           ),
         ),
         if (v != null) ...[
@@ -464,7 +467,7 @@ class BigButton extends StatelessWidget {
         ),
       ),
       shape: const WidgetStatePropertyAll(StadiumBorder()),
-      overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+      overlayColor: const WidgetStatePropertyAll(ColorManager.transparent),
       foregroundColor: WidgetStatePropertyAll(
         primary ? ColorManager.onWhite : ColorManager.white,
       ),

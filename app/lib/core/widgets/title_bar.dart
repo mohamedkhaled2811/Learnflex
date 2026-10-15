@@ -3,6 +3,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/assets_manager.dart';
 import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/font_manager.dart';
+import 'package:learnflex/core/design/sizing_manager.dart';
+import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/widgets/logo_mark.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -51,7 +54,7 @@ class _TitleBarState extends State<TitleBar> with WindowListener {
   @override
   Widget build(BuildContext context) => fullscreen
       ? const SizedBox.shrink()
-      : const SizedBox(
+      : SizedBox(
           height: kWindowCaptionHeight,
           // Above every screen's Scaffold, so the text needs its own Material,
           // or it gets Flutter's yellow "no Material" underline.
@@ -59,7 +62,7 @@ class _TitleBarState extends State<TitleBar> with WindowListener {
             type: MaterialType.transparency,
             child: Stack(
               children: [
-                WindowCaption(
+                const WindowCaption(
                   brightness: Brightness.dark,
                   backgroundColor: ColorManager.bg,
                 ),
@@ -67,8 +70,11 @@ class _TitleBarState extends State<TitleBar> with WindowListener {
                 IgnorePointer(
                   child: Center(
                     child: Wordmark(
-                      markSize: 18,
-                      style: TextStyle(color: Colors.white, fontSize: 14),
+                      markSize: AppSize.logoMark,
+                      style: AppTextStyles.sized(
+                        AppFontSize.s14,
+                        color: ColorManager.white,
+                      ),
                     ),
                   ),
                 ),

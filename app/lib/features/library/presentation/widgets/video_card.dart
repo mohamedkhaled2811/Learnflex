@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/gradient_manager.dart';
+import 'package:learnflex/core/design/motion_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
@@ -71,7 +72,7 @@ class _VideoCardState extends State<VideoCard> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
+                duration: AppMotion.quick,
                 curve: Curves.ease,
                 transform: Matrix4.translationValues(
                   0,
@@ -294,7 +295,7 @@ class _Frame extends StatelessWidget {
           ),
         AnimatedOpacity(
           opacity: lifted ? 1 : 0,
-          duration: const Duration(milliseconds: 200),
+          duration: AppMotion.quick,
           child: ColoredBox(
             color: ColorManager.thumbHover,
             child: Center(

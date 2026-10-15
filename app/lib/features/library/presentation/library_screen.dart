@@ -207,7 +207,7 @@ class _ChooseFolder extends StatelessWidget {
             style: AppTextStyles.bold(
               size: AppFontSize.s44,
               color: ColorManager.white,
-            ).copyWith(height: 1.1),
+            ).copyWith(height: AppLineHeight.display),
           ),
           const SizedBox(height: AppScale.s12),
           Text(

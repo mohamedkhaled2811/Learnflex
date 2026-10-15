@@ -275,7 +275,9 @@ class _Bootstrap extends StatelessWidget {
                   margin: const EdgeInsets.only(top: AppScale.s2),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: checked ? ColorManager.accent : Colors.transparent,
+                    color: checked
+                        ? ColorManager.accent
+                        : ColorManager.transparent,
                     borderRadius: BorderRadius.circular(AppRadii.checkbox),
                     border: checked
                         ? null

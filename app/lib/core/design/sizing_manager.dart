@@ -5,6 +5,11 @@ abstract final class AppSize {
   static const panelWidth = AppScale.s420;
   static const inset = AppScale.s24;
 
+  // Brand
+  /// The mark beside the wordmark on the app's own bar. The library header
+  /// draws the same mark at `LibrarySize.logo`.
+  static const logoMark = AppScale.s18;
+
   // Control buttons and their icons
   static const controlButton = AppScale.s44;
   static const controlIconLarge = AppScale.s26;

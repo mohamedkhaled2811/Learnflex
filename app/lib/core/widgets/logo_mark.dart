@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/sizing_manager.dart';
 
 /// The Learnflex mark: a lowercase l that bends into an f in one line, with an
 /// indigo crossbar. The app icon (assets/logo/app_icon.svg) draws the same paths.
 class LogoMark extends StatelessWidget {
-  const LogoMark({super.key, this.size = 18});
+  const LogoMark({super.key, this.size = AppSize.logoMark});
 
   final double size;
 
@@ -33,8 +35,9 @@ class Wordmark extends StatelessWidget {
 class _LogoPainter extends CustomPainter {
   const _LogoPainter();
 
-  static const _stem = Color(0xFFFFFFFF);
-  static const _bar = Color(0xFF8C95FF); // the light indigo, for dark grounds
+  static const _stem = ColorManager.white;
+  // The light indigo, for dark grounds, rather than the accent the buttons use.
+  static const _bar = ColorManager.accentSoft;
 
   @override
   void paint(Canvas canvas, Size size) {

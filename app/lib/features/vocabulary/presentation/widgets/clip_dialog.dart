@@ -14,7 +14,7 @@ Future<void> showClipDialog(BuildContext context, VocabEntry entry) =>
       context: context,
       barrierColor: ColorManager.scrimBarrier,
       builder: (context) => Dialog(
-        backgroundColor: Colors.transparent,
+        backgroundColor: ColorManager.transparent,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: AppScale.s640),
           child: GlassPanel(

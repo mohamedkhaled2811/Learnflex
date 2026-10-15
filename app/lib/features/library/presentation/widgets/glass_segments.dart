@@ -48,7 +48,7 @@ class GlassSegments extends StatelessWidget {
                   shape: const StadiumBorder(),
                   backgroundColor: i == selected
                       ? ColorManager.accent
-                      : Colors.transparent,
+                      : ColorManager.transparent,
                   foregroundColor: i == selected
                       ? ColorManager.white
                       : ColorManager.muted,

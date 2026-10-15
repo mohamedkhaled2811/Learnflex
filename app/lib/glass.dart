@@ -47,7 +47,7 @@ class PillTabs extends StatelessWidget {
                   shape: const StadiumBorder(),
                   backgroundColor: i == selected
                       ? ColorManager.accent
-                      : Colors.transparent,
+                      : ColorManager.transparent,
                   foregroundColor: i == selected
                       ? ColorManager.white
                       : ColorManager.muted,
@@ -223,7 +223,9 @@ class ControlBar extends StatelessWidget {
                     child: Center(
                       child: Text(
                         _rate(player.state.rate),
-                        style: muted.copyWith(fontWeight: FontWeight.w600),
+                        style: muted.copyWith(
+                          fontWeight: FontWeightManager.semiBold,
+                        ),
                       ),
                     ),
                   ),

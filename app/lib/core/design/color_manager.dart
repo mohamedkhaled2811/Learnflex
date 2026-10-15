@@ -93,6 +93,10 @@ abstract final class ColorManager {
   /// drawn knob.
   static const white = Colors.white;
 
+  /// No colour at all: the fill of a control that draws nothing where it sits,
+  /// or a surface that keeps the window's own background.
+  static const transparent = Colors.transparent;
+
   static const accent = Color(0xFF5865F2);
 
   static const accentSoft = Color(0xFF8C95FF);

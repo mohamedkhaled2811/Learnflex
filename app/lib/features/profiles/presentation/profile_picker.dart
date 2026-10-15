@@ -270,7 +270,7 @@ Future<Profile?> showProfilePicker(BuildContext context) => showDialog<Profile>(
   context: context,
   barrierColor: ColorManager.scrimModal,
   builder: (context) => Dialog(
-    backgroundColor: Colors.transparent,
+    backgroundColor: ColorManager.transparent,
     child: SingleChildScrollView(
       child: ProfilePicker(onPicked: (p) => Navigator.pop(context, p)),
     ),

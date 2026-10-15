@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/app_lifecycle.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
+import 'package:learnflex/core/design/motion_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
@@ -1256,7 +1257,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 },
                 child: AnimatedOpacity(
                   opacity: controlsShown ? 1 : 0,
-                  duration: const Duration(milliseconds: 200),
+                  duration: AppMotion.quick,
                   child: IgnorePointer(
                     ignoring: !controlsShown,
                     child: ControlBar(
