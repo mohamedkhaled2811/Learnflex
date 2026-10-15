@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:learnflex/core/design/assets_manager.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/widgets/logo_mark.dart';
 import 'package:window_manager/window_manager.dart';
@@ -14,7 +15,7 @@ Future<void> hideSystemTitleBar() async {
   if (!hasCustomTitleBar) return;
   await windowManager.ensureInitialized();
   await windowManager.setTitleBarStyle(TitleBarStyle.hidden);
-  if (Platform.isLinux) await windowManager.setIcon('assets/logo/app_icon.png');
+  if (Platform.isLinux) await windowManager.setIcon(AssetPath.appIconPng);
 }
 
 /// The app's own title bar, above every screen: drag to move, double-click to

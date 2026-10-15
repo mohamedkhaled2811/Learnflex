@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:learnflex/core/design/assets_manager.dart';
 
 /// The thumbnail the desktop already made for [video], as the file manager
 /// shows it: the freedesktop cache, `~/.cache/thumbnails/<size>/` with the MD5
@@ -12,11 +13,12 @@ import 'package:crypto/crypto.dart';
 // still until the desktop remakes it.
 String? systemThumbnail(String video, {String? cacheHome}) {
   if (!Platform.isLinux) return null;
-  final env = Platform.environment;
-  final cache = cacheHome ?? env['XDG_CACHE_HOME'] ?? '${env['HOME']}/.cache';
-  final name = '${md5.convert(utf8.encode(Uri.file(video).toString()))}.png';
-  for (final size in const ['x-large', 'large', 'normal']) {
-    final file = File('$cache/thumbnails/$size/$name');
+  final cache = cacheHome ?? ThumbnailPath.cacheHomeIn(Platform.environment);
+  final hash = md5
+      .convert(utf8.encode(Uri.file(video).toString()))
+      .toString();
+  for (final size in ThumbnailPath.sizes) {
+    final file = File(ThumbnailPath.fileIn(cache, size, hash));
     if (file.existsSync()) return file.path;
   }
   return null;

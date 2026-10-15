@@ -1,8 +1,7 @@
-import 'dart:io';
-
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:learnflex/core/design/assets_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/strings/l10n.dart';
@@ -37,7 +36,7 @@ class _ExportDialogState extends State<ExportDialog> {
     String? path;
     if (csv) {
       path = (await getSaveLocation(
-        suggestedName: 'learnflex-vocabulary.csv',
+        suggestedName: ExportPath.csvName,
         acceptedTypeGroups: [
           XTypeGroup(label: context.l10n.csvFiles, extensions: const ['csv']),
         ],
@@ -46,7 +45,7 @@ class _ExportDialogState extends State<ExportDialog> {
       final dir = await getDirectoryPath(
         confirmButtonText: context.l10n.exportHere,
       );
-      if (dir != null) path = '$dir${Platform.pathSeparator}Learnflex';
+      if (dir != null) path = ExportPath.obsidianIn(dir);
     }
     if (path == null || !mounted) return;
     final cubit = context.read<VocabularyCubit>();
