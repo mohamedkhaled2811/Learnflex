@@ -1,0 +1,40 @@
+name: Checks
+
+# analyze and test, on every push and every pull request. The suite carries the
+# design-token guards, so a widget that writes its own colour, weight or size
+# fails here rather than on someone's next local run.
+#
+# A Linux runner: flutter test needs no window, and it is the one platform where
+# the desktop thumbnail lookup is not skipped (@TestOn('linux')).
+on:
+  workflow_dispatch:
+  push:
+  pull_request:
+
+# A push to a branch that has a pull request starts both runs for the same
+# commit. Keyed by branch, the later one cancels the earlier, and the commit
+# still ends up with a result for this check.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.6
+          channel: stable
+
+      # media_kit_video is a path override in pubspec.yaml, vendored in the
+      # checkout, so this resolves from the repository.
+      - run: flutter pub get
+
+      - run: flutter analyze
+
+      - run: flutter test
