@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
+import 'package:learnflex/core/design/icons_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
@@ -84,7 +85,7 @@ class FolderMenu extends StatelessWidget {
             children: [
               Text(folder.name),
               const SizedBox(width: AppScale.s8),
-              const Icon(Icons.keyboard_arrow_down_rounded, size: AppScale.s18),
+              const Icon(AppIcons.expand, size: AppScale.s18),
             ],
           ),
         ),

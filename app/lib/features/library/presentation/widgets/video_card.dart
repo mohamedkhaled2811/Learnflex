@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/gradient_manager.dart';
+import 'package:learnflex/core/design/icons_manager.dart';
 import 'package:learnflex/core/design/motion_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
@@ -285,7 +286,7 @@ class _Frame extends StatelessWidget {
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
-                  Icons.check_rounded,
+                  AppIcons.checkRounded,
                   size: AppScale.s16,
                   color: ColorManager.white,
                   semanticLabel: l10n.watched,
@@ -307,7 +308,7 @@ class _Frame extends StatelessWidget {
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
-                  Icons.play_arrow_rounded,
+                  AppIcons.play,
                   size: AppScale.s30,
                   color: ColorManager.onWhite,
                 ),

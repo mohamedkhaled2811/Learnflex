@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
+import 'package:learnflex/core/design/icons_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
@@ -42,7 +43,7 @@ class SeenChip extends StatelessWidget {
     alignment: Alignment.centerLeft,
     child: ActionChip(
       avatar: const Icon(
-        Icons.history_rounded,
+        AppIcons.history,
         size: AppScale.s16,
         color: ColorManager.muted,
       ),
@@ -197,7 +198,7 @@ class AskBox extends StatelessWidget {
                 onPressed: busy ? () {} : onSend,
                 background: busy ? ColorManager.muted : ColorManager.accent,
                 child: const Icon(
-                  Icons.arrow_forward_rounded,
+                  AppIcons.arrowForward,
                   size: AppScale.s18,
                   color: ColorManager.white,
                 ),

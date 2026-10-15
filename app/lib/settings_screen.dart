@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
+import 'package:learnflex/core/design/icons_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
@@ -264,7 +265,7 @@ class _ProviderSettingsState extends State<ProviderSettings> {
                       label: context.l10n.copy,
                       onPressed: () =>
                           Clipboard.setData(ClipboardData(text: hint!)),
-                      child: const Icon(Icons.copy_rounded, size: AppScale.s18),
+                      child: const Icon(AppIcons.copy, size: AppScale.s18),
                     ),
                   ],
                 ),

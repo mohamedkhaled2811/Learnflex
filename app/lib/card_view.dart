@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
+import 'package:learnflex/core/design/icons_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
@@ -138,13 +139,13 @@ class WordCard extends StatelessWidget {
             children: [
               TextButton.icon(
                 onPressed: onReplay,
-                icon: const Icon(Icons.replay_rounded, size: AppScale.s18),
+                icon: const Icon(AppIcons.replay, size: AppScale.s18),
                 label: Text(context.l10n.replayLine),
               ),
               TextButton.icon(
                 onPressed: onAskMore,
                 icon: const Icon(
-                  Icons.chat_bubble_outline_rounded,
+                  AppIcons.chat,
                   size: AppScale.s18,
                 ),
                 label: Text(context.l10n.askMore),
@@ -154,8 +155,8 @@ class WordCard extends StatelessWidget {
                   onPressed: saved ? null : onSave,
                   icon: Icon(
                     saved
-                        ? Icons.bookmark_added_rounded
-                        : Icons.bookmark_add_outlined,
+                        ? AppIcons.bookmarkAdded
+                        : AppIcons.bookmarkAdd,
                     size: AppScale.s18,
                   ),
                   label: Text(saved ? context.l10n.saved : context.l10n.save),
@@ -163,7 +164,7 @@ class WordCard extends StatelessWidget {
               if (onKnown != null)
                 TextButton.icon(
                   onPressed: onKnown,
-                  icon: const Icon(Icons.check_rounded, size: AppScale.s18),
+                  icon: const Icon(AppIcons.checkRounded, size: AppScale.s18),
                   label: Text(context.l10n.iKnowThis),
                 ),
             ],

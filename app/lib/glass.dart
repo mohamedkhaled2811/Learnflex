@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
+import 'package:learnflex/core/design/icons_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
@@ -148,7 +149,7 @@ class ControlBar extends StatelessWidget {
                     label: playing ? context.l10n.pause : context.l10n.play,
                     onPressed: player.playOrPause,
                     child: Icon(
-                      playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                      playing ? AppIcons.pause : AppIcons.play,
                       size: AppSize.controlIconLarge,
                     ),
                   );
@@ -158,7 +159,7 @@ class ControlBar extends StatelessWidget {
                 label: context.l10n.replayLineKey,
                 onPressed: onReplay,
                 child: const Icon(
-                  Icons.replay_rounded,
+                  AppIcons.replay,
                   size: AppSize.controlIcon,
                 ),
               ),
@@ -174,7 +175,7 @@ class ControlBar extends StatelessWidget {
                 label: context.l10n.translateLineKey,
                 onPressed: onTranslateLine,
                 child: const Icon(
-                  Icons.translate_rounded,
+                  AppIcons.translate,
                   size: AppSize.controlIconSmall,
                 ),
               ),
@@ -182,7 +183,7 @@ class ControlBar extends StatelessWidget {
                 label: context.l10n.nextFrame,
                 onPressed: onFrameStep,
                 child: const Icon(
-                  Icons.skip_next_rounded,
+                  AppIcons.skipNext,
                   size: AppSize.controlIcon,
                 ),
               ),
@@ -242,7 +243,7 @@ class ControlBar extends StatelessWidget {
                 onPressed: onPauseOnUnknown,
                 background: pauseOnUnknown ? ColorManager.accent : null,
                 child: const Icon(
-                  Icons.front_hand_outlined,
+                  AppIcons.frontHand,
                   size: AppScale.s19,
                 ),
               ),
@@ -254,8 +255,8 @@ class ControlBar extends StatelessWidget {
                 background: blur ? ColorManager.accent : null,
                 child: Icon(
                   blur
-                      ? Icons.visibility_off_outlined
-                      : Icons.visibility_outlined,
+                      ? AppIcons.visibilityOff
+                      : AppIcons.visibility,
                   size: AppSize.controlIconSmall,
                 ),
               ),
@@ -276,8 +277,8 @@ class ControlBar extends StatelessWidget {
                 onPressed: onFullscreen,
                 child: Icon(
                   fullscreen
-                      ? Icons.fullscreen_exit_rounded
-                      : Icons.fullscreen_rounded,
+                      ? AppIcons.fullscreenExit
+                      : AppIcons.fullscreen,
                   size: AppSize.controlIcon,
                 ),
               ),
@@ -384,7 +385,7 @@ class _TracksMenu extends StatelessWidget {
   Widget build(BuildContext context) => CtlButton(
     label: context.l10n.audioSubtitles,
     onPressed: () => _open(context),
-    child: const Icon(Icons.subtitles_outlined, size: AppSize.controlIconSmall),
+    child: const Icon(AppIcons.subtitles, size: AppSize.controlIconSmall),
   );
 
   List<PopupMenuEntry<Object>> _items(BuildContext context, String playing) {
@@ -455,7 +456,7 @@ class _Volume extends StatelessWidget {
           label: volume == 0 ? context.l10n.unmute : context.l10n.mute,
           onPressed: () => player.setVolume(volume == 0 ? 100 : 0),
           child: Icon(
-            volume == 0 ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+            volume == 0 ? AppIcons.volumeOff : AppIcons.volumeUp,
             size: AppSize.controlIconSmall,
           ),
         ),

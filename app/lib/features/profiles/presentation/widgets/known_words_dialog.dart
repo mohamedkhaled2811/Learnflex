@@ -1,6 +1,7 @@
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:learnflex/core/design/icons_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/di/injection.dart';
@@ -94,7 +95,7 @@ class _KnownWordsDialogState extends State<KnownWordsDialog> {
                       TextButton.icon(
                         onPressed: state.busy ? null : chooseFile,
                         icon: const Icon(
-                          Icons.upload_file_rounded,
+                          AppIcons.uploadFile,
                           size: AppScale.s18,
                         ),
                         label: Text(context.l10n.chooseWordList),

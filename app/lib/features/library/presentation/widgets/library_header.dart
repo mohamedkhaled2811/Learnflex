@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
+import 'package:learnflex/core/design/icons_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
@@ -92,7 +93,7 @@ class _LibraryHeaderState extends State<LibraryHeader> {
                     label: l10n.searchFolder,
                     onPressed: () => setState(() => searching = true),
                     child: const Icon(
-                      Icons.search_rounded,
+                      AppIcons.search,
                       size: AppSize.controlIconSmall,
                     ),
                   ),
@@ -103,7 +104,7 @@ class _LibraryHeaderState extends State<LibraryHeader> {
             label: l10n.openAnotherFolder,
             onPressed: widget.onOpenFolder,
             child: const Icon(
-              Icons.folder_outlined,
+              AppIcons.folder,
               size: AppSize.controlIconSmall,
             ),
           ),
@@ -206,7 +207,7 @@ class _SearchBox extends StatelessWidget {
         children: [
           const SizedBox(width: AppScale.s16),
           const Icon(
-            Icons.search_rounded,
+            AppIcons.search,
             size: AppSize.controlIconSmall,
             color: ColorManager.muted,
           ),
@@ -229,7 +230,7 @@ class _SearchBox extends StatelessWidget {
           CtlButton(
             label: context.l10n.close,
             onPressed: onClose,
-            child: const Icon(Icons.close_rounded, size: AppScale.s18),
+            child: const Icon(AppIcons.close, size: AppScale.s18),
           ),
         ],
       ),

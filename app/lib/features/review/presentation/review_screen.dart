@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
+import 'package:learnflex/core/design/icons_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
@@ -104,7 +105,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                   child: CtlButton(
                     label: context.l10n.backToVocabulary,
                     onPressed: () => Navigator.pop(context),
-                    child: const Icon(Icons.chevron_left_rounded),
+                    child: const Icon(AppIcons.back),
                   ),
                 ),
               ),
@@ -280,7 +281,7 @@ class _Done extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     children: [
       const Icon(
-        Icons.check_circle_outline_rounded,
+        AppIcons.checkCircle,
         size: AppScale.s40,
         color: ColorManager.good,
       ),

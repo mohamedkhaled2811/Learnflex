@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
+import 'package:learnflex/core/design/icons_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
@@ -218,7 +219,7 @@ class _ChooseFolder extends StatelessWidget {
           const SizedBox(height: AppScale.s28),
           BigButton(
             label: l10n.chooseFolder,
-            icon: Icons.folder_open_rounded,
+            icon: AppIcons.folderOpen,
             primary: true,
             onPressed: onChoose,
           ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/gradient_manager.dart';
+import 'package:learnflex/core/design/icons_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
@@ -194,7 +195,7 @@ class _HeroText extends StatelessWidget {
     final width = MediaQuery.sizeOf(context).width;
     final titleSize = (width * .06).clamp(AppFontSize.s44, AppFontSize.s72);
     const chevron = Icon(
-      Icons.chevron_right_rounded,
+      AppIcons.forward,
       size: AppScale.s14,
       color: ColorManager.muted,
     );
@@ -330,7 +331,7 @@ class _HeroText extends StatelessWidget {
             children: [
               BigButton(
                 label: resuming ? l10n.resume : l10n.play,
-                icon: Icons.play_arrow_rounded,
+                icon: AppIcons.play,
                 primary: true,
                 onPressed: () => onPlay(
                   v,
@@ -341,7 +342,7 @@ class _HeroText extends StatelessWidget {
               if (resuming)
                 BigButton(
                   label: l10n.startOver,
-                  icon: Icons.replay_rounded,
+                  icon: AppIcons.replay,
                   onPressed: () => onPlay(v, resume: false, prewatch: false),
                 ),
             ],

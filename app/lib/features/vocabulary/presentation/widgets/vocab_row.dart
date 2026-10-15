@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
+import 'package:learnflex/core/design/icons_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
@@ -120,14 +121,14 @@ class VocabRow extends StatelessWidget {
     final actions = [
       if (e.canPlay)
         ActionPill(
-          icon: Icons.play_arrow_rounded,
+          icon: AppIcons.play,
           label: context.l10n.playClip,
           primary: true,
           onPressed: onPlay,
         )
       else ...[
         ActionPill(
-          icon: Icons.play_arrow_rounded,
+          icon: AppIcons.play,
           label: context.l10n.fileMissing,
           tooltip: context.l10n.fileMoved,
           onPressed: null,
@@ -141,19 +142,19 @@ class VocabRow extends StatelessWidget {
         ),
       ],
       ActionPill(
-        icon: e.status == 'known' ? Icons.undo_rounded : Icons.check_rounded,
+        icon: e.status == 'known' ? AppIcons.undo : AppIcons.checkRounded,
         label: e.status == 'known'
             ? context.l10n.statusLearning
             : context.l10n.markKnown,
         onPressed: onToggleKnown,
       ),
       ActionPill(
-        icon: Icons.edit_outlined,
+        icon: AppIcons.edit,
         label: context.l10n.note,
         onPressed: onNotes,
       ),
       ActionPill(
-        icon: Icons.delete_outline_rounded,
+        icon: AppIcons.delete,
         tooltip: context.l10n.delete,
         onPressed: onDelete,
       ),

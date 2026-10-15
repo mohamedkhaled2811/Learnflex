@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
+import 'package:learnflex/core/design/icons_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
@@ -285,7 +286,7 @@ class _Bootstrap extends StatelessWidget {
                   ),
                   child: checked
                       ? const Icon(
-                          Icons.check,
+                          AppIcons.check,
                           size: AppScale.s13,
                           color: ColorManager.white,
                         )

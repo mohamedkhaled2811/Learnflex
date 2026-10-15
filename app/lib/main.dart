@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/app_lifecycle.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
+import 'package:learnflex/core/design/icons_manager.dart';
 import 'package:learnflex/core/design/motion_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
@@ -1054,7 +1055,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     child: CtlButton(
                       label: context.l10n.backToLibrary,
                       onPressed: backToLibrary,
-                      child: const Icon(Icons.chevron_left_rounded),
+                      child: const Icon(AppIcons.back),
                     ),
                   ),
                   const SizedBox(width: AppScale.s8),
@@ -1064,7 +1065,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       label: context.l10n.settings,
                       onPressed: openSettings,
                       child: const Icon(
-                        Icons.tune_rounded,
+                        AppIcons.tune,
                         size: AppSize.controlIconSmall,
                       ),
                     ),
@@ -1076,7 +1077,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       label: context.l10n.vocabulary,
                       onPressed: openVocabulary,
                       child: const Icon(
-                        Icons.bookmarks_outlined,
+                        AppIcons.bookmarks,
                         size: AppSize.controlIconSmall,
                       ),
                     ),
@@ -1142,7 +1143,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         label: context.l10n.startOver,
                         onPressed: () => answerResume(false),
                         child: const Icon(
-                          Icons.close_rounded,
+                          AppIcons.close,
                           size: AppScale.s18,
                         ),
                       ),
@@ -1206,7 +1207,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                             TextButton.icon(
                               onPressed: askAboutSelection,
                               icon: const Icon(
-                                Icons.chat_bubble_outline_rounded,
+                                AppIcons.chat,
                                 size: AppScale.s18,
                               ),
                               label: Text(context.l10n.askAboutThis),
@@ -1214,7 +1215,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                             TextButton.icon(
                               onPressed: translateSelection,
                               icon: const Icon(
-                                Icons.translate_rounded,
+                                AppIcons.translate,
                                 size: AppScale.s18,
                               ),
                               label: Text(context.l10n.translateSelection),
@@ -1223,7 +1224,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                               label: context.l10n.clearSelection,
                               onPressed: () => setState(selectedWords.clear),
                               child: const Icon(
-                                Icons.close_rounded,
+                                AppIcons.close,
                                 size: AppScale.s18,
                               ),
                             ),
@@ -1298,7 +1299,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   child: CtlButton(
                     label: context.l10n.showPanel,
                     onPressed: togglePanel,
-                    child: const Icon(Icons.chevron_left_rounded),
+                    child: const Icon(AppIcons.back),
                   ),
                 ),
               ),
@@ -1327,7 +1328,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                           CtlButton(
                             label: context.l10n.hidePanel,
                             onPressed: togglePanel,
-                            child: const Icon(Icons.chevron_right_rounded),
+                            child: const Icon(AppIcons.forward),
                           ),
                         ],
                       ),
