@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:learnflex/core/di/injection.dart';
+import 'package:learnflex/core/routing/routes.dart';
 import 'package:learnflex/core/sidecar/sidecar_client.dart';
 import 'package:learnflex/features/profiles/data/profiles_api_repository.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';

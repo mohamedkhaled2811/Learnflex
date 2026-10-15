@@ -9,6 +9,7 @@ import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
+import 'package:learnflex/core/routing/routes.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/strings/languages_manager.dart';
 import 'package:learnflex/core/widgets/glass.dart';
@@ -23,7 +24,6 @@ import 'package:learnflex/features/vocabulary/presentation/widgets/clip_dialog.d
 import 'package:learnflex/features/vocabulary/presentation/widgets/export_dialog.dart';
 import 'package:learnflex/features/vocabulary/presentation/widgets/notes_dialog.dart';
 import 'package:learnflex/features/vocabulary/presentation/widgets/vocab_row.dart';
-import 'package:learnflex/routes_manager.dart';
 
 /// Every word the active learner saved: search, filters, play clip, notes,
 /// export, review. Reads [VocabularyCubit] and [ProfilesCubit] from the tree.

@@ -35,6 +35,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 
 import 'analysis.dart';
 import 'card_view.dart';
+import 'core/routing/routes.dart';
 import 'core/sidecar/sidecar_client.dart';
 import 'feed.dart';
 import 'glass.dart';

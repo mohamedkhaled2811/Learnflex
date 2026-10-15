@@ -9,6 +9,7 @@ import 'package:learnflex/core/design/icons_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
+import 'package:learnflex/core/routing/routes.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/strings/languages_manager.dart';
 import 'package:learnflex/features/library/domain/entities/library_video.dart';
@@ -19,7 +20,6 @@ import 'package:learnflex/features/library/presentation/widgets/library_hero.dar
 import 'package:learnflex/features/library/presentation/widgets/videos_section.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
 import 'package:learnflex/features/profiles/presentation/profile_picker.dart';
-import 'package:learnflex/routes_manager.dart';
 
 /// The home screen: the videos in the folder shown last, where the learner is
 /// in each, and the way to the player, the vocabulary and other folders.

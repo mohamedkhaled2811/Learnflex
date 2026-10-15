@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/di/injection.dart';
+import 'package:learnflex/core/routing/routes.dart';
 import 'package:learnflex/core/sidecar/sidecar_client.dart';
 import 'package:learnflex/features/review/presentation/cubit/review_cubit.dart';
 import 'package:learnflex/features/review/presentation/review_screen.dart';
@@ -9,21 +10,12 @@ import 'package:learnflex/features/vocabulary/presentation/cubit/vocabulary_cubi
 import 'package:learnflex/features/vocabulary/presentation/vocabulary_screen.dart';
 import 'package:learnflex/main.dart';
 
-/// The app's destinations by name. The library is the home screen, not a
-/// route, so only the screens it opens are named.
-abstract final class Routes {
-  static const player = '/player';
-  static const vocabulary = '/vocabulary';
-  static const review = '/review';
-}
-
-/// What the player route is asked to play: the file; `resume` true to go on
-/// from the saved position, false to start over, null to ask; `prewatch` false
-/// to skip the pre-watch screen and play at once.
-typedef PlayerRequest = ({String path, bool? resume, bool prewatch});
-
 /// Builds the screen a named route asks for, with the cubit that lasts no
 /// longer than the visit.
+///
+/// The composition root for navigation: the one file that knows every screen a
+/// route can reach, which is why it sits at `lib/` and not in `core/`. The
+/// names it answers to are the shared vocabulary in `core/routing/routes.dart`.
 abstract final class RouteGenerator {
   /// The generator [MaterialApp] is given. The player route takes a
   /// [PlayerRequest]; the review route takes whether the learner's language is
