@@ -49,3 +49,10 @@ final class ValidationFailure extends Failure {
 final class CancelledFailure extends Failure {
   const CancelledFailure({required super.message});
 }
+
+/// An error that matched no known kind: a bug rather than a state the app knows
+/// how to answer. Its message is the error's own text, as a screen would have
+/// shown it.
+final class UnexpectedFailure extends Failure {
+  const UnexpectedFailure({required super.message});
+}
