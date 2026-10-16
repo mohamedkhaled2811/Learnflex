@@ -12,9 +12,12 @@ import 'package:learnflex/features/review/review_di.dart';
 import 'package:learnflex/features/settings/domain/repositories/interface_language_repository.dart';
 import 'package:learnflex/features/settings/presentation/cubit/interface_language_cubit.dart';
 import 'package:learnflex/features/settings/settings_di.dart';
+import 'package:learnflex/features/subtitles/subtitles_di.dart';
 import 'package:learnflex/features/vocabulary/domain/repositories/vocabulary_repository.dart';
 import 'package:learnflex/features/vocabulary/presentation/cubit/vocabulary_cubit.dart';
 import 'package:learnflex/features/vocabulary/vocabulary_di.dart';
+import 'package:learnflex/features/word_cards/domain/repositories/word_card_repository.dart';
+import 'package:learnflex/features/word_cards/word_cards_di.dart';
 
 void main() {
   tearDown(resetDependencies);
@@ -38,12 +41,15 @@ void main() {
     final locator = GetIt.asNewInstance();
 
     registerSettingsFeature(locator);
+    registerSubtitlesFeature(locator);
+    registerWordCardsFeature(locator);
     registerProfilesFeature(locator);
     registerVocabularyFeature(locator);
     registerReviewFeature(locator);
 
     expect(locator.isRegistered<InterfaceLanguageRepository>(), isTrue);
     expect(locator.isRegistered<InterfaceLanguageCubit>(), isTrue);
+    expect(locator.isRegistered<WordCardRepository>(), isTrue);
     expect(locator.isRegistered<ProfilesRepository>(), isTrue);
     expect(locator.isRegistered<ProfilesCubit>(), isTrue);
     expect(locator.isRegistered<KnownWordsCubit>(), isTrue);
@@ -53,5 +59,17 @@ void main() {
     expect(locator.isRegistered<ReviewCubit>(), isTrue);
     // A feature module registers its own things, not the core's.
     expect(locator.isRegistered<SidecarClient>(), isFalse);
+  });
+
+  test('the word cards one container is one cache, not one per visit', () {
+    final locator = GetIt.asNewInstance();
+    // core starts the sidecar; this module only reads it.
+    locator.registerLazySingleton<SidecarClient>(
+      () => SidecarClient(1234, 'token'),
+    );
+
+    registerWordCardsFeature(locator);
+
+    expect(locator<WordCardRepository>(), same(locator<WordCardRepository>()));
   });
 }
