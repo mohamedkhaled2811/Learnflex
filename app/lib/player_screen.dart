@@ -33,6 +33,7 @@ import 'package:learnflex/features/profiles/presentation/widgets/profile_avatar.
 import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
 import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dart';
 import 'package:learnflex/features/subtitles/domain/entities/word_ref.dart';
+import 'package:learnflex/features/subtitles/domain/repositories/subtitle_repository.dart';
 import 'package:learnflex/features/vocabulary/domain/repositories/vocabulary_repository.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
@@ -74,6 +75,8 @@ class PlayerScreen extends StatefulWidget {
     super.key,
     required this.sidecar,
     required this.vocabulary,
+    required this.subtitles,
+    required this.subtitleFiles,
     this.initialPath,
     this.resume,
     this.prewatch = true,
@@ -81,6 +84,14 @@ class PlayerScreen extends StatefulWidget {
 
   final SidecarClient sidecar;
   final VocabularyRepository vocabulary;
+
+  /// The subtitles of the open file: the sidecar's sources, their cues, and the
+  /// shift the learner has made.
+  final SubtitleRepository subtitles;
+
+  /// The OS dialog a subtitle file is picked through.
+  final SubtitleFilePicker subtitleFiles;
+
   final String? initialPath;
 
   /// For [initialPath]: true to go on from its saved position, false to start
@@ -271,10 +282,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         if (saved > const Duration(seconds: 5) && start == null) {
           resumeAt = saved;
         }
-        sources = [
-          for (final j in media['subtitle_sources'] as List)
-            SubtitleSource.fromJson(j as Map<String, dynamic>),
-        ];
+        sources = widget.subtitles.sourcesFromOpenMedia(media);
         offset = Duration(milliseconds: media['subtitle_offset_ms'] as int);
         rotate = media['rotate'] as int;
       });
@@ -303,35 +311,22 @@ class _PlayerScreenState extends State<PlayerScreen> {
     await player.seek(to);
   }
 
-  Future<(int, List<Cue>)> fetchCues(SubtitleSource s) async {
-    final sidecar = widget.sidecar;
-    final res = await sidecar.send('POST', '/subtitles/load', {
-      'media_id': mediaId,
-      'kind': s.kind.wire,
-      'locator': s.locator,
-      'codec': s.codec,
-      'lang': s.lang,
-    });
-    return (
-      res['source_id'] as int,
-      [for (final c in res['cues'] as List) Cue.fromJson(c)],
-    );
-  }
-
   Future<void> selectNative(SubtitleSource? s) async {
     final path = this.path;
     setState(() {
       nativeSource = s;
       nativeCues = [];
     });
-    if (s == null || mediaId == null) return;
-    try {
-      final (_, loaded) = await fetchCues(s);
-      if (mounted && this.path == path && nativeSource == s) {
-        setState(() => nativeCues = loaded);
-      }
-    } catch (e) {
-      debugPrint('native subtitles failed: $e');
+    final id = mediaId;
+    if (s == null || id == null) return;
+    final result = await widget.subtitles.loadCues(mediaId: id, source: s);
+    if (!mounted || this.path != path || nativeSource != s) return;
+    // The second line fails silently: the status line belongs to the main one.
+    switch (result) {
+      case Left(value: final failure):
+        debugPrint('native subtitles failed: ${failure.message}');
+      case Right(value: final loaded):
+        setState(() => nativeCues = loaded.cues);
     }
   }
 
@@ -344,22 +339,27 @@ class _PlayerScreenState extends State<PlayerScreen> {
       cues = [];
       subtitleStatus = s == null ? null : context.l10n.loadingSubtitles;
     });
-    if (s == null || mediaId == null) return;
-    try {
-      final (id, loaded) = await fetchCues(s);
-      if (!mounted || this.path != path || source != s) return;
-      setState(() {
-        sourceId = id;
-        cues = loaded;
-        subtitleStatus = loaded.isEmpty
-            ? context.l10n.noSubtitleLines
-            : context.l10n.subtitleLines(loaded.length);
-      });
-      if (loaded.isNotEmpty) startAnalysis(id);
-    } catch (e) {
-      if (mounted && this.path == path && source == s) {
-        setState(() => subtitleStatus = context.l10n.couldntLoadSubtitles(e));
-      }
+    final id = mediaId;
+    if (s == null || id == null) return;
+    final result = await widget.subtitles.loadCues(mediaId: id, source: s);
+    if (!mounted || this.path != path || source != s) return;
+    switch (result) {
+      case Left(value: final failure):
+        setState(
+          () => subtitleStatus = context.l10n.couldntLoadSubtitles(
+            failure.message,
+          ),
+        );
+      case Right(value: final loaded):
+        final lines = loaded.cues;
+        setState(() {
+          sourceId = loaded.sourceId;
+          cues = lines;
+          subtitleStatus = lines.isEmpty
+              ? context.l10n.noSubtitleLines
+              : context.l10n.subtitleLines(lines.length);
+        });
+        if (lines.isNotEmpty) startAnalysis(loaded.sourceId);
     }
   }
 
@@ -491,23 +491,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
     player.play();
   }
 
+  /// Asks the OS for a subtitle file and loads it. Cancelling changes nothing.
   Future<void> loadSubtitleFile() async {
-    final file = await openFile(
-      acceptedTypeGroups: [
-        XTypeGroup(
-          label: context.l10n.subtitles,
-          extensions: const ['srt', 'vtt', 'ass', 'ssa', 'sub'],
-        ),
-        XTypeGroup(label: context.l10n.allFiles),
-      ],
-    );
-    if (file == null) return;
-    final s = SubtitleSource(
-      kind: SubtitleSourceKind.external,
-      locator: file.path,
-      codec: file.name.split('.').last.toLowerCase(),
-      title: file.name,
-    );
+    final s = await widget.subtitleFiles.pick((
+      subtitles: context.l10n.subtitles,
+      allFiles: context.l10n.allFiles,
+    ));
+    if (s == null) return;
     if (!sources.contains(s)) {
       setState(() => sources = [...sources, s]);
     }
@@ -600,12 +590,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
     });
     final id = mediaId;
     if (id == null) return;
-    _reportSidecarFailure(
-      widget.sidecar.send('PUT', '/media/$id/offset', {
-        'offset_ms': offset.inMilliseconds,
-      }),
-      'save offset failed',
+    unawaited(saveOffset(id));
+  }
+
+  /// Saves the shift, so it is still there next time the file is opened.
+  Future<void> saveOffset(String id) async {
+    final result = await widget.subtitles.saveOffset(
+      mediaId: id,
+      offset: offset,
     );
+    if (result case Left(value: final failure)) {
+      debugPrint('save offset failed: ${failure.message}');
+    }
   }
 
   /// R / S: back to the start of the line being heard (or the last one), optionally at 0.75×.

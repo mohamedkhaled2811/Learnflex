@@ -1,6 +1,8 @@
+import 'package:equatable/equatable.dart';
+
 /// One subtitle line as the sidecar returns it (SPEC › Cue structure).
-class Cue {
-  Cue(this.index, this.start, this.end, this.text);
+class Cue extends Equatable {
+  const Cue(this.index, this.start, this.end, this.text);
 
   factory Cue.fromJson(Map<String, dynamic> j) => Cue(
     j['index'] as int,
@@ -13,6 +15,11 @@ class Cue {
   final Duration start;
   final Duration end;
   final String text;
+
+  /// Two cues are the same line when they say the same thing over the same span,
+  /// so a list of them compares by what it holds.
+  @override
+  List<Object?> get props => [index, start, end, text];
 }
 
 /// Index of the last cue that starts at or before [t], or -1. Cues are sorted by start.

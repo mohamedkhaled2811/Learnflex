@@ -4,6 +4,7 @@ import 'package:learnflex/features/library/library_di.dart';
 import 'package:learnflex/features/profiles/profiles_di.dart';
 import 'package:learnflex/features/review/review_di.dart';
 import 'package:learnflex/features/settings/settings_di.dart';
+import 'package:learnflex/features/subtitles/subtitles_di.dart';
 import 'package:learnflex/features/vocabulary/vocabulary_di.dart';
 
 final GetIt sl = GetIt.instance;
@@ -13,6 +14,7 @@ final GetIt sl = GetIt.instance;
 Future<void> configureDependencies() async {
   registerSidecar(sl);
   registerSettingsFeature(sl);
+  registerSubtitlesFeature(sl);
   registerProfilesFeature(sl);
   registerVocabularyFeature(sl);
   registerReviewFeature(sl);
