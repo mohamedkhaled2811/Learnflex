@@ -107,27 +107,30 @@ void main() {
     );
   });
 
-  test('a picked file is an ordinary external source, not its own endpoint', () async {
-    when(() => sidecar.send(any(), any(), any()))
-        .thenAnswer((_) async => {'source_id': 9, 'cues': <dynamic>[]});
+  test(
+    'a picked file is an ordinary external source, not its own endpoint',
+    () async {
+      when(() => sidecar.send(any(), any(), any()))
+          .thenAnswer((_) async => {'source_id': 9, 'cues': <dynamic>[]});
 
-    await repository.loadExternalSubtitleFile(
-      mediaId: 'm1',
-      absolutePath: '/films/other.srt',
-      codec: 'srt',
-      title: 'other.srt',
-    );
+      await repository.loadExternalSubtitleFile(
+        mediaId: 'm1',
+        absolutePath: '/films/other.srt',
+        codec: 'srt',
+        title: 'other.srt',
+      );
 
-    verify(
-      () => sidecar.send('POST', '/subtitles/load', {
-        'media_id': 'm1',
-        'kind': 'external',
-        'locator': '/films/other.srt',
-        'codec': 'srt',
-        'lang': null,
-      }),
-    ).called(1);
-  });
+      verify(
+        () => sidecar.send('POST', '/subtitles/load', {
+          'media_id': 'm1',
+          'kind': 'external',
+          'locator': '/films/other.srt',
+          'codec': 'srt',
+          'lang': null,
+        }),
+      ).called(1);
+    },
+  );
 
   test('a repeat load asks the sidecar again and nothing is cached', () async {
     when(() => sidecar.send(any(), any(), any()))
@@ -173,9 +176,8 @@ void main() {
       offset: const Duration(milliseconds: -150),
     );
 
-    verify(
-      () => sidecar.send('PUT', '/media/m1/offset', {'offset_ms': -150}),
-    ).called(1);
+    verify(() => sidecar.send('PUT', '/media/m1/offset', {'offset_ms': -150}))
+        .called(1);
     expect(result, const Right(unit));
   });
 }

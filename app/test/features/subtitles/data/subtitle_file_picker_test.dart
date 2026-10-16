@@ -33,7 +33,10 @@ void main() {
     );
   });
 
-  test('the dialog offers the formats the sidecar can read, then everything', () {
-    expect(subtitleExtensions, ['srt', 'vtt', 'ass', 'ssa', 'sub']);
-  });
+  test(
+    'the dialog offers the formats the sidecar can read, then everything',
+    () {
+      expect(subtitleExtensions, ['srt', 'vtt', 'ass', 'ssa', 'sub']);
+    },
+  );
 }

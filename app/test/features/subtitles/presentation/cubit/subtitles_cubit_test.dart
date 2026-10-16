@@ -6,6 +6,7 @@ import 'package:learnflex/core/error/result.dart';
 import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
 import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dart';
 import 'package:learnflex/features/subtitles/domain/repositories/subtitle_repository.dart';
+import 'package:learnflex/features/subtitles/domain/usecases/pick_default_source.dart';
 import 'package:learnflex/features/subtitles/presentation/cubit/subtitles_cubit.dart';
 import 'package:learnflex/features/subtitles/presentation/cubit/subtitles_state.dart';
 import 'package:mocktail/mocktail.dart';
@@ -74,10 +75,13 @@ void main() {
       ),
     ).thenAnswer((_) async => Right(loaded(7, 2)));
     when(
-      () => subtitles.saveOffset(mediaId: any(named: 'mediaId'), offset: any(named: 'offset')),
+      () => subtitles.saveOffset(
+        mediaId: any(named: 'mediaId'),
+        offset: any(named: 'offset'),
+      ),
     ).thenAnswer((_) async => const Right(unit));
     when(() => picker.pick(any())).thenAnswer((_) async => null);
-    cubit = SubtitlesCubit(subtitles, picker);
+    cubit = SubtitlesCubit(subtitles, picker, const PickDefaultSource());
   });
 
   tearDown(() => cubit.close());
@@ -167,13 +171,16 @@ void main() {
       );
     });
 
-    test('with no media there is nothing to load, but the line is still chosen', () async {
-      await cubit.selectSource(english);
+    test(
+      'with no media there is nothing to load, but the line is still chosen',
+      () async {
+        await cubit.selectSource(english);
 
-      expect(cubit.state.source, english);
-      expect(cubit.state.status, const SubtitleLoading());
-      expect(cubit.state.cues, isEmpty);
-    });
+        expect(cubit.state.source, english);
+        expect(cubit.state.status, const SubtitleLoading());
+        expect(cubit.state.cues, isEmpty);
+      },
+    );
   });
 
   group('a reply that arrives too late', () {
@@ -268,27 +275,33 @@ void main() {
       expect(cubit.state.offset, Duration.zero);
     });
 
-    test('the two defaults are the target language, then the learner’s own', () async {
-      await cubit.sourcesLoaded(
-        [spoken, arabic, english],
-        offset: const Duration(milliseconds: 250),
-        targetLang: 'en',
-        nativeLang: 'ar',
-        mediaId: 'm1',
-      );
+    test(
+      'the two defaults are the target language, then the learner’s own',
+      () async {
+        await cubit.sourcesLoaded(
+          [spoken, arabic, english],
+          offset: const Duration(milliseconds: 250),
+          targetLang: 'en',
+          nativeLang: 'ar',
+          mediaId: 'm1',
+        );
 
-      expect(cubit.state.sources, [spoken, arabic, english]);
-      expect(cubit.state.offset, const Duration(milliseconds: 250));
-      expect(cubit.state.source, english);
-      expect(cubit.state.nativeSource, arabic);
-    });
+        expect(cubit.state.sources, [spoken, arabic, english]);
+        expect(cubit.state.offset, const Duration(milliseconds: 250));
+        expect(cubit.state.source, english);
+        expect(cubit.state.nativeSource, arabic);
+      },
+    );
   });
 
   group('the shift', () {
     test('takes the delta and says the new total', () async {
       await cubit.shiftOffset(100);
       expect(cubit.state.offset, const Duration(milliseconds: 100));
-      expect(cubit.state.status, const SubtitleShifted(Duration(milliseconds: 100)));
+      expect(
+        cubit.state.status,
+        const SubtitleShifted(Duration(milliseconds: 100)),
+      );
 
       await cubit.shiftOffset(-100);
       expect(cubit.state.offset, Duration.zero);

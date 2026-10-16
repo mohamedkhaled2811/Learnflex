@@ -25,10 +25,7 @@ void main() {
   });
 
   test('a cue starting where the last one ends is the only one showing', () {
-    final abutting = [
-      Cue(0, s(1), s(3), 'one'),
-      Cue(1, s(3), s(5), 'two'),
-    ];
+    final abutting = [Cue(0, s(1), s(3), 'one'), Cue(1, s(3), s(5), 'two')];
     expect(activeAt(abutting, s(2.5)).map((c) => c.index), [0]);
     expect(activeAt(abutting, s(3)).map((c) => c.index), [1]);
   });

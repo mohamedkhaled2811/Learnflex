@@ -3,6 +3,7 @@ import 'package:learnflex/core/sidecar/sidecar_client.dart';
 import 'package:learnflex/features/subtitles/data/subtitle_file_picker.dart';
 import 'package:learnflex/features/subtitles/data/subtitles_api_repository.dart';
 import 'package:learnflex/features/subtitles/domain/repositories/subtitle_repository.dart';
+import 'package:learnflex/features/subtitles/domain/usecases/pick_default_source.dart';
 import 'package:learnflex/features/subtitles/presentation/cubit/subtitles_cubit.dart';
 
 /// Registers what the subtitles feature reads and writes. The cubit is
@@ -19,7 +20,12 @@ void registerSubtitlesFeature(GetIt sl) {
     ..registerLazySingleton<SubtitleFilePicker>(
       () => const SubtitleFilePickerImpl(),
     )
+    ..registerLazySingleton<PickDefaultSource>(() => const PickDefaultSource())
     ..registerFactory(
-      () => SubtitlesCubit(sl<SubtitleRepository>(), sl<SubtitleFilePicker>()),
+      () => SubtitlesCubit(
+        sl<SubtitleRepository>(),
+        sl<SubtitleFilePicker>(),
+        sl<PickDefaultSource>(),
+      ),
     );
 }

@@ -18,12 +18,21 @@ void main() {
   });
 
   test('a load in flight says it is loading', () {
-    expect(subtitleStatusLine(en, const SubtitleLoading()), 'Loading subtitles…');
+    expect(
+      subtitleStatusLine(en, const SubtitleLoading()),
+      'Loading subtitles…',
+    );
   });
 
   test('a loaded source counts its lines', () {
-    expect(subtitleStatusLine(en, const SubtitleLinesLoaded(1)), '1 subtitle line');
-    expect(subtitleStatusLine(en, const SubtitleLinesLoaded(12)), '12 subtitle lines');
+    expect(
+      subtitleStatusLine(en, const SubtitleLinesLoaded(1)),
+      '1 subtitle line',
+    );
+    expect(
+      subtitleStatusLine(en, const SubtitleLinesLoaded(12)),
+      '12 subtitle lines',
+    );
   });
 
   test('an empty source says so', () {
@@ -42,7 +51,10 @@ void main() {
 
   test('a shift reads the new total, with a sign only when it is not zero', () {
     expect(
-      subtitleStatusLine(en, const SubtitleShifted(Duration(milliseconds: 100))),
+      subtitleStatusLine(
+        en,
+        const SubtitleShifted(Duration(milliseconds: 100)),
+      ),
       'Subtitle offset +100 ms',
     );
     expect(
@@ -50,14 +62,20 @@ void main() {
       'Subtitle offset 0 ms',
     );
     expect(
-      subtitleStatusLine(en, const SubtitleShifted(Duration(milliseconds: -150))),
+      subtitleStatusLine(
+        en,
+        const SubtitleShifted(Duration(milliseconds: -150)),
+      ),
       'Subtitle offset -150 ms',
     );
   });
 
   test('a running transcription shows its own line as it stands', () {
     expect(
-      subtitleStatusLine(en, const SubtitleSpeechRunning('Recognizing speech… 34%')),
+      subtitleStatusLine(
+        en,
+        const SubtitleSpeechRunning('Recognizing speech… 34%'),
+      ),
       'Recognizing speech… 34%',
     );
   });

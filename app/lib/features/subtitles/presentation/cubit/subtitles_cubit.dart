@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/error/result.dart';
 import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dart';
 import 'package:learnflex/features/subtitles/domain/repositories/subtitle_repository.dart';
+import 'package:learnflex/features/subtitles/domain/usecases/pick_default_source.dart';
 import 'package:learnflex/features/subtitles/presentation/cubit/subtitles_state.dart';
 
 /// The subtitles of the file being watched: which sources there are, which one
@@ -15,10 +16,12 @@ import 'package:learnflex/features/subtitles/presentation/cubit/subtitles_state.
 /// methods that need it rather than a field, so nothing here caches a media
 /// session it does not own.
 class SubtitlesCubit extends Cubit<SubtitlesState> {
-  SubtitlesCubit(this._subtitles, this._picker) : super(const SubtitlesState());
+  SubtitlesCubit(this._subtitles, this._picker, this._pickDefault)
+    : super(const SubtitlesState());
 
   final SubtitleRepository _subtitles;
   final SubtitleFilePicker _picker;
+  final PickDefaultSource _pickDefault;
 
   /// One counter per line, moved when a load starts and re-read after the
   /// await, so a reply that arrives too late is dropped. They are not one
@@ -37,10 +40,8 @@ class SubtitlesCubit extends Cubit<SubtitlesState> {
   }
 
   /// What the sidecar found for the open file, and the shift it had stored. The
-  /// two default lines are picked from the list and loaded: the learner's target
-  /// language first, then their own from whatever is left, where an untagged
-  /// file does not count. Answers the main line's cues, for whatever wants to
-  /// follow them.
+  /// two default lines are [PickDefaultSource]'s answer and are then loaded.
+  /// Answers the main line's cues, for whatever wants to follow them.
   Future<LoadedCues?> sourcesLoaded(
     List<SubtitleSource> sources, {
     required Duration offset,
@@ -51,11 +52,10 @@ class SubtitlesCubit extends Cubit<SubtitlesState> {
     ++_mainRequest;
     ++_nativeRequest;
 
-    final main = defaultSource(sources, targetLang);
-    final native = defaultSource(
-      sources.where((x) => x != main).toList(),
-      nativeLang,
-      untaggedCounts: false,
+    final (:main, :native) = _pickDefault(
+      sources,
+      targetLang: targetLang,
+      nativeLang: nativeLang,
     );
 
     emit(
