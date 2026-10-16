@@ -2,6 +2,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:learnflex/core/di/injection.dart';
 import 'package:learnflex/core/sidecar/sidecar_client.dart';
+import 'package:learnflex/features/chat/chat_di.dart';
+import 'package:learnflex/features/chat/domain/repositories/chat_repository.dart';
+import 'package:learnflex/features/chat/domain/usecases/ask_question.dart';
+import 'package:learnflex/features/chat/presentation/cubit/chat_cubit.dart';
 import 'package:learnflex/features/profiles/domain/repositories/profiles_repository.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/known_words_cubit.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
@@ -43,6 +47,7 @@ void main() {
     registerSettingsFeature(locator);
     registerSubtitlesFeature(locator);
     registerWordCardsFeature(locator);
+    registerChatFeature(locator);
     registerProfilesFeature(locator);
     registerVocabularyFeature(locator);
     registerReviewFeature(locator);
@@ -50,6 +55,9 @@ void main() {
     expect(locator.isRegistered<InterfaceLanguageRepository>(), isTrue);
     expect(locator.isRegistered<InterfaceLanguageCubit>(), isTrue);
     expect(locator.isRegistered<WordCardRepository>(), isTrue);
+    expect(locator.isRegistered<ChatRepository>(), isTrue);
+    expect(locator.isRegistered<AskQuestion>(), isTrue);
+    expect(locator.isRegistered<ChatCubit>(), isTrue);
     expect(locator.isRegistered<ProfilesRepository>(), isTrue);
     expect(locator.isRegistered<ProfilesCubit>(), isTrue);
     expect(locator.isRegistered<KnownWordsCubit>(), isTrue);

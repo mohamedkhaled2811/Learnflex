@@ -1,0 +1,106 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:learnflex/core/error/failure.dart';
+import 'package:learnflex/core/error/result.dart';
+import 'package:learnflex/core/sidecar/error/sidecar_exception.dart';
+import 'package:learnflex/core/sidecar/sidecar_client.dart';
+import 'package:learnflex/features/chat/data/chat_api_repository.dart';
+import 'package:learnflex/features/chat/domain/repositories/chat_repository.dart';
+import 'package:mocktail/mocktail.dart';
+
+class FakeSidecar extends Mock implements SidecarClient {}
+
+const request = AskRequest(
+  mediaId: 'm1',
+  sourceId: 7,
+  position: Duration(seconds: 30),
+  question: 'what happened?',
+  selection: 'reckless',
+);
+
+void main() {
+  late FakeSidecar sidecar;
+  late ChatApiRepository repository;
+
+  setUp(() {
+    sidecar = FakeSidecar();
+    repository = ChatApiRepository(sidecar);
+  });
+
+  void answering(List<Map<String, dynamic>> events) =>
+      when(() => sidecar.events(any(), body: any(named: 'body')))
+          .thenAnswer((_) => Stream.fromIterable(events));
+
+  test('the question goes to the sidecar as it asked to be written', () async {
+    answering(const []);
+
+    await repository.ask(request).drain<void>();
+
+    verify(
+      () => sidecar.events(
+        '/chat',
+        body: {
+          'media_id': 'm1',
+          'source_id': 7,
+          'position_ms': 30000,
+          'question': 'what happened?',
+          'selection': 'reckless',
+        },
+      ),
+    ).called(1);
+  });
+
+  test('each piece of the answer is one event', () async {
+    answering([
+      {'delta': 'She '},
+      {'delta': 'left.'},
+    ]);
+
+    expect(await repository.ask(request).toList(), [
+      Right<Failure, ChatDelta>(const AnswerPiece('She ')),
+      Right<Failure, ChatDelta>(const AnswerPiece('left.')),
+    ]);
+  });
+
+  test("the sidecar's error is the last event, not a throw", () async {
+    answering([
+      {'delta': 'She '},
+      {'error': 'the model gave up'},
+    ]);
+
+    expect(await repository.ask(request).toList(), [
+      Right<Failure, ChatDelta>(const AnswerPiece('She ')),
+      Right<Failure, ChatDelta>(const AnswerFailed('the model gave up')),
+    ]);
+  });
+
+  test('the end of the answer draws nothing', () async {
+    answering([
+      {'delta': 'She left.'},
+      {'done': true},
+    ]);
+
+    expect(await repository.ask(request).toList(), [
+      Right<Failure, ChatDelta>(const AnswerPiece('She left.')),
+      Right<Failure, ChatDelta>(const AnswerPiece('')),
+    ]);
+  });
+
+  test(
+    'a request that never gets through is a failure on the stream',
+    () async {
+      when(() => sidecar.events(any(), body: any(named: 'body'))).thenAnswer(
+        (_) => Stream<Map<String, dynamic>>.error(
+          const SidecarException(503, 'the sidecar is not ready'),
+        ),
+      );
+
+      expect(await repository.ask(request).toList(), [
+        const Left(
+          ServerFailure(status: 503, message: 'the sidecar is not ready'),
+        ),
+      ]);
+    },
+  );
+}

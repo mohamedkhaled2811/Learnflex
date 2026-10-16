@@ -1,5 +1,6 @@
 import 'package:get_it/get_it.dart';
 import 'package:learnflex/core/sidecar/sidecar_di.dart';
+import 'package:learnflex/features/chat/chat_di.dart';
 import 'package:learnflex/features/library/library_di.dart';
 import 'package:learnflex/features/profiles/profiles_di.dart';
 import 'package:learnflex/features/review/review_di.dart';
@@ -17,6 +18,7 @@ Future<void> configureDependencies() async {
   registerSettingsFeature(sl);
   registerSubtitlesFeature(sl);
   registerWordCardsFeature(sl);
+  registerChatFeature(sl);
   registerProfilesFeature(sl);
   registerVocabularyFeature(sl);
   registerReviewFeature(sl);
