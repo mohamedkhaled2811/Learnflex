@@ -691,3 +691,53 @@ differently, and this is where and why.
 - The chip's wording is still one string for the learner, drawn twice from the same helper: over the
   ask box, and under the question in the feed. That is what `ChatEntry.askingAbout` replaced, and the
   bubble composes it, which is where a `String` used to be glued onto a question text.
+
+## 2026-10-16 · The Material theme stays small: what ARCH-061 asked to add, and why none of it goes in
+
+ARCH-061 ("Move per-widget style overrides into the component themes") asked for three additions and
+argued for four omissions. Three steps were struck and two corrected before any of it could be
+executed. What survives is this note and `test/core/design/theme_manager_test.dart`.
+
+The issue's own rule — every value moved equals the value at the call site today — is what stopped
+each one, and each stopped for the same reason: **one theme field would reach surfaces that need
+different answers.**
+
+- **No `sliderTheme`.** There is no `Slider` to theme. `d19a91f` replaced the volume `Slider` with a
+  bar because a `Slider` in the pushed player route freezes the accessibility tree for the session
+  (flutter/flutter#190357), and `AppSize.sliderThumbRadius` went with the thumb.
+  `app/test/glass_test.dart` holds the control bar to building no `Slider`.
+- **No `progressIndicatorTheme`.** The eight `LinearProgressIndicator`s want four thicknesses:
+  `AppScale.s2` at the card, the review row and the vocabulary row; `AppScale.s3` at the two
+  pre-watch bars and the volume bar; `AppScale.s4` at the library hero; and the 4 px default at the
+  player's save bar. The issue's gate waited for "exactly one bar", which held when it was written and
+  does not now — `linearMinHeight: 2.0` would have flattened five of the eight.
+- **No `dialogTheme`.** This was the one addition still on the table, and it is why this note exists.
+  In Flutter 3.47 `Dialog` and `AlertDialog` share `dialogTheme.backgroundColor`; there is no separate
+  `alertDialogTheme` to pin. The app needs them to differ: its three dialogs are a transparent
+  `Dialog` wrapping a `GlassPanel`, while its three `AlertDialog`s — notes, known words, export — are
+  Material's surface at 62% alpha. Measured with `dialogTheme.backgroundColor` set to transparent,
+  those `AlertDialog`s render at alpha 0. So the colour stays on the three call sites, which is where
+  the issue wanted it and where it has to stay.
+- **No `inputDecorationTheme`.** Four different asks: no border in the ask field, Material's outline
+  in the settings and profile fields, `InputDecoration.collapsed` in the library search and the
+  vocabulary filter.
+- **No `chipTheme` and no `tooltipTheme`.** Nothing to lift. The three chips pass only `label`,
+  `selected`, `onSelected` and `onDeleted`; the tooltips pass no style, padding, decoration or
+  duration. Either theme would be a hand-copy of Material's dark defaults — a value-change risk with
+  no upside.
+- **No `dividerTheme`.** The issue claimed the app draws no `Divider`. It draws three:
+  `settings_screen.dart:185`, `vocabulary_screen.dart:409` and `:414`. They pass only `height` or only
+  `child`, so there is no colour or thickness to lift — but that was checked rather than assumed, and
+  the check is what the issue got wrong.
+- **Kept:** `popupMenuTheme.color` and `canvasColor`, both `ColorManager.menuSurface`. The menus are
+  the one component every surface agrees on.
+
+`test/core/design/theme_manager_test.dart` holds each of these: the two popup colours, that
+`dialogTheme.backgroundColor` is still null, an `AlertDialog` rendered against the surface it draws
+today, and the chip, tooltip, divider and input themes compared with
+`ThemeData(brightness: Brightness.dark)`. Adding any of the five later fails the build instead of
+arriving quietly.
+
+The two `OutlinedButton.styleFrom` sites — `prewatch.dart:285` and `player_screen.dart:1187` — write a
+style by hand and are left that way on purpose: two call sites that happen to agree are not an
+app-wide look, and promoting either would style every button to suit two.
