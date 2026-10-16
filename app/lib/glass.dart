@@ -11,10 +11,9 @@ import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/format/clock.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/widgets/glass.dart';
+import 'package:learnflex/features/player/domain/entities/marker.dart';
 import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dart';
 import 'package:media_kit/media_kit.dart';
-
-import 'markers.dart';
 
 const speeds = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
 

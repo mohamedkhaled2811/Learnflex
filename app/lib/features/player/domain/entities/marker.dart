@@ -1,4 +1,5 @@
 /// Timeline markers for unknown words (SPEC › Timeline): one per occurrence, merged when close.
+library;
 typedef Marker = ({Duration at, String term, bool expression});
 
 /// Markers drawn as one: at [x] (the members' mean), with a count badge when there are several.

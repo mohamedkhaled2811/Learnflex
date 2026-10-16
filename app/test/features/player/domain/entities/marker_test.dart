@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:learnflex/markers.dart';
+import 'package:learnflex/features/player/domain/entities/marker.dart';
 
 Marker m(int seconds, String term, {bool expression = false}) =>
     (at: Duration(seconds: seconds), term: term, expression: expression);
