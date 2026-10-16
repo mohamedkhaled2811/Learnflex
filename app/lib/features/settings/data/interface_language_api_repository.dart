@@ -1,5 +1,6 @@
 import 'package:learnflex/core/error/result.dart';
 import 'package:learnflex/core/sidecar/sidecar_client.dart';
+import 'package:learnflex/core/sidecar/wire/media_settings_dto.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/features/settings/domain/repositories/interface_language_repository.dart';
 
@@ -15,9 +16,13 @@ class InterfaceLanguageApiRepository implements InterfaceLanguageRepository {
 
   @override
   Future<Result<String>> load() => attempt(() async {
-    final saved = (await _sidecar.send('GET', '/settings'))[settingKey];
-    return saved is String && interfaceLanguages.contains(saved)
-        ? saved
+    final settings = MediaSettingsDto.fromJson(
+      await _sidecar.send('GET', '/settings'),
+    );
+    // The setting can hold a language a newer app wrote, so a value this app
+    // cannot draw is a reason to keep the fallback, not to fail.
+    return interfaceLanguages.contains(settings.uiLanguage)
+        ? settings.uiLanguage
         : defaultLanguage;
   });
 

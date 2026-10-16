@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:learnflex/features/word_cards/data/deck_dto.dart';
+import 'package:learnflex/features/word_cards/domain/entities/word_card.dart';
 
 import 'core/sidecar/sidecar_client.dart';
 
@@ -18,9 +20,10 @@ class Analysis extends ChangeNotifier {
   double progress = 0;
   String? error;
 
-  /// Cards in time order (by first line), each with `lemma`, `term`, `type`, `first_cue_idx`,
-  /// `translated`, the card fields (null until translated) and `occurrences` [{cue_idx, start_ms}].
-  final cards = <Map<String, dynamic>>[];
+  /// Cards in time order (by first line), each with its lemma, term, kind, the
+  /// lines it is heard in and — once the quiz is over — its translation. The
+  /// card text is null until then.
+  final cards = <WordCard>[];
 
   /// Word status by lemma: 'known', 'learning' or 'unknown'. No entry: never answered.
   final statuses = <String, String>{};
@@ -35,15 +38,14 @@ class Analysis extends ChangeNotifier {
   bool get preparing => status == 'starting' || status == 'preparing';
 
   /// Cards the quiz hasn't asked about yet, in time order.
-  Iterable<Map<String, dynamic>> get unanswered =>
-      cards.where((c) => !statuses.containsKey(c['lemma']));
+  Iterable<WordCard> get unanswered =>
+      cards.where((c) => !statuses.containsKey(c.lemma));
 
   bool isKnown(String lemma) => statuses[lemma] == 'known';
 
   /// Translated cards whose word isn't known: the ones the feed and the timeline show.
-  Iterable<Map<String, dynamic>> get shown => cards.where(
-    (c) => c['translated'] == true && !isKnown(c['lemma'] as String),
-  );
+  Iterable<WordCard> get shown =>
+      cards.where((c) => c.translated && !isKnown(c.lemma));
 
   /// Content words already known ÷ all content words (SPEC › Pre-watch screen). Words more common
   /// than the level's threshold count as known; rare ones only once the learner says so.
@@ -61,12 +63,12 @@ class Analysis extends ChangeNotifier {
     error = null;
     notifyListeners();
     try {
-      final r = await sidecar.send('POST', '/decks/start', {
-        'source_id': sourceId,
-      });
+      final started = DeckStartedDto.fromJson(
+        await sidecar.send('POST', '/decks/start', {'source_id': sourceId}),
+      );
       if (_closed) return;
-      id = r['deck_id'] as int;
-      if (r['status'] == 'preparing') _listen();
+      id = started.deckId;
+      if (started.isPreparing) _listen();
       await _load();
     } catch (e) {
       _fail('$e');
@@ -104,12 +106,13 @@ class Analysis extends ChangeNotifier {
   Future<void> _load() async {
     final all = await sidecar.send('GET', '/decks/$id/cards');
     if (_closed) return;
-    status = all['status'] as String;
-    progress = (all['progress'] as num).toDouble();
-    _add((all['cards'] as List).cast<Map<String, dynamic>>());
-    if (all['comprehension'] case final Map<String, dynamic> c) {
-      _contentWords = c['total'] as int;
-      _rare = (c['unknown'] as Map).cast<String, int>();
+    final deck = DeckCardsDto.fromJson(all);
+    status = deck.status;
+    progress = deck.progress;
+    _add(deck.cards);
+    if (deck.comprehension case final ComprehensionDto comprehension) {
+      _contentWords = comprehension.total;
+      _rare = comprehension.unknown;
     }
     notifyListeners();
   }
@@ -117,35 +120,36 @@ class Analysis extends ChangeNotifier {
   void _reload() =>
       _load().catchError((Object e) => debugPrint('analysis reload: $e'));
 
-  void _add(List<Map<String, dynamic>> more) {
+  void _add(List<WordCard> more) {
     for (final c in more) {
-      final i = cards.indexWhere((old) => old['id'] == c['id']);
+      final i = cards.indexWhere((old) => old.id == c.id);
       if (i >= 0) {
-        if (c['translated'] == true) {
+        if (c.translated) {
           cards[i] = c; // a quiz card, now translated
         }
         continue;
       }
       cards.add(c);
-      if (c['status'] case final String s) statuses[c['lemma'] as String] = s;
+      if (c.status case final String s) statuses[c.lemma] = s;
     }
-    cards.sort(
-      (a, b) => (a['first_cue_idx'] as int) - (b['first_cue_idx'] as int),
-    );
+    // Every card in a deck names the line it was found in, so the key is there;
+    // the fallback is what keeps a card without one from sorting ahead of all
+    // of them rather than ending the sort.
+    cards.sort((a, b) => (a.firstCueIndex ?? 0).compareTo(b.firstCueIndex ?? 0));
   }
 
-  void _onEvent(Map<String, dynamic> e) {
+  void _onEvent(Map<String, dynamic> event) {
     if (_closed) return;
-    switch (e['type']) {
-      case 'progress':
-        progress = (e['progress'] as num).toDouble();
-      case 'cards':
-        _add((e['cards'] as List).cast<Map<String, dynamic>>());
+    switch (DeckEventDto.fromJson(event)) {
+      case DeckProgressEventDto(progress: final progress):
+        this.progress = progress;
+      case DeckBatchEventDto(cards: final cards):
+        _add(cards);
         // The counts exist once the words step is saved.
         if (_contentWords == 0) _reload();
-      case 'status':
+      case DeckStatusEventDto(error: final error):
         // The deck's status (quiz after preparing, …) comes with the reload.
-        error = e['error'] as String?;
+        this.error = error;
         _reload(); // catch anything saved while the event stream was connecting
     }
     notifyListeners();

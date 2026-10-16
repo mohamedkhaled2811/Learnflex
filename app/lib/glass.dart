@@ -16,56 +16,6 @@ import 'package:media_kit/media_kit.dart';
 
 import 'markers.dart';
 
-/// Segmented pill switch (Feed / Cards / Chat).
-class PillTabs extends StatelessWidget {
-  const PillTabs({
-    super.key,
-    required this.labels,
-    required this.selected,
-    required this.onChanged,
-  });
-
-  final List<String> labels;
-  final int selected;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppScale.s4),
-      decoration: BoxDecoration(
-        color: ColorManager.fill,
-        borderRadius: BorderRadius.circular(AppRadii.pill),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var i = 0; i < labels.length; i++)
-            Semantics(
-              selected: i == selected,
-              child: TextButton(
-                onPressed: () => onChanged(i),
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, AppScale.s36),
-                  padding: const EdgeInsets.symmetric(horizontal: AppScale.s16),
-                  shape: AppBorders.stadium,
-                  backgroundColor: i == selected
-                      ? ColorManager.accent
-                      : ColorManager.transparent,
-                  foregroundColor: i == selected
-                      ? ColorManager.white
-                      : ColorManager.muted,
-                  textStyle: AppTextStyles.semiBold(size: AppFontSize.s14),
-                ),
-                child: Text(labels[i]),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 const speeds = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
 
 String _rate(double r) => '${r == r.roundToDouble() ? r.toInt() : r}×';
@@ -424,43 +374,73 @@ class _TracksMenu extends StatelessWidget {
   }
 }
 
-/// Mute button plus a short slider. media_kit volume runs 0–100.
+/// Mute button plus a short volume bar. media_kit volume runs 0–100.
+///
+/// A bar rather than a Material [Slider]: the Slider keeps its value indicator in an
+/// [OverlayPortal], and in the pushed player route that portal serializes a semantics node that no
+/// node claims as a child. The accessibility bridge rejects such an update and then stops updating
+/// for the rest of the session, so the control that sets the volume is the last thing a screen
+/// reader would hear about (flutter/flutter#190357). The node here is ours, and one node it is.
 class _Volume extends StatelessWidget {
   const _Volume({required this.player});
 
   final Player player;
 
+  static const _max = 100.0;
+  static const _step = 10.0;
+
   @override
   Widget build(BuildContext context) {
-    final volume = player.state.volume;
+    final l10n = context.l10n;
+    final volume = player.state.volume.clamp(0, _max).toDouble();
+    double stepped(double by) => (volume + by).clamp(0, _max).toDouble();
+    String percent(double v) => l10n.volumePercent(v.round());
+    void to(Offset p) => player.setVolume(
+      (p.dx / AppSize.sliderWidth).clamp(0.0, 1.0) * _max,
+    );
+
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         CtlButton(
-          label: volume == 0 ? context.l10n.unmute : context.l10n.mute,
-          onPressed: () => player.setVolume(volume == 0 ? 100 : 0),
+          label: volume == 0 ? l10n.unmute : l10n.mute,
+          onPressed: () => player.setVolume(volume == 0 ? _max : 0),
           child: Icon(
             volume == 0 ? AppIcons.volumeOff : AppIcons.volumeUp,
             size: AppSize.controlIconSmall,
           ),
         ),
-        SizedBox(
-          width: AppSize.sliderWidth,
-          child: SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              trackHeight: AppSize.sliderTrackHeight,
-              thumbShape: const RoundSliderThumbShape(
-                enabledThumbRadius: AppSize.sliderThumbRadius,
+        Semantics(
+          slider: true,
+          label: l10n.volume,
+          value: percent(volume),
+          increasedValue: percent(stepped(_step)),
+          decreasedValue: percent(stepped(-_step)),
+          onIncrease: () => player.setVolume(stepped(_step)),
+          onDecrease: () => player.setVolume(stepped(-_step)),
+          // The bar speaks for itself through the node above; its own progress node is a duplicate.
+          child: ExcludeSemantics(
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapUp: (d) => to(d.localPosition),
+                onHorizontalDragStart: (d) => to(d.localPosition),
+                onHorizontalDragUpdate: (d) => to(d.localPosition),
+                child: SizedBox(
+                  width: AppSize.sliderWidth,
+                  height: AppSize.controlButton,
+                  child: Center(
+                    child: LinearProgressIndicator(
+                      value: volume / _max,
+                      minHeight: AppSize.sliderTrackHeight,
+                      backgroundColor: ColorManager.track,
+                      valueColor: AlwaysStoppedAnimation(ColorManager.text),
+                      borderRadius: BorderRadius.circular(AppRadii.track),
+                    ),
+                  ),
+                ),
               ),
-              overlayShape: SliderComponentShape.noOverlay,
-              activeTrackColor: ColorManager.text,
-              inactiveTrackColor: ColorManager.track,
-              thumbColor: ColorManager.white,
-            ),
-            child: Slider(
-              value: volume.clamp(0, 100),
-              max: 100,
-              onChanged: player.setVolume,
             ),
           ),
         ),

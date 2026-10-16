@@ -4,13 +4,6 @@ import 'package:equatable/equatable.dart';
 class Cue extends Equatable {
   const Cue(this.index, this.start, this.end, this.text);
 
-  factory Cue.fromJson(Map<String, dynamic> j) => Cue(
-    j['index'] as int,
-    Duration(milliseconds: j['start_ms'] as int),
-    Duration(milliseconds: j['end_ms'] as int),
-    j['text'] as String,
-  );
-
   final int index;
   final Duration start;
   final Duration end;

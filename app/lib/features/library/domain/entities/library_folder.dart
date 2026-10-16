@@ -6,12 +6,6 @@ import 'package:learnflex/features/library/domain/entities/resume_point.dart';
 class FolderLink extends Equatable {
   const FolderLink({required this.path, required this.name, this.count = 0});
 
-  factory FolderLink.fromJson(Map<String, dynamic> j) => FolderLink(
-    path: j['path'] as String,
-    name: j['name'] as String,
-    count: j['count'] as int? ?? 0,
-  );
-
   final String path;
   final String name;
   final int count;
@@ -32,38 +26,6 @@ class LibraryFolder extends Equatable {
     this.videos = const [],
     this.resume,
   });
-
-  /// [thumbnailOf] finds a video's still by its path.
-  factory LibraryFolder.fromJson(
-    Map<String, dynamic> j, {
-    String? Function(String path)? thumbnailOf,
-  }) {
-    List<FolderLink> links(String key) => [
-      for (final f in j[key] as List)
-        FolderLink.fromJson(f as Map<String, dynamic>),
-    ];
-    return LibraryFolder(
-      path: j['path'] as String,
-      name: j['name'] as String,
-      parent: switch (j['parent']) {
-        final Map<String, dynamic> p => FolderLink.fromJson(p),
-        _ => null,
-      },
-      siblings: links('siblings'),
-      children: links('children'),
-      videos: [
-        for (final v in j['videos'] as List)
-          LibraryVideo.fromJson(
-            v as Map<String, dynamic>,
-            thumbnail: thumbnailOf?.call(v['path'] as String),
-          ),
-      ],
-      resume: switch (j['resume']) {
-        final Map<String, dynamic> r => ResumePoint.fromJson(r),
-        _ => null,
-      },
-    );
-  }
 
   final String path;
   final String name;

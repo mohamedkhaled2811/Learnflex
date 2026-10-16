@@ -5,8 +5,8 @@ import 'package:learnflex/core/sidecar/error/sidecar_exception.dart';
 import 'package:learnflex/core/sidecar/sidecar_client.dart';
 import 'package:learnflex/features/subtitles/data/subtitles_api_repository.dart';
 import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
+import 'package:learnflex/features/subtitles/domain/entities/loaded_cues.dart';
 import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dart';
-import 'package:learnflex/features/subtitles/domain/repositories/subtitle_repository.dart';
 import 'package:mocktail/mocktail.dart';
 
 class FakeSidecar extends Mock implements SidecarClient {}
@@ -33,40 +33,6 @@ void main() {
   setUp(() {
     sidecar = FakeSidecar();
     repository = SubtitlesApiRepository(sidecar);
-  });
-
-  test('the sources of an opened file are read from its answer', () {
-    final sources = repository.sourcesFromOpenMedia({
-      'subtitle_sources': [
-        {
-          'kind': 'external',
-          'locator': '/films/one.en.srt',
-          'lang': 'eng',
-          'codec': 'srt',
-          'title': 'English',
-          'image': false,
-        },
-        {
-          'kind': 'embedded',
-          'locator': '2',
-          'lang': null,
-          'codec': 'hdmv_pgs_subtitle',
-          'title': 'PGS',
-          'image': true,
-        },
-      ],
-    });
-
-    expect(sources, hasLength(2));
-    expect(sources.first.kind, SubtitleSourceKind.external);
-    expect(sources.first.locator, '/films/one.en.srt');
-    expect(sources.first.lang, 'eng');
-    expect(sources.last.kind, SubtitleSourceKind.embedded);
-    expect(sources.last.isImageBased, isTrue);
-  });
-
-  test('a file with no subtitles has none', () {
-    expect(repository.sourcesFromOpenMedia(const {}), isEmpty);
   });
 
   test('a source is loaded with the body the sidecar expects', () async {

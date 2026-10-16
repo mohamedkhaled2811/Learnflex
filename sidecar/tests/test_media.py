@@ -61,6 +61,23 @@ def test_probe_of_garbage_returns_error(tmp_path):
 
 
 @needs_ffmpeg
+def test_probe_reads_a_file_whose_metadata_is_not_latin1(tmp_path):
+    # ffprobe writes UTF-8; a text pipe on Windows is decoded as cp1252 unless told otherwise, and
+    # the decode fails on the first Arabic byte. The read then comes back empty and silent: no
+    # streams, no error — so a titled film lost its embedded subtitles and its rotation.
+    f = tmp_path / "arabic.mkv"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=d=1",
+         "-metadata", "title=فيلم عربي", str(f)],
+        check=True,
+    )
+    info = probe(f)
+    assert info["streams"][0]["type"] == "audio"
+    assert info["duration_s"] == pytest.approx(1.0, abs=0.2)
+    assert info["error"] is None
+
+
+@needs_ffmpeg
 def test_probe_reports_clockwise_rotation_like_mpv(tmp_path):
     plain, phone = tmp_path / "plain.mov", tmp_path / "phone.mov"
     subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=d=1:s=64x32", str(plain)], check=True)

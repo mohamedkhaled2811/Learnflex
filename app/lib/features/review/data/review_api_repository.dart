@@ -1,5 +1,6 @@
 import 'package:learnflex/core/error/result.dart';
 import 'package:learnflex/core/sidecar/sidecar_client.dart';
+import 'package:learnflex/features/review/data/review_dto.dart';
 import 'package:learnflex/features/review/domain/repositories/review_repository.dart';
 import 'package:learnflex/features/vocabulary/domain/entities/vocab_entry.dart';
 
@@ -14,22 +15,14 @@ class ReviewApiRepository implements ReviewRepository {
     required int limit,
   }) => attempt(() async {
     final res = await _sidecar.send('GET', '/review/due?limit=$limit');
-    return (
-      count: res['due_count'] as int,
-      entries: [
-        for (final e in res['entries'] as List)
-          VocabEntry.fromJson(e as Map<String, dynamic>),
-      ],
-    );
+    final due = DueReviewsDto.fromJson(res);
+    return (count: due.count, entries: due.entries);
   });
 
   @override
   Future<Result<Map<String, int>>> preview(int entryId) => attempt(() async {
     final res = await _sidecar.send('GET', '/review/$entryId/preview');
-    return {
-      for (final MapEntry(:key, :value) in res.entries)
-        if (value is int) key: value,
-    };
+    return ReviewPreviewDto.fromJson(res).intervals;
   });
 
   @override

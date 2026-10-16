@@ -10,6 +10,8 @@ import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.da
 import 'package:learnflex/l10n/app_localizations.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../support/settings_wire.dart';
+
 class FakeSidecar extends Mock implements SidecarClient {}
 
 Map<String, dynamic> video(
@@ -94,7 +96,7 @@ void main() {
           'active_id': 1,
         };
       }
-      if (path == '/settings') return {'preset': 'ollama', 'remote': false};
+      if (path == '/settings') return settingsWire();
       if (path.startsWith('/library')) return season;
       return <String, dynamic>{};
     });

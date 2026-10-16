@@ -70,23 +70,6 @@ void main() {
     );
   });
 
-  test('fromJson reads the wire keys, image included', () {
-    final source = SubtitleSource.fromJson({
-      'kind': 'embedded',
-      'locator': '2',
-      'lang': 'eng',
-      'codec': 'subrip',
-      'title': 'English',
-      'image': true,
-    });
-    expect(source.kind, SubtitleSourceKind.embedded);
-    expect(source.locator, '2');
-    expect(source.lang, 'eng');
-    expect(source.codec, 'subrip');
-    expect(source.title, 'English');
-    expect(source.isImageBased, isTrue);
-  });
-
   test('defaultSource: external in the target language beats embedded', () {
     final pick = defaultSource([
       src(SubtitleSourceKind.embedded, 'eng'),

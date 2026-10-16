@@ -506,3 +506,278 @@ Picked from four options on the design canvas (https://claude.ai/artifact/XKPeLe
   - `PlayerScreen.savePosition`'s "is this film over" is two lines and pure, but it is a *value*, not a decision: it belongs on a `PlaybackPosition` value object, which ARCH-030 already names.
   - `reachLine`'s "first time this word is heard → a card, later → a chip" is a real decision, and half of it is set mutation the cubit would have to be handed anyway.
   - `pickedWords` was the one that came back as *not a use case at all*. Its sort key — cue, line, word in the line — is exactly `WordRef`'s three fields, and the selection's value record was holding a second copy of them. `WordRef` now `implements Comparable<WordRef>` and the player sorts the keys, so the fields that name a word are also what put one before another and the two cannot disagree. `word_ref_test.dart` pins the order numerically, because as strings `10:0:0` sorts before `9:0:7`.
+
+## 2026-10-16 · Word cards, chat and feed get their features
+
+The third feature slice after the subtitles: `features/word_cards/`, `features/chat/` and
+`features/feed/`, out of `lib/card_view.dart`, `lib/feed.dart` and the panel's fields in
+`_PlayerScreenState`. `ARCH-020` to `ARCH-029` and `ARCH-072` asked for this; four things landed
+differently, and this is where and why.
+
+### The word card is a value
+
+- `features/word_cards/domain/entities/word_card.dart` holds `WordCard`, `WordCardOccurrence` and
+  `WordCardKey`. The card was a `Map<String, dynamic>` read in three files at once — the view read
+  `c?['term']`, the pre-watch quiz read `card['type']`, the timeline read `c['occurrences']` — and a
+  renamed key compiled and drew nothing.
+- One entity serves both kinds of card, and the difference is in the fields rather than in the type.
+  A deck card has an integer `id`, a `firstCueIndex` and its `occurrences`; a card made on demand has
+  none of them and is translated by definition. `id` is `int?` because the single-card call answers
+  with the *request* id the model was given (`"c12"`, a string), and that string is not an id.
+- `lemma` falls back to `term`, which is the rule the sidecar applies itself when it copies a card
+  into the vocabulary (`(card.get("lemma") or card["term"]).lower()`). One rule, written once per side.
+- `toJson` is new, and it exists so `VocabularyRepository.saveCard` can be handed a card instead of
+  whatever the sidecar happened to send. It writes everything `fromJson` reads, which is what makes
+  the round trip close; `word_card_test.dart` asserts it.
+- `saved` is on the card because the sidecar sends it, and the *entry* carries its own flag because
+  saving one copy of a card must not quietly mark every other copy of it. That is the panel's
+  business, not the card's.
+- `occursIn(cueIndex)` and `expression` are on the entity because they are facts about a card: which
+  lines it is heard in, and whether it is more than one word. Two rules that were written out
+  longhand at each call site.
+
+### The made-on-demand card is cached by the repository
+
+- `WordCardRepository` answers four things: `cached(key)`, `cardFor(key)`, `remember(key, card)` and
+  `forgetAll()`. `cached` is there because `FeedCubit.postCard` has to decide *whether to start a
+  load* without making one — a word already asked for must not ask the model twice, which is the one
+  behaviour `cardCache` existed for.
+- `WordCardKey` is `(sourceId, cueIndex, term)` and compares **without case** while holding the term
+  **as written**. That is what the old `'$id:${cue.index}:${term.toLowerCase()}'` string did: one
+  cache entry for `Reckless` and `reckless`, asked for with whichever casing was clicked first. The
+  fields are named now, so two files cannot disagree about the key.
+- It is a `registerLazySingleton`: the cache is the point, and a container that re-made it per visit
+  would make a second card for a word the learner had already read. `word_cards_di.dart` says so and
+  `injection_test.dart` asserts it.
+- `forgetAll` is `cardCache.clear()`: another learner's cards are written for their languages and
+  level. It is reachable on its own (`FeedCubit.forgetCards`) because switching learner with no file
+  open used to clear the cache and leave the feed alone.
+- **`GetWordCard` from ARCH-020 was not written.** It would forward to `cardFor`, which is the test
+  "what earns a use case" in this file rejects: a file, a DI registration and an indirection with no
+  decision in it. The decisions that did earn one are `AskQuestion` below and, in the subtitles,
+  `PickDefaultSource`.
+
+### The analysis speaks `WordCard`, and `markers` stayed in the player
+
+- `analysis.dart` parses the deck's cards into `WordCard`, so `shown` and `unanswered` are typed and
+  `prewatch.dart`'s quiz reads `card.term`, `card.expression` and `card.firstCueIndex`. A malformed
+  card still throws — `_cardsOf` casts — and `start()`'s own `try` is what turns it into a failure,
+  as it already did.
+- `firstCueIndex` is nullable, and `Analysis._add` sorts with a fallback because the sort is only ever
+  over deck cards and every deck card names its line. The quiz's line lookup takes an `int?` and
+  draws nothing for one that is not there.
+- **`BuildMarkers` was still not written**, four issues after the note above predicted it. The blocker
+  is no longer the cards: `Marker` is `lib/markers.dart`, beside `clusterMarkers` and its pixel
+  arithmetic, and a domain use case cannot import a file at the root of `lib/`. `PlayerScreen.markers`
+  now reads `WordCard` and stays a getter until the timeline's own issue (ARCH-039) moves that type
+  into a domain.
+
+### The chat is a port, a use case, and a cubit that owns only the answer
+
+- `features/chat/` holds `ChatMessage` / `ChatRole`, the `ChatRepository` port with `AskRequest`, the
+  sealed `ChatDelta` (`AnswerPiece`, `AnswerFailed`), `AskQuestion` and `ChatCubit`.
+- **`AskQuestion` earns its place**: the position the answer is built from is *cue* time, not player
+  time, because the sidecar may only use the lines that started before it — the spoiler rule in
+  `sidecar/services/tutor/tutor_prompt.py`. The screen used to subtract the offset itself and to clamp
+  a negative position at the call site. Both are one rule now, with a test, and the player reports
+  the position it has and nothing about what to do with it.
+- **The repository answers `Stream<Result<ChatDelta>>`, not a stream of events.** Asking does not close
+  the stream, so a request whose answer is interrupted leaves the connection open —
+  `SidecarClient.events` tears the request down only when the subscription is cancelled. Mapping every
+  way this can fail (the transport, the status, a malformed event) onto the stream as its last
+  `Result` is what keeps the throw below `data/`.
+- `{"done": true}` is the one event that is neither a piece nor an error, and it draws nothing.
+- `ChatCubit` holds `isAsking`, the answer so far and the last error, and nothing else: which tab the
+  panel is on, what is picked in the subtitles and what the feed has said are all the feed's. A
+  question asked while an answer is coming is dropped, so there is only ever one streaming answer.
+- The whole answer is held as one string rather than appended piece by piece, so a late piece cannot
+  leave a gap in the bubble.
+
+### The feed is one append-only list of immutable entries
+
+- `features/feed/domain/entities/feed_entry.dart` declares the sealed `FeedEntry` with `CardEntry`,
+  `SeenEntry` and `ChatEntry`, and `FeedTab` with the rule for which entries a tab takes. The entries
+  are values; the old trio was mutable and the screen wrote into it from four places
+  (`item.card = card`, `item.error = null`).
+- `CardEntry.key` is nullable and `WordCardKey.sourceId` is not. An entry with no key is a card that
+  no subtitle source can produce, which is what the entry said before the load that would never
+  answer; the repository never has to invent a source id to be asked for a card.
+- **Entries are addressed by their place in the list, and the list is append-only.** A card takes
+  seconds to arrive, so the entry is posted first and the card written into it afterwards. There is no
+  id on the entry because nothing has ever needed to reorder or remove one.
+- **That has a trap in it, and it cost an afternoon.** `Cubit.emit` does not publish a state equal to
+  the one it holds, so "clear this entry's error" on an entry that has no error publishes nothing —
+  and an entry identified by `identical()` is then never the one the reply goes to. `loadCard` is
+  numbered the way `SubtitlesCubit` numbers its loads: a counter that moves when the file changes,
+  and a reply whose counter has moved on is dropped. `feed_cubit_test.dart` pins both halves,
+  including the pair value equality cannot tell apart — a reply for the old file's word, and the new
+  file's entry for the same word, are the same value.
+- `_postedCards` and `_postedOccurrences` are the cubit's own fields rather than state: neither is
+  drawn, and `clear()` throws them away with the file.
+- `updateAnswer` finds the entry to write into by asking which one is streaming, so there is nothing to
+  keep in step with the chat.
+
+### The panel is the feed feature's widget, and it is where the two cubits meet
+
+- `features/feed/presentation/widgets/` is `feed_panel.dart` (the whole glass panel, its tabs, the
+  list and the ask box), `feed_list.dart` (`FeedList` and `FeedActions`), `chat_bubble.dart`,
+  `ask_box.dart` and `seen_chip.dart`. `lib/card_view.dart` and `lib/feed.dart` are gone; the card's
+  view is `word_card_view.dart` and `card_tag.dart`.
+- `FeedPanel` is where the answer is copied into the feed: a `BlocConsumer` over `ChatCubit` writes
+  each piece into the entry waiting for it. Neither cubit reads the other, and the panel is the one
+  place the two are put together. ARCH-028's note predicted a mirrored `isAsking` in the feed state; it
+  was not needed, because the panel can read both and the busy flag is drawn from `ChatCubit`.
+- **Asking is the player's, not the panel's.** The box reports the text it holds; the media session,
+  the position and the pause are the player's, the same way `SubtitlesCubit`'s methods take `mediaId`
+  as a parameter. The panel clears the box only once the question is going through, so a question
+  typed while an answer is still coming waits in the box, as it did.
+- `focusRequest` is a counter and not a bool, because the ask box may not have been built when the
+  request was made — the panel was closed — and asking twice in a row has to focus it twice.
+- **The auto-scroll is one line now**: after every redraw the list jumps to its end unless the reader
+  is more than `_stickThreshold` px from it. The old `changeFeed` called `setState` and the post-frame
+  jump itself, so only the changes it was told about moved the list; the list is not scrollable while
+  there is nothing in it, so following every redraw is the same thing and cannot loop.
+- The two `Positioned`s — the panel and the collapsed button — stay in the player: they are placed
+  against the video with the player's own insets. `FeedPanel` is the whole box, not the layout.
+- `PillTabs` moved from `lib/glass.dart` to `core/widgets/glass.dart`. It was left there on the grounds
+  that only the player used it, and the panel is what made that untrue; it is a shared pill beside
+  `FilterPill` and `ActionPill`, not the player's.
+- `FeedActions` is the bundle of what the panel cannot do for itself: replaying a line, saving a card,
+  marking a lemma known, asking about a card. The panel is the feed's; the player still holds the
+  media.
+
+### What the refactor changed that was not meant to
+
+- A failed chat showed the learner the failure's *type*: the old screen caught an already-mapped
+  `Failure` and wrote `'$e'`, which is `Failure.toString()` — `ServerFailure: the sidecar is not
+  ready`. The message is what the bubble carries now.
+- "The file is still being read" was raised as a `StateError` and stringified the same way, so the
+  bubble read `Bad state: The file is still being read; try again in a moment.`. The sentence is what
+  it says now.
+- The chat's SSE connection was never cancelled: the `await for` ran to the end of the answer even
+  after the panel and the route were gone. `ChatCubit.close()` cancels it, and a piece that arrives
+  after the panel has gone is dropped.
+- A card's "Try again" asks the source the card was made from, not whichever source is selected now.
+  The old code took `sub.state.sourceId!` at the moment of the retry, which after switching tracks
+  asked a different source for the same line.
+- `Analysis.cards` is `List<WordCard>`, so anything that reached into it as a map had to change. That
+  is `PlayerScreen.markers` and `prewatch.dart`, and nothing else.
+
+### The words a question is about are two sentences, and only one of them is translated
+
+- **The bug this fixes.** The chip over the ask box was one finished string, `l10n.wordInLine(words,
+  line)`, and it was sent to the model as `selection` — which
+  `sidecar/services/tutor/tutor_prompt.py` puts in front of the question as `Selected: {selection}`.
+  An Arabic learner therefore asked about `Reckless — في «line 3»` and an English one about
+  `Reckless — in "line 3"`, from a `tutor.txt` that names the learner's and the film's languages and
+  nothing else. Two things were wrong with it: the same question got a different prompt when the
+  interface language changed, and the prompt's contents were a test of an ARB file, so no test could
+  be written for them.
+- **`AskAbout(words, line)` is the fix.** It lives in the chat feature's domain because the thing it
+  exists for is a question, and the feed already reads the chat's types (`ChatMessage` in
+  `ChatEntry`). It carries the two facts and answers the two sentences:
+  - `AskAbout.selection` — `words — in "line"`, always English, owned by the entity the way
+    `SubtitleSourceKind.wire` owns the name the sidecar is sent back. This is what goes on the wire.
+  - `aboutLabel(l10n, about)` in `features/feed/presentation/feed_labels.dart` — the chip's words and
+    the line under the question in the feed, in the interface's language.
+- The type of `AskQuestion`'s and `ChatCubit`'s parameter is `AskAbout?`, so a `String` does not
+  compile where a prompt is written. That is the guarantee; the rest is belt and braces:
+  `FeedState.about` and `ChatEntry.askingAbout` hold the facts and the two widgets word them, so
+  there is no longer a rendered sentence anywhere in the state.
+- `AskQuestion`'s own test prints the two sentences side by side for an `AskAbout` and fails if they
+  are ever the same, and `test/l10n/prompt_copy_test.dart` holds the other half up: `l10n.wordInLine`
+  is read in exactly one file, so a second reader — and with it a second sentence somebody could hand
+  to the chat — fails the build.
+- The chip's wording is still one string for the learner, drawn twice from the same helper: over the
+  ask box, and under the question in the feed. That is what `ChatEntry.askingAbout` replaced, and the
+  bubble composes it, which is where a `String` used to be glued onto a question text.
+
+## 2026-10-16 · The Material theme stays small: what ARCH-061 asked to add, and why none of it goes in
+
+ARCH-061 ("Move per-widget style overrides into the component themes") asked for three additions and
+argued for four omissions. Three steps were struck and two corrected before any of it could be
+executed. What survives is this note and `test/core/design/theme_manager_test.dart`.
+
+The issue's own rule — every value moved equals the value at the call site today — is what stopped
+each one, and each stopped for the same reason: **one theme field would reach surfaces that need
+different answers.**
+
+- **No `sliderTheme`.** There is no `Slider` to theme. `d19a91f` replaced the volume `Slider` with a
+  bar because a `Slider` in the pushed player route freezes the accessibility tree for the session
+  (flutter/flutter#190357), and `AppSize.sliderThumbRadius` went with the thumb.
+  `app/test/glass_test.dart` holds the control bar to building no `Slider`.
+- **No `progressIndicatorTheme`.** The eight `LinearProgressIndicator`s want four thicknesses:
+  `AppScale.s2` at the card, the review row and the vocabulary row; `AppScale.s3` at the two
+  pre-watch bars and the volume bar; `AppScale.s4` at the library hero; and the 4 px default at the
+  player's save bar. The issue's gate waited for "exactly one bar", which held when it was written and
+  does not now — `linearMinHeight: 2.0` would have flattened five of the eight.
+- **No `dialogTheme`.** This was the one addition still on the table, and it is why this note exists.
+  In Flutter 3.47 `Dialog` and `AlertDialog` share `dialogTheme.backgroundColor`; there is no separate
+  `alertDialogTheme` to pin. The app needs them to differ: its three dialogs are a transparent
+  `Dialog` wrapping a `GlassPanel`, while its three `AlertDialog`s — notes, known words, export — are
+  Material's surface at 62% alpha. Measured with `dialogTheme.backgroundColor` set to transparent,
+  those `AlertDialog`s render at alpha 0. So the colour stays on the three call sites, which is where
+  the issue wanted it and where it has to stay.
+- **No `inputDecorationTheme`.** Four different asks: no border in the ask field, Material's outline
+  in the settings and profile fields, `InputDecoration.collapsed` in the library search and the
+  vocabulary filter.
+- **No `chipTheme` and no `tooltipTheme`.** Nothing to lift. The three chips pass only `label`,
+  `selected`, `onSelected` and `onDeleted`; the tooltips pass no style, padding, decoration or
+  duration. Either theme would be a hand-copy of Material's dark defaults — a value-change risk with
+  no upside.
+- **No `dividerTheme`.** The issue claimed the app draws no `Divider`. It draws three:
+  `settings_screen.dart:185`, `vocabulary_screen.dart:409` and `:414`. They pass only `height` or only
+  `child`, so there is no colour or thickness to lift — but that was checked rather than assumed, and
+  the check is what the issue got wrong.
+- **Kept:** `popupMenuTheme.color` and `canvasColor`, both `ColorManager.menuSurface`. The menus are
+  the one component every surface agrees on.
+
+`test/core/design/theme_manager_test.dart` holds each of these: the two popup colours, that
+`dialogTheme.backgroundColor` is still null, an `AlertDialog` rendered against the surface it draws
+today, and the chip, tooltip, divider and input themes compared with
+`ThemeData(brightness: Brightness.dark)`. Adding any of the five later fails the build instead of
+arriving quietly.
+
+The two `OutlinedButton.styleFrom` sites — `prewatch.dart:285` and `player_screen.dart:1187` — write a
+style by hand and are left that way on purpose: two call sites that happen to agree are not an
+app-wide look, and promoting either would style every button to suit two.
+
+## 2026-10-16 · A wire shape gets a DTO where it is read, not where it is stored
+
+The app had no DTOs: every reader of a sidecar answer indexed the same `Map<String, dynamic>` for
+the keys it wanted, at the call site. A key rename or a shape change had no home and no guard — the
+reader that wanted `pause_on_unknown` and the reader that wanted `ui_language` agreed only by
+happening to spell the same string. The DTOs introduced across the features give each answer one
+name, read once, and the guard in `test/core/architecture_test.dart` fails the build when a feature's
+`domain/` reaches for the wire again.
+
+The convention, and the boundaries it deliberately does not cross:
+
+- **A DTO lives where its answer is read: the feature's `data/`.** `core/sidecar/wire/` holds only
+  the three shapes that produce no feature's value type — `GET /settings` (read by four features and
+  two screens), `POST /llm/test`, `POST /media/probe`. A shape that becomes a feature entity belongs
+  to that feature, not to core.
+- **Only `WordCardDto` is bidirectional.** It is the one thing the app sends back to the sidecar, so
+  it carries `toDomain`/`fromDomain`/`toJson` as a mapper. Every other DTO is read-once: `fromJson`
+  builds domain values eagerly, and there is no `toJson` to keep in sync with a request nobody
+  re-sends.
+- **One wire → one entity: expose `toDomain()`.** One wire → several values: expose named fields
+  already in domain types. A method with nothing to answer returns `Result<Unit>`.
+- **Request bodies stay inline maps at the call site.** Only answers get named types. A DTO for a
+  body nobody reads is a thing to keep in sync rather than a fact about the answer.
+- **No unread field is hoisted into a DTO.** `MediaSettingsDto` holds the nine keys the app reads;
+  the sidecar's defaults run to a dozen more (`timeout_analysis`, `max_parallel_remote`, the
+  temperatures). A field nobody reads is a thing to keep in sync, not a fact about the answer.
+- **A repository interface takes value types, not raw maps.** `VocabularyRepository.saveCard` now
+  takes a `WordCard`; `SubtitleRepository.sourcesFromOpenMedia(Map<String, dynamic>)` was deleted as
+  dead code. A raw map crossing the domain seam is the same defect as a `fromJson` on an entity.
+
+`test/core/architecture_test.dart` holds the rule: `lib/features/*/domain/` may not name `fromJson`,
+`toJson`, `jsonDecode`, `jsonEncode` or a `Map<String, dynamic>`, and a feature's `data/` layer must
+still read the wire so the rule cannot pass for the wrong reason. `dart:convert` is not banned there:
+`profiles/domain/known_words.dart` uses `LineSplitter` to split a learner-pasted word list, which is
+a domain utility, not the sidecar's wire.
+
+The DTOs are hand-written, not generated. The sidecar's answers are small and the app reads a
+minority of their keys; a generator would produce a type for the dozen keys nobody reads, and the
+`fromJson` that names the keys the app reads is the fact worth holding.

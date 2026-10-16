@@ -10,14 +10,6 @@ class Profile extends Equatable {
     required this.level,
   });
 
-  factory Profile.fromJson(Map<String, dynamic> j) => Profile(
-    id: j['id'] as int,
-    name: j['name'] as String,
-    nativeLang: j['native_lang'] as String,
-    targetLang: j['target_lang'] as String,
-    level: j['level'] as String,
-  );
-
   final int id;
   final String name;
   final String nativeLang;

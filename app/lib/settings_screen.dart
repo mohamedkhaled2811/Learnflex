@@ -7,6 +7,8 @@ import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
+import 'package:learnflex/core/sidecar/wire/llm_test_result_dto.dart';
+import 'package:learnflex/core/sidecar/wire/media_settings_dto.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/features/settings/presentation/widgets/interface_language_picker.dart';
@@ -69,14 +71,14 @@ class _ProviderSettingsState extends State<ProviderSettings> {
     url.addListener(
       () => setState(() {}),
     ); // the remote notice follows the URL as you type
-    widget.sidecar.send('GET', '/settings').then((s) {
+    widget.sidecar.send('GET', '/settings').then(MediaSettingsDto.fromJson).then((s) {
       if (!mounted) return;
       setState(() {
-        preset = s['preset'] as String;
-        url.text = s['base_url'] as String;
-        analysisModel = s['analysis_model'] as String;
-        chatModel = s['chat_model'] as String;
-        keySet = s['api_key_set'] as bool;
+        preset = s.preset;
+        url.text = s.baseUrl;
+        analysisModel = s.analysisModel;
+        chatModel = s.chatModel;
+        keySet = s.apiKeySet;
         busy = false;
       });
       test(); // fill the model lists
@@ -99,25 +101,26 @@ class _ProviderSettingsState extends State<ProviderSettings> {
           : context.l10n.checkingModel(model);
       hint = null;
     });
-    final r = await widget.sidecar.send('POST', '/llm/test', {
-      'base_url': url.text.trim(),
-      if (key.text.isNotEmpty) 'api_key': key.text,
-      'model': model,
-    });
+    final result = LlmTestResultDto.fromJson(
+      await widget.sidecar.send('POST', '/llm/test', {
+        'base_url': url.text.trim(),
+        if (key.text.isNotEmpty) 'api_key': key.text,
+        'model': model,
+      }),
+    );
     if (!mounted) return false;
-    final ok = r['ok'] as bool;
     setState(() {
       busy = false;
-      failed = !ok;
-      if (r['models'] case final List m) models = m.cast<String>();
-      hint = r['hint'] as String?;
-      status = !ok
-          ? r['error'] as String
+      failed = !result.ok;
+      models = result.models;
+      hint = result.hint;
+      status = !result.ok
+          ? result.error ?? ''
           : model.isEmpty
           ? context.l10n.connectedModels(models.length)
-          : context.l10n.modelWorks(model, r['mode']);
+          : context.l10n.modelWorks(model, result.mode ?? '');
     });
-    return ok;
+    return result.ok;
   }
 
   Future<void> save() async {
