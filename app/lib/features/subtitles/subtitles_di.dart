@@ -3,14 +3,23 @@ import 'package:learnflex/core/sidecar/sidecar_client.dart';
 import 'package:learnflex/features/subtitles/data/subtitle_file_picker.dart';
 import 'package:learnflex/features/subtitles/data/subtitles_api_repository.dart';
 import 'package:learnflex/features/subtitles/domain/repositories/subtitle_repository.dart';
+import 'package:learnflex/features/subtitles/presentation/cubit/subtitles_cubit.dart';
 
-/// Registers what the subtitles feature reads and writes. The cubit is not here:
-/// a cubit is made at the tree edge, by whoever puts it above the screen.
+/// Registers what the subtitles feature reads and writes. The cubit is
+/// registered here and made at the tree edge, by whoever puts it above the
+/// screen — a cubit belongs to a visit, not to the container.
 void registerSubtitlesFeature(GetIt sl) {
   sl
     ..registerLazySingleton<SubtitlesApiRepository>(
       () => SubtitlesApiRepository(sl<SidecarClient>()),
     )
-    ..registerLazySingleton<SubtitleRepository>(() => sl<SubtitlesApiRepository>())
-    ..registerLazySingleton<SubtitleFilePicker>(() => const SubtitleFilePickerImpl());
+    ..registerLazySingleton<SubtitleRepository>(
+      () => sl<SubtitlesApiRepository>(),
+    )
+    ..registerLazySingleton<SubtitleFilePicker>(
+      () => const SubtitleFilePickerImpl(),
+    )
+    ..registerFactory(
+      () => SubtitlesCubit(sl<SubtitleRepository>(), sl<SubtitleFilePicker>()),
+    );
 }

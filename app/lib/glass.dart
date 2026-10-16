@@ -161,10 +161,7 @@ class ControlBar extends StatelessWidget {
               CtlButton(
                 label: context.l10n.replayLineKey,
                 onPressed: onReplay,
-                child: const Icon(
-                  AppIcons.replay,
-                  size: AppSize.controlIcon,
-                ),
+                child: const Icon(AppIcons.replay, size: AppSize.controlIcon),
               ),
               CtlButton(
                 label: context.l10n.replaySlowKey,
@@ -185,10 +182,7 @@ class ControlBar extends StatelessWidget {
               CtlButton(
                 label: context.l10n.nextFrame,
                 onPressed: onFrameStep,
-                child: const Icon(
-                  AppIcons.skipNext,
-                  size: AppSize.controlIcon,
-                ),
+                child: const Icon(AppIcons.skipNext, size: AppSize.controlIcon),
               ),
               CtlButton(
                 label: a == null
@@ -245,10 +239,7 @@ class ControlBar extends StatelessWidget {
                     : context.l10n.pauseOnUnknown,
                 onPressed: onPauseOnUnknown,
                 background: pauseOnUnknown ? ColorManager.accent : null,
-                child: const Icon(
-                  AppIcons.frontHand,
-                  size: AppScale.s19,
-                ),
+                child: const Icon(AppIcons.frontHand, size: AppScale.s19),
               ),
               CtlButton(
                 label: blur
@@ -257,9 +248,7 @@ class ControlBar extends StatelessWidget {
                 onPressed: onBlur,
                 background: blur ? ColorManager.accent : null,
                 child: Icon(
-                  blur
-                      ? AppIcons.visibilityOff
-                      : AppIcons.visibility,
+                  blur ? AppIcons.visibilityOff : AppIcons.visibility,
                   size: AppSize.controlIconSmall,
                 ),
               ),
@@ -279,9 +268,7 @@ class ControlBar extends StatelessWidget {
                     : context.l10n.fullscreen,
                 onPressed: onFullscreen,
                 child: Icon(
-                  fullscreen
-                      ? AppIcons.fullscreenExit
-                      : AppIcons.fullscreen,
+                  fullscreen ? AppIcons.fullscreenExit : AppIcons.fullscreen,
                   size: AppSize.controlIcon,
                 ),
               ),
@@ -668,7 +655,12 @@ class _TimelinePainter extends CustomPainter {
     final y = size.height / 2;
     if (loopA != null && loopB != null) {
       canvas.drawRect(
-        Rect.fromLTRB(size.width * loopA!, y - AppSize.loopBarHalfHeight, size.width * loopB!, y + AppSize.loopBarHalfHeight),
+        Rect.fromLTRB(
+          size.width * loopA!,
+          y - AppSize.loopBarHalfHeight,
+          size.width * loopB!,
+          y + AppSize.loopBarHalfHeight,
+        ),
         Paint()..color = ColorManager.expression.withValues(alpha: .35),
       );
     }
@@ -694,7 +686,13 @@ class _TimelinePainter extends CustomPainter {
     canvas.drawRRect(track, Paint()..color = ColorManager.track);
     final x = size.width * progress.clamp(0, 1);
     canvas.drawRRect(
-      RRect.fromLTRBR(0, y - AppSize.railHalfHeight, x, y + AppSize.railHalfHeight, Radius.circular(AppRadii.track)),
+      RRect.fromLTRBR(
+        0,
+        y - AppSize.railHalfHeight,
+        x,
+        y + AppSize.railHalfHeight,
+        Radius.circular(AppRadii.track),
+      ),
       Paint()..color = ColorManager.progress,
     );
     for (final c in clusters) {

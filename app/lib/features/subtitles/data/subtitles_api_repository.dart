@@ -25,13 +25,15 @@ class SubtitlesApiRepository implements SubtitleRepository {
     required String mediaId,
     required SubtitleSource source,
   }) => attempt(
-    () => _sidecar.send('POST', '/subtitles/load', {
-      'media_id': mediaId,
-      'kind': source.kind.wire,
-      'locator': source.locator,
-      'codec': source.codec,
-      'lang': source.lang,
-    }).then(LoadedCues.fromJson),
+    () => _sidecar
+        .send('POST', '/subtitles/load', {
+          'media_id': mediaId,
+          'kind': source.kind.wire,
+          'locator': source.locator,
+          'codec': source.codec,
+          'lang': source.lang,
+        })
+        .then(LoadedCues.fromJson),
   );
 
   @override
@@ -41,13 +43,15 @@ class SubtitlesApiRepository implements SubtitleRepository {
     required String codec,
     required String title,
   }) => attempt(
-    () => _sidecar.send('POST', '/subtitles/load', {
-      'media_id': mediaId,
-      'kind': SubtitleSourceKind.external.wire,
-      'locator': absolutePath,
-      'codec': codec,
-      'lang': null,
-    }).then(LoadedCues.fromJson),
+    () => _sidecar
+        .send('POST', '/subtitles/load', {
+          'media_id': mediaId,
+          'kind': SubtitleSourceKind.external.wire,
+          'locator': absolutePath,
+          'codec': codec,
+          'lang': null,
+        })
+        .then(LoadedCues.fromJson),
   );
 
   @override

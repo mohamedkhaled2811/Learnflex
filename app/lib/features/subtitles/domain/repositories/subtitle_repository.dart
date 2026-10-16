@@ -11,7 +11,8 @@ class LoadedCues extends Equatable {
   factory LoadedCues.fromJson(Map<String, dynamic> j) => LoadedCues(
     sourceId: j['source_id'] as int,
     cues: [
-      for (final c in j['cues'] as List) Cue.fromJson(c as Map<String, dynamic>),
+      for (final c in j['cues'] as List)
+        Cue.fromJson(c as Map<String, dynamic>),
     ],
   );
 

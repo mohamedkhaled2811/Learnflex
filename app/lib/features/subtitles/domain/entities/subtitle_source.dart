@@ -71,15 +71,17 @@ SubtitleSource? defaultSource(
 }) {
   bool fits(SubtitleSource s, {required bool untaggedOk}) =>
       !s.isImageBased &&
-      (Languages.normalize(s.lang) == target ||
-          (untaggedOk && s.lang == null));
+      (Languages.normalize(s.lang) == target || (untaggedOk && s.lang == null));
   for (final s in sources) {
     if (s.kind == SubtitleSourceKind.external &&
         fits(s, untaggedOk: untaggedCounts)) {
       return s;
     }
   }
-  for (final kind in [SubtitleSourceKind.embedded, SubtitleSourceKind.whisper]) {
+  for (final kind in [
+    SubtitleSourceKind.embedded,
+    SubtitleSourceKind.whisper,
+  ]) {
     for (final s in sources) {
       if (s.kind == kind && fits(s, untaggedOk: false)) return s;
     }
