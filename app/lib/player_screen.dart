@@ -32,7 +32,9 @@ import 'package:learnflex/features/feed/domain/entities/feed_entry.dart';
 import 'package:learnflex/features/feed/presentation/cubit/feed_cubit.dart';
 import 'package:learnflex/features/feed/presentation/widgets/feed_list.dart';
 import 'package:learnflex/features/feed/presentation/widgets/feed_panel.dart';
+import 'package:learnflex/features/player/data/media_probe_dto.dart';
 import 'package:learnflex/features/player/domain/entities/marker.dart';
+import 'package:learnflex/features/player/domain/entities/media_probe.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
 import 'package:learnflex/features/profiles/presentation/profile_picker.dart';
 import 'package:learnflex/features/profiles/presentation/widgets/profile_avatar.dart';
@@ -52,7 +54,6 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'analysis.dart';
 import 'core/routing/routes.dart';
 import 'core/sidecar/sidecar_client.dart';
-import 'core/sidecar/wire/media_probe_dto.dart';
 import 'core/sidecar/wire/media_settings_dto.dart';
 import 'glass.dart';
 import 'prewatch.dart';
@@ -125,7 +126,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   late final StreamSubscription<String> errors;
   // First libmpv error for the open file, with ffprobe's view of it. Shown once per file.
   String? playError;
-  MediaProbeDto? probe;
+  MediaProbe? probe;
   bool errorDismissed = false;
   Analysis?
   analysis; // the pre-watch analysis of the loaded target-language source
@@ -442,10 +443,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
     try {
       final sidecar = widget.sidecar;
       final info = await sidecar.send('POST', '/media/probe', {'path': path});
-      if (mounted && this.path == path) setState(() => probe = MediaProbeDto.fromJson(info));
+      if (mounted && this.path == path) {
+        setState(() => probe = MediaProbeDto.fromJson(info).toDomain());
+      }
     } catch (e) {
       if (mounted && this.path == path) {
-        setState(() => probe = MediaProbeDto.unreadable('$e'));
+        setState(() => probe = MediaProbe.unreadable('$e'));
       }
     }
   }
@@ -1066,14 +1069,12 @@ class PlaybackError extends StatelessWidget {
   });
 
   final String message;
-  final MediaProbeDto? probe;
+  final MediaProbe? probe;
   final VoidCallback onOpenOther;
   final VoidCallback onDismiss;
 
   /// An ffprobe error can be long; show four lines and ellipsis the rest.
-  static const _errorMaxLines = 4;
-
-static String _stream(AppLocalizations l10n, MediaProbeStreamDto s) {
+  static const _errorMaxLines = 4;  static String _stream(AppLocalizations l10n, ProbeStream s) {
     final w = s.width, h = s.height, ch = s.channels;
     return [
       '#${s.index} ${s.type}',
