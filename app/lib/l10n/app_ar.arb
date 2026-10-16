@@ -40,6 +40,8 @@
   "noAudioTracks": "لا توجد مسارات صوت",
   "audioMono": "أحادي",
   "audioStereo": "ستيريو",
+  "audioFiveOne": "5.1",
+  "audioSevenOne": "7.1",
   "secondLine": "السطر الثاني (L)",
   "trackLabel": "المسار {id}",
   "@trackLabel": {"placeholders": {"id": {"type": "Object"}}},
