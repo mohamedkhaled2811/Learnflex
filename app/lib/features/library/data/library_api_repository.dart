@@ -1,5 +1,6 @@
 import 'package:learnflex/core/error/result.dart';
 import 'package:learnflex/core/sidecar/sidecar_client.dart';
+import 'package:learnflex/core/sidecar/wire/media_settings_dto.dart';
 import 'package:learnflex/features/library/data/library_folder_dto.dart';
 import 'package:learnflex/features/library/data/system_thumbnails.dart';
 import 'package:learnflex/features/library/domain/entities/library_folder.dart';
@@ -26,8 +27,10 @@ class LibraryApiRepository implements LibraryRepository {
   @override
   Future<Result<({String preset, bool remote})>> provider() => attempt(
     () async {
-      final res = await _sidecar.send('GET', '/settings');
-      return (preset: res['preset'] as String, remote: res['remote'] as bool);
+      final settings = MediaSettingsDto.fromJson(
+        await _sidecar.send('GET', '/settings'),
+      );
+      return (preset: settings.preset, remote: settings.remote);
     },
   );
 }

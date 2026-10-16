@@ -52,6 +52,8 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'analysis.dart';
 import 'core/routing/routes.dart';
 import 'core/sidecar/sidecar_client.dart';
+import 'core/sidecar/wire/media_probe_dto.dart';
+import 'core/sidecar/wire/media_settings_dto.dart';
 import 'glass.dart';
 import 'markers.dart';
 import 'prewatch.dart';
@@ -124,7 +126,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   late final StreamSubscription<String> errors;
   // First libmpv error for the open file, with ffprobe's view of it. Shown once per file.
   String? playError;
-  Map<String, dynamic>? probe;
+  MediaProbeDto? probe;
   bool errorDismissed = false;
   Analysis?
   analysis; // the pre-watch analysis of the loaded target-language source
@@ -177,11 +179,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
     cueWatch = player.stream.position.listen(onPosition);
     widget.sidecar
         .send('GET', '/settings')
+        .then(MediaSettingsDto.fromJson)
         .then((s) {
           if (mounted) {
             setState(() {
-              pauseOnUnknown = s['pause_on_unknown'] == true;
-              whisperModel = s['whisper_model'] as String;
+              pauseOnUnknown = s.pauseOnUnknown;
+              whisperModel = s.whisperModel;
             });
           }
         })
@@ -440,9 +443,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
     try {
       final sidecar = widget.sidecar;
       final info = await sidecar.send('POST', '/media/probe', {'path': path});
-      if (mounted && this.path == path) setState(() => probe = info);
+      if (mounted && this.path == path) setState(() => probe = MediaProbeDto.fromJson(info));
     } catch (e) {
-      if (mounted && this.path == path) setState(() => probe = {'error': '$e'});
+      if (mounted && this.path == path) {
+        setState(() => probe = MediaProbeDto.unreadable('$e'));
+      }
     }
   }
 
@@ -1062,22 +1067,22 @@ class PlaybackError extends StatelessWidget {
   });
 
   final String message;
-  final Map<String, dynamic>? probe;
+  final MediaProbeDto? probe;
   final VoidCallback onOpenOther;
   final VoidCallback onDismiss;
 
   /// An ffprobe error can be long; show four lines and ellipsis the rest.
   static const _errorMaxLines = 4;
 
-  static String _stream(AppLocalizations l10n, Map<String, dynamic> s) {
-    final w = s['width'], h = s['height'], ch = s['channels'];
+static String _stream(AppLocalizations l10n, MediaProbeStreamDto s) {
+    final w = s.width, h = s.height, ch = s.channels;
     return [
-      '#${s['index']} ${s['type']}',
-      [s['codec'], if (s['profile'] != null) '(${s['profile']})'].join(' '),
+      '#${s.index} ${s.type}',
+      [s.codec, if (s.profile != null) '(${s.profile})'].join(' '),
       if (w != null && h != null) '$w×$h',
-      s['pix_fmt'],
+      s.pixelFormat,
       if (ch != null) l10n.channelsShort(ch),
-      s['language'],
+      s.language,
     ].whereType<String>().join(' · ');
   }
 
@@ -1085,7 +1090,7 @@ class PlaybackError extends StatelessWidget {
   Widget build(BuildContext context) {
     const muted = AppTextStyles.muted;
     final p = probe;
-    final streams = (p?['streams'] as List?)?.cast<Map<String, dynamic>>();
+    final streams = p?.streams;
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: AppSize.dialogMaxWidth),
       child: GlassPanel(
@@ -1104,14 +1109,14 @@ class PlaybackError extends StatelessWidget {
             if (p == null)
               Text(context.l10n.readingFile, style: muted)
             else ...[
-              if (p['container'] != null)
-                Text(context.l10n.containerLabel(p['container'])),
+              if (p.container case final container?)
+                Text(context.l10n.containerLabel(container)),
               for (final s in streams ?? const [])
                 Text(_stream(context.l10n, s)),
-              if (p['error'] != null) ...[
+              if (p.error != null) ...[
                 const SizedBox(height: AppScale.s8),
                 Text(
-                  context.l10n.ffprobeLabel(p['error']),
+                  context.l10n.ffprobeLabel(p.error!),
                   style: muted,
                   maxLines: _errorMaxLines,
                   overflow: TextOverflow.ellipsis,

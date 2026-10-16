@@ -6,6 +6,8 @@ import 'package:learnflex/core/sidecar/sidecar_client.dart';
 import 'package:learnflex/features/settings/data/interface_language_api_repository.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../support/settings_wire.dart';
+
 class FakeSidecar extends Mock implements SidecarClient {}
 
 void main() {
@@ -19,21 +21,21 @@ void main() {
 
   test('the saved language is read from the settings', () async {
     when(() => sidecar.send(any(), any()))
-        .thenAnswer((_) async => {'ui_language': 'ar'});
+        .thenAnswer((_) async => settingsWire(uiLanguage: 'ar'));
 
     expect(await repository.load(), const Right('ar'));
   });
 
   test('nothing saved is English', () async {
     when(() => sidecar.send(any(), any()))
-        .thenAnswer((_) async => <String, dynamic>{});
+        .thenAnswer((_) async => settingsWire());
 
     expect(await repository.load(), const Right('en'));
   });
 
   test('a saved language the app does not write is English', () async {
     when(() => sidecar.send(any(), any()))
-        .thenAnswer((_) async => {'ui_language': 'klingon'});
+        .thenAnswer((_) async => settingsWire(uiLanguage: 'klingon'));
 
     expect(await repository.load(), const Right('en'));
   });
