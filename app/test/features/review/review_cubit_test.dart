@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:learnflex/core/error/failure.dart';
+import 'package:learnflex/core/error/result.dart';
 import 'package:learnflex/features/review/domain/repositories/review_repository.dart';
 import 'package:learnflex/features/review/presentation/cubit/review_cubit.dart';
 import 'package:learnflex/features/vocabulary/domain/entities/vocab_entry.dart';
@@ -27,14 +28,19 @@ void main() {
   setUp(() {
     review = FakeReview();
     cubit = ReviewCubit(review);
-    when(() => review.preview(any())).thenAnswer((_) async => {'good': 259200});
+    when(
+      () => review.preview(any()),
+    ).thenAnswer((_) async => Right({'good': 259200}));
   });
 
   tearDown(() => cubit.close());
 
   test('load fills the queue with what is due', () async {
     when(() => review.due(limit: any(named: 'limit'))).thenAnswer(
-      (_) async => (count: 2, entries: [word(1, 'reckless'), word(2, 'bail')]),
+      (_) async => Right((
+        count: 2,
+        entries: [word(1, 'reckless'), word(2, 'bail')],
+      )),
     );
 
     await cubit.load();
@@ -45,8 +51,9 @@ void main() {
   });
 
   test('reveal asks for the intervals to put on the buttons', () async {
-    when(() => review.due(limit: any(named: 'limit')))
-        .thenAnswer((_) async => (count: 1, entries: [word(1, 'reckless')]));
+    when(() => review.due(limit: any(named: 'limit'))).thenAnswer(
+      (_) async => Right((count: 1, entries: [word(1, 'reckless')])),
+    );
     await cubit.load();
 
     await cubit.reveal();
@@ -57,9 +64,12 @@ void main() {
 
   test('a grade moves on and puts the answer away', () async {
     when(() => review.due(limit: any(named: 'limit'))).thenAnswer(
-      (_) async => (count: 2, entries: [word(1, 'reckless'), word(2, 'bail')]),
+      (_) async => Right((
+        count: 2,
+        entries: [word(1, 'reckless'), word(2, 'bail')],
+      )),
     );
-    when(() => review.grade(any(), any())).thenAnswer((_) async {});
+    when(() => review.grade(any(), any())).thenAnswer((_) async => Right(unit));
     await cubit.load();
     await cubit.reveal();
 
@@ -76,11 +86,13 @@ void main() {
     var answers = 0;
     when(() => review.due(limit: any(named: 'limit'))).thenAnswer((_) async {
       answers++;
-      return answers == 1
-          ? (count: 1, entries: [word(1, 'reckless')])
-          : (count: 0, entries: <VocabEntry>[]);
+      return Right(
+        answers == 1
+            ? (count: 1, entries: [word(1, 'reckless')])
+            : (count: 0, entries: <VocabEntry>[]),
+      );
     });
-    when(() => review.grade(any(), any())).thenAnswer((_) async {});
+    when(() => review.grade(any(), any())).thenAnswer((_) async => Right(unit));
     await cubit.load();
     await cubit.reveal();
 
@@ -92,10 +104,12 @@ void main() {
   });
 
   test('a grade that fails keeps the word up and says why', () async {
-    when(() => review.due(limit: any(named: 'limit')))
-        .thenAnswer((_) async => (count: 1, entries: [word(1, 'reckless')]));
-    when(() => review.grade(any(), any()))
-        .thenThrow(const ServerFailure(status: 500, message: 'no'));
+    when(() => review.due(limit: any(named: 'limit'))).thenAnswer(
+      (_) async => Right((count: 1, entries: [word(1, 'reckless')])),
+    );
+    when(() => review.grade(any(), any())).thenAnswer(
+      (_) async => const Left(ServerFailure(status: 500, message: 'no')),
+    );
     await cubit.load();
     await cubit.reveal();
 
@@ -106,8 +120,9 @@ void main() {
   });
 
   test('a grade before the answer was shown is ignored', () async {
-    when(() => review.due(limit: any(named: 'limit')))
-        .thenAnswer((_) async => (count: 1, entries: [word(1, 'reckless')]));
+    when(() => review.due(limit: any(named: 'limit'))).thenAnswer(
+      (_) async => Right((count: 1, entries: [word(1, 'reckless')])),
+    );
     await cubit.load();
 
     expect(await cubit.grade('good'), isNull);

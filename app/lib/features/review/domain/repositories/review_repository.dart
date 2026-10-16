@@ -1,3 +1,4 @@
+import 'package:learnflex/core/error/result.dart';
 import 'package:learnflex/features/vocabulary/domain/entities/vocab_entry.dart';
 
 /// The review queue: what is due now, the intervals a grade would give, and the
@@ -5,12 +6,14 @@ import 'package:learnflex/features/vocabulary/domain/entities/vocab_entry.dart';
 /// sidecar.
 abstract interface class ReviewRepository {
   /// What is due now, the longest overdue first, and how many are due in all.
-  Future<({int count, List<VocabEntry> entries})> due({required int limit});
+  Future<Result<({int count, List<VocabEntry> entries})>> due({
+    required int limit,
+  });
 
   /// Seconds until due for each grade: 'again', 'hard', 'good', 'easy'.
-  Future<Map<String, int>> preview(int entryId);
+  Future<Result<Map<String, int>>> preview(int entryId);
 
   /// Saves the grade for one entry; [rating] is one of 'again', 'hard', 'good',
   /// 'easy'.
-  Future<void> grade(int entryId, String rating);
+  Future<Result<Unit>> grade(int entryId, String rating);
 }

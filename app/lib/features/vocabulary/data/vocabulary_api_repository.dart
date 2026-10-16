@@ -1,4 +1,4 @@
-import 'package:learnflex/core/error/failure_mapper.dart';
+import 'package:learnflex/core/error/result.dart';
 import 'package:learnflex/core/sidecar/sidecar_client.dart';
 import 'package:learnflex/features/vocabulary/domain/entities/film.dart';
 import 'package:learnflex/features/vocabulary/domain/entities/vocab_entry.dart';
@@ -13,11 +13,11 @@ class VocabularyApiRepository implements VocabularyRepository {
   final SidecarClient _sidecar;
 
   @override
-  Future<({List<VocabEntry> entries, int total})> search(
+  Future<Result<({List<VocabEntry> entries, int total})>> search(
     VocabularyFilter filter, {
     required int limit,
     required int offset,
-  }) => _mapped(() async {
+  }) => attempt(() async {
     final since = filter.sinceDays == null
         ? null
         : DateTime.now().subtract(Duration(days: filter.sinceDays!));
@@ -45,7 +45,7 @@ class VocabularyApiRepository implements VocabularyRepository {
   });
 
   @override
-  Future<List<Film>> films() => _mapped(() async {
+  Future<Result<List<Film>>> films() => attempt(() async {
     final res = await _sidecar.send('GET', '/vocabulary/films');
     return [
       for (final m in res['films'] as List)
@@ -58,11 +58,11 @@ class VocabularyApiRepository implements VocabularyRepository {
   });
 
   @override
-  Future<VocabEntry> saveCard({
+  Future<Result<VocabEntry>> saveCard({
     required int sourceId,
     required int cueIndex,
     required Map<String, dynamic> card,
-  }) => _mapped(() async {
+  }) => attempt(() async {
     final res = await _sidecar.send('POST', '/vocabulary', {
       'source_id': sourceId,
       'cue_index': cueIndex,
@@ -72,33 +72,39 @@ class VocabularyApiRepository implements VocabularyRepository {
   });
 
   @override
-  Future<void> setStatus({required String lemma, required String status}) =>
-      _mapped(() async {
-        await _sidecar.send('POST', '/words/status', {
-          'lemma': lemma,
-          'status': status,
-        });
-      });
-
-  @override
-  Future<VocabEntry> saveNotes(int id, String notes) => _mapped(() async {
-    final res = await _sidecar.send('PATCH', '/vocabulary/$id', {
-      'notes': notes,
+  Future<Result<Unit>> setStatus({
+    required String lemma,
+    required String status,
+  }) => attempt(() async {
+    await _sidecar.send('POST', '/words/status', {
+      'lemma': lemma,
+      'status': status,
     });
-    return VocabEntry.fromJson(res);
+    return unit;
   });
 
   @override
-  Future<void> delete(int id) => _mapped(() async {
+  Future<Result<VocabEntry>> saveNotes(int id, String notes) => attempt(
+    () async {
+      final res = await _sidecar.send('PATCH', '/vocabulary/$id', {
+        'notes': notes,
+      });
+      return VocabEntry.fromJson(res);
+    },
+  );
+
+  @override
+  Future<Result<Unit>> delete(int id) => attempt(() async {
     await _sidecar.send('DELETE', '/vocabulary/$id');
+    return unit;
   });
 
   @override
-  Future<int> export({
+  Future<Result<int>> export({
     required String format,
     required String path,
     String? mediaId,
-  }) => _mapped(() async {
+  }) => attempt(() async {
     final res = await _sidecar.send('POST', '/vocabulary/export', {
       'format': format,
       'path': path,
@@ -106,14 +112,4 @@ class VocabularyApiRepository implements VocabularyRepository {
     });
     return res['written'] as int;
   });
-
-  /// Runs [request], mapping a transport error to its `Failure` and rethrowing
-  /// anything else unchanged.
-  Future<T> _mapped<T>(Future<T> Function() request) async {
-    try {
-      return await request();
-    } catch (error, stackTrace) {
-      Error.throwWithStackTrace(toFailure(error) ?? error, stackTrace);
-    }
-  }
 }

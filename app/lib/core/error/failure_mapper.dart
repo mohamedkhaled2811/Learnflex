@@ -6,7 +6,8 @@ import 'package:learnflex/core/sidecar/error/sidecar_exception.dart';
 import 'package:learnflex/core/sidecar/error/sidecar_startup_exception.dart';
 
 /// Returns a Failure only when this error has a known, general classification.
-/// A null result means the caller needs to handle or report an unexpected error.
+/// A null result means the caller needs to handle or report an unexpected error;
+/// [attempt] does that by wrapping it in an [UnexpectedFailure].
 Failure? toFailure(Object error) {
   if (error is Failure) return error;
 
@@ -29,7 +30,3 @@ Failure? toFailure(Object error) {
     _ => null,
   };
 }
-
-/// The message to show for [error]: a mapped [Failure]'s own message, or the
-/// error's text when it matches no known kind.
-String messageFor(Object error) => toFailure(error)?.message ?? '$error';

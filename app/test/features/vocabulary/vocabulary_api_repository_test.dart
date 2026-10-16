@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:learnflex/core/error/failure.dart';
+import 'package:learnflex/core/error/result.dart';
 import 'package:learnflex/core/sidecar/error/sidecar_exception.dart';
 import 'package:learnflex/core/sidecar/sidecar_client.dart';
 import 'package:learnflex/features/vocabulary/data/vocabulary_api_repository.dart';
@@ -60,11 +61,9 @@ void main() {
         .thenThrow(const SidecarException(503, 'the sidecar is not ready'));
 
     expect(
-      () => repository.search(const VocabularyFilter(), limit: 50, offset: 0),
-      throwsA(
-        isA<ServerFailure>()
-            .having((f) => f.status, 'status', 503)
-            .having((f) => f.message, 'message', 'the sidecar is not ready'),
+      await repository.search(const VocabularyFilter(), limit: 50, offset: 0),
+      const Left(
+        ServerFailure(status: 503, message: 'the sidecar is not ready'),
       ),
     );
   });

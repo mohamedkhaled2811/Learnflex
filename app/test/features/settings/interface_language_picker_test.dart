@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:learnflex/core/error/result.dart';
 import 'package:learnflex/features/settings/domain/repositories/interface_language_repository.dart';
 import 'package:learnflex/features/settings/presentation/cubit/interface_language_cubit.dart';
 import 'package:learnflex/features/settings/presentation/widgets/interface_language_picker.dart';
@@ -22,7 +23,7 @@ void main() {
   testWidgets('the picker names each language in itself and switches', (
     tester,
   ) async {
-    when(() => languages.save(any())).thenAnswer((_) async {});
+    when(() => languages.save(any())).thenAnswer((_) async => Right(unit));
 
     await tester.pumpWidget(
       MaterialApp(

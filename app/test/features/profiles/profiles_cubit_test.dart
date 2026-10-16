@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:learnflex/core/error/failure.dart';
+import 'package:learnflex/core/error/result.dart';
 import 'package:learnflex/features/profiles/domain/entities/profile.dart';
 import 'package:learnflex/features/profiles/domain/repositories/profiles_repository.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
@@ -28,7 +29,8 @@ void main() {
 
   test('load brings the profiles and the saved choice', () async {
     when(() => profiles.load()).thenAnswer(
-      (_) async => (all: [profile(1, 'Me'), profile(2, 'Sara')], activeId: 2),
+      (_) async =>
+          Right((all: [profile(1, 'Me'), profile(2, 'Sara')], activeId: 2)),
     );
 
     await cubit.load();
@@ -40,8 +42,9 @@ void main() {
   });
 
   test('a load that fails says why and stops loading', () async {
-    when(() => profiles.load())
-        .thenThrow(const NetworkFailure(message: 'connection refused'));
+    when(() => profiles.load()).thenAnswer(
+      (_) async => const Left(NetworkFailure(message: 'connection refused')),
+    );
 
     await cubit.load();
 
@@ -51,9 +54,10 @@ void main() {
 
   test('activate switches learner once the sidecar has agreed', () async {
     when(() => profiles.load()).thenAnswer(
-      (_) async => (all: [profile(1, 'Me'), profile(2, 'Sara')], activeId: 1),
+      (_) async =>
+          Right((all: [profile(1, 'Me'), profile(2, 'Sara')], activeId: 1)),
     );
-    when(() => profiles.activate(any())).thenAnswer((_) async {});
+    when(() => profiles.activate(any())).thenAnswer((_) async => Right(unit));
     await cubit.load();
 
     expect(await cubit.activate(2), isTrue);
@@ -64,11 +68,12 @@ void main() {
 
   test('a refused activate keeps the learner that was active', () async {
     when(() => profiles.load()).thenAnswer(
-      (_) async => (all: [profile(1, 'Me'), profile(2, 'Sara')], activeId: 1),
+      (_) async =>
+          Right((all: [profile(1, 'Me'), profile(2, 'Sara')], activeId: 1)),
     );
-    when(
-      () => profiles.activate(any()),
-    ).thenThrow(const ServerFailure(status: 500, message: 'could not switch'));
+    when(() => profiles.activate(any())).thenAnswer(
+      (_) async => const Left(ServerFailure(status: 500, message: 'could not switch')),
+    );
     await cubit.load();
 
     expect(await cubit.activate(2), isFalse);
@@ -77,8 +82,9 @@ void main() {
   });
 
   test('create appends the new profile and makes it the active one', () async {
-    when(() => profiles.load())
-        .thenAnswer((_) async => (all: [profile(1, 'Me')], activeId: 1));
+    when(() => profiles.load()).thenAnswer(
+      (_) async => Right((all: [profile(1, 'Me')], activeId: 1)),
+    );
     when(
       () => profiles.create(
         name: any(named: 'name'),
@@ -87,7 +93,7 @@ void main() {
         level: any(named: 'level'),
         knownTopN: any(named: 'knownTopN'),
       ),
-    ).thenAnswer((_) async => profile(3, 'Youssef'));
+    ).thenAnswer((_) async => Right(profile(3, 'Youssef')));
     await cubit.load();
 
     final created = await cubit.create(

@@ -1,4 +1,4 @@
-import 'package:learnflex/core/error/failure_mapper.dart';
+import 'package:learnflex/core/error/result.dart';
 import 'package:learnflex/core/sidecar/sidecar_client.dart';
 import 'package:learnflex/features/library/data/system_thumbnails.dart';
 import 'package:learnflex/features/library/domain/entities/library_folder.dart';
@@ -12,7 +12,7 @@ class LibraryApiRepository implements LibraryRepository {
   final SidecarClient _sidecar;
 
   @override
-  Future<LibraryFolder?> folder([String? path]) => _mapped(() async {
+  Future<Result<LibraryFolder?>> folder([String? path]) => attempt(() async {
     final uri = path == null
         ? '/library'
         : '${Uri(path: '/library', queryParameters: {'path': path})}';
@@ -23,18 +23,10 @@ class LibraryApiRepository implements LibraryRepository {
   });
 
   @override
-  Future<({String preset, bool remote})> provider() => _mapped(() async {
-    final res = await _sidecar.send('GET', '/settings');
-    return (preset: res['preset'] as String, remote: res['remote'] as bool);
-  });
-
-  /// Runs [request], mapping a transport error to its `Failure` and rethrowing
-  /// anything else unchanged.
-  Future<T> _mapped<T>(Future<T> Function() request) async {
-    try {
-      return await request();
-    } catch (error, stackTrace) {
-      Error.throwWithStackTrace(toFailure(error) ?? error, stackTrace);
-    }
-  }
+  Future<Result<({String preset, bool remote})>> provider() => attempt(
+    () async {
+      final res = await _sidecar.send('GET', '/settings');
+      return (preset: res['preset'] as String, remote: res['remote'] as bool);
+    },
+  );
 }

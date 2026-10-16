@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:learnflex/core/error/failure_mapper.dart';
 import 'package:learnflex/features/library/domain/repositories/library_repository.dart';
 import 'package:learnflex/features/library/presentation/cubit/library_state.dart';
 
@@ -30,26 +29,27 @@ class LibraryCubit extends Cubit<LibraryState> {
         query: moving ? '' : null,
       ),
     );
-    try {
-      final folder = await _library.folder(path);
-      if (isClosed || request != _request) return;
-      emit(state.copyWith(folder: folder, loading: false));
-    } catch (error) {
-      if (isClosed || request != _request) return;
-      emit(state.copyWith(loading: false, error: messageFor(error)));
-    }
+    final result = await _library.folder(path);
+    if (isClosed || request != _request) return;
+    result.fold(
+      (failure) => emit(state.copyWith(loading: false, error: failure.message)),
+      (folder) => emit(state.copyWith(folder: folder, loading: false)),
+    );
   }
 
   /// Loads the folder shown again, for the progress made in the player.
   Future<void> refresh() => open(state.folder?.path);
 
+  /// Loads the provider's preset and whether it is remote; the folder shows
+  /// without either, so a failure is logged and left out.
   Future<void> loadProvider() async {
-    try {
-      final provider = await _library.provider();
-      if (!isClosed) emit(state.copyWith(provider: provider));
-    } catch (error) {
-      debugPrint('library provider: $error');
-    }
+    final result = await _library.provider();
+    result.fold(
+      (failure) => debugPrint('library provider: $failure'),
+      (provider) {
+        if (!isClosed) emit(state.copyWith(provider: provider));
+      },
+    );
   }
 
   void filterBy(LibraryFilter filter) => emit(state.copyWith(filter: filter));

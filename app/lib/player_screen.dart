@@ -22,7 +22,7 @@ import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
-import 'package:learnflex/core/error/failure_mapper.dart';
+import 'package:learnflex/core/error/result.dart';
 import 'package:learnflex/core/format/clock.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/strings/languages_manager.dart';
@@ -717,18 +717,19 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final id = sourceId, card = item.card;
     if (id == null || card == null) return;
     setState(() => card['saved'] = true);
-    try {
-      await widget.vocabulary.saveCard(
-        sourceId: id,
-        cueIndex: item.cue.index,
-        card: card,
-      );
-    } catch (e) {
-      if (!mounted) return;
+    final result = await widget.vocabulary.saveCard(
+      sourceId: id,
+      cueIndex: item.cue.index,
+      card: card,
+    );
+    if (!mounted) return;
+    if (result case Left(value: final failure)) {
       setState(() => card['saved'] = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(context.l10n.couldntSaveWord(item.word, messageFor(e))),
+          content: Text(
+            context.l10n.couldntSaveWord(item.word, failure.message),
+          ),
         ),
       );
     }

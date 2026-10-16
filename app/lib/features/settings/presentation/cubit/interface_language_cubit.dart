@@ -1,5 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:learnflex/core/error/failure_mapper.dart';
+import 'package:learnflex/core/error/result.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/features/settings/domain/repositories/interface_language_repository.dart';
 import 'package:learnflex/features/settings/presentation/cubit/interface_language_state.dart';
@@ -13,15 +13,12 @@ class InterfaceLanguageCubit extends Cubit<InterfaceLanguageState> {
   final InterfaceLanguageRepository _languages;
 
   /// Reads the saved language. Called once, before the first frame, so the
-  /// interface never draws a language it is about to leave.
+  /// interface never draws a language it is about to leave. The fallback stands
+  /// when nothing can be read: the app opens in English rather than not opening.
   Future<void> load() async {
-    try {
-      final saved = await _languages.load();
-      if (isClosed) return;
-      _switch(saved, error: null);
-    } catch (_) {
-      // The fallback stands: the app opens in English rather than not opening.
-    }
+    final result = await _languages.load();
+    if (isClosed) return;
+    if (result case Right(value: final saved)) _switch(saved, error: null);
   }
 
   /// Switches the interface at once, then remembers the choice. A save that
@@ -29,11 +26,10 @@ class InterfaceLanguageCubit extends Cubit<InterfaceLanguageState> {
   Future<void> switchTo(String code) async {
     if (!interfaceLanguages.contains(code) || code == state.language) return;
     _switch(code, error: null);
-    try {
-      await _languages.save(code);
-    } catch (error) {
-      if (isClosed) return;
-      emit(state.copyWith(error: messageFor(error)));
+    final result = await _languages.save(code);
+    if (isClosed) return;
+    if (result case Left(value: final failure)) {
+      emit(state.copyWith(error: failure.message));
     }
   }
 
