@@ -117,8 +117,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   askAbout; // what the next question is about (selected words or a card)
   bool chatting = false;
   // Shift+click picks words for "Ask about this", keyed by where each one sits.
-  final selectedWords =
-      <WordRef, ({Cue cue, int line, int token, String word})>{};
+  final selectedWords = <WordRef, ({Cue cue, String word})>{};
   final cardCache = <String, Map<String, dynamic>>{}; // '$sourceId:$cue:$word'
   StreamSubscription<Duration>? slowReplay;
   final askFocus = FocusNode();
@@ -618,7 +617,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       final ref = WordRef(cue.index, line, token);
       setState(() {
         if (selectedWords.remove(ref) == null) {
-          selectedWords[ref] = (cue: cue, line: line, token: token, word: word);
+          selectedWords[ref] = (cue: cue, word: word);
         }
       });
       return;
@@ -679,15 +678,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
-  /// The shift+clicked words in reading order.
-  List<({Cue cue, int line, int token, String word})> get pickedWords =>
-      selectedWords.values.toList()..sort(
-        (a, b) => a.cue.index != b.cue.index
-            ? a.cue.index - b.cue.index
-            : a.line != b.line
-            ? a.line - b.line
-            : a.token - b.token,
-      );
+  /// The shift+clicked words in reading order, which is the order [WordRef] puts
+  /// them in.
+  List<({Cue cue, String word})> get pickedWords {
+    final readingOrder = selectedWords.keys.toList()..sort();
+    return [
+      for (final ref in readingOrder)
+        (cue: selectedWords[ref]!.cue, word: selectedWords[ref]!.word),
+    ];
+  }
 
   /// One card for the picked words together, read in the line of the first.
   void translateSelection() {
