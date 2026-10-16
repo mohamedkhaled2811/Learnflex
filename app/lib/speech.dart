@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:learnflex/features/subtitles/data/subtitle_dto.dart';
+import 'package:learnflex/features/subtitles/data/transcribe_dto.dart';
 import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dart';
 
 import 'core/sidecar/sidecar_client.dart';
@@ -33,10 +33,11 @@ class Speech extends ChangeNotifier {
     secondsLeft = null;
     notifyListeners();
     try {
-      final r = await sidecar.send('POST', '/transcribe', {
-        'media_id': mediaId,
-      });
-      if (r['status'] == 'done') return _finish(r['source']);
+      final started = TranscribeStartedDto.fromJson(
+        await sidecar.send('POST', '/transcribe', {'media_id': mediaId}),
+      );
+      final made = started.source;
+      if (started.isDone && made != null) return _finish(made);
       _events = sidecar
           .events('/transcribe/$mediaId/events')
           .listen(
@@ -49,31 +50,29 @@ class Speech extends ChangeNotifier {
     }
   }
 
-  void _onEvent(Map<String, dynamic> e) {
-    if (e['type'] == 'progress') {
-      step = e['step'] as String;
-      progress = (e['progress'] as num).toDouble();
-      secondsLeft = e['seconds_left'] as int?;
-      notifyListeners();
-    } else if (e['type'] == 'status') {
-      switch (e['status']) {
-        case 'done':
-          _finish(e['source']);
-        case 'failed':
-          _stop(e['error'] as String? ?? l10n.speechRecognitionFailed);
-        default: // cancelled, or idle: nothing running for this file
-          _stop(null);
-      }
+  void _onEvent(Map<String, dynamic> event) {
+    switch (TranscribeEventDto.fromJson(event)) {
+      case TranscribeProgressEventDto(
+        step: final step,
+        progress: final progress,
+        secondsLeft: final secondsLeft,
+      ):
+        this.step = step;
+        this.progress = progress;
+        this.secondsLeft = secondsLeft;
+        notifyListeners();
+      case TranscribeDoneEventDto(source: final source):
+        _finish(source);
+      case TranscribeFailedEventDto(error: final error):
+        _stop(error ?? l10n.speechRecognitionFailed);
+      case TranscribeStoppedEventDto():
+        _stop(null);
     }
   }
 
-  void _finish(Object? source) {
+  void _finish(SubtitleSource? source) {
     _stop(null);
-    onDone(
-      SubtitleSourceDto.fromJson(
-        (source as Map).cast<String, dynamic>(),
-      ).toDomain(),
-    );
+    if (source != null) onDone(source);
   }
 
   void _stop(String? message) {

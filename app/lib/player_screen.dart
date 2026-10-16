@@ -36,7 +36,7 @@ import 'package:learnflex/features/feed/presentation/widgets/feed_panel.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
 import 'package:learnflex/features/profiles/presentation/profile_picker.dart';
 import 'package:learnflex/features/profiles/presentation/widgets/profile_avatar.dart';
-import 'package:learnflex/features/subtitles/data/subtitle_dto.dart';
+import 'package:learnflex/features/subtitles/data/media_open_dto.dart';
 import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
 import 'package:learnflex/features/subtitles/domain/entities/loaded_cues.dart';
 import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dart';
@@ -242,31 +242,29 @@ class _PlayerScreenState extends State<PlayerScreen> {
     startResume = null;
     try {
       final sidecar = widget.sidecar;
-      final media = await sidecar.send('POST', '/media/open', {'path': path});
+      final media = MediaOpenDto.fromJson(
+        await sidecar.send('POST', '/media/open', {'path': path}),
+      );
       if (!mounted || this.path != path) return;
-      final saved = Duration(milliseconds: media['last_position_ms'] as int);
+      final saved = media.lastPosition;
       setState(() {
-        mediaId = media['media_id'] as String;
+        mediaId = media.mediaId;
         speech = Speech(sidecar, mediaId!, context.l10n, onSpeechDone)
           ..addListener(onSpeechProgress);
         if (saved > const Duration(seconds: 5) && start == null) {
           resumeAt = saved;
         }
-        rotate = media['rotate'] as int;
+        rotate = media.rotate;
       });
       if (start == true && saved > const Duration(seconds: 5)) {
         await seekWhenLoaded(saved);
       }
       if (start != null && !prewatch && mounted) player.play();
-      final sources = [
-        for (final j in media['subtitle_sources'] as List? ?? const [])
-          SubtitleSourceDto.fromJson(j as Map<String, dynamic>).toDomain(),
-      ];
       unawaited(
         followAnalysis(
           sub.sourcesLoaded(
-            sources,
-            offset: Duration(milliseconds: media['subtitle_offset_ms'] as int),
+            media.subtitleSources,
+            offset: media.subtitleOffset,
             targetLang: learner.targetLang,
             nativeLang: learner.nativeLang,
             mediaId: mediaId,
