@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:learnflex/core/error/failure.dart';
 import 'package:learnflex/core/error/result.dart';
+import 'package:learnflex/features/chat/domain/entities/ask_about.dart';
 import 'package:learnflex/features/chat/domain/entities/chat_message.dart';
 import 'package:learnflex/features/feed/domain/entities/feed_entry.dart';
 import 'package:learnflex/features/feed/presentation/cubit/feed_cubit.dart';
@@ -48,6 +49,7 @@ void main() {
   late FeedCubit cubit;
 
   const key = WordCardKey(sourceId: 5, cueIndex: 3, term: 'Reckless');
+  const recklessIn = AskAbout(words: 'Reckless', line: 'line 3');
 
   setUpAll(() => registerFallbackValue(key));
 
@@ -238,24 +240,24 @@ void main() {
       'comes forward with what the question is about, and is asked to focus',
       () {
         cubit.togglePanel();
-        cubit.askAbout('reckless');
+        cubit.askAbout(recklessIn);
 
         expect(cubit.state.panelOpen, isTrue);
-        expect(cubit.state.about, 'reckless');
+        expect(cubit.state.about, recklessIn);
         expect(cubit.state.focusRequest, 1);
       },
     );
 
     test('focused with nothing about it, it keeps what it had', () {
-      cubit.askAbout('reckless');
+      cubit.askAbout(recklessIn);
       cubit.focusAskBox();
 
-      expect(cubit.state.about, 'reckless');
+      expect(cubit.state.about, recklessIn);
       expect(cubit.state.focusRequest, 2);
     });
 
     test('the chip can be taken away', () {
-      cubit.askAbout('reckless');
+      cubit.askAbout(recklessIn);
       cubit.clearAbout();
 
       expect(cubit.state.about, isNull);
@@ -274,15 +276,19 @@ void main() {
       expect((entries().last as ChatEntry).streaming, isTrue);
     });
 
-    test('takes the chip into the question and clears it', () {
-      cubit.askAbout('reckless');
-      cubit.askQuestion('what does it mean?', about: 'reckless');
+    test('carries what the question was about, and takes the chip away', () {
+      cubit.askAbout(recklessIn);
+      cubit.askQuestion('what does it mean?');
 
+      expect((entries().first as ChatEntry).askingAbout, recklessIn);
+      expect((entries().first as ChatEntry).message.text, 'what does it mean?');
       expect(cubit.state.about, isNull);
-      expect(
-        (entries().first as ChatEntry).message.text,
-        'what does it mean?\n(reckless)',
-      );
+    });
+
+    test('a question about nothing carries nothing', () {
+      cubit.askQuestion('what happened?');
+
+      expect((entries().first as ChatEntry).askingAbout, isNull);
     });
 
     test('the answer is written into the entry waiting for it', () {
@@ -332,7 +338,7 @@ void main() {
       'empties the feed and forgets the cards made for the last one',
       () async {
         cubit.postCard(cue(3), 'reckless', sourceId: 5);
-        cubit.askAbout('reckless');
+        cubit.askAbout(recklessIn);
         await pumpEventQueue();
 
         cubit.clear();

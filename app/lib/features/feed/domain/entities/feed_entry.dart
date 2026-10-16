@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:learnflex/core/state/unset.dart';
+import 'package:learnflex/features/chat/domain/entities/ask_about.dart';
 import 'package:learnflex/features/chat/domain/entities/chat_message.dart';
 import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
 import 'package:learnflex/features/word_cards/domain/entities/word_card.dart';
@@ -75,21 +76,33 @@ final class SeenEntry extends FeedEntry {
 
 /// A line of the conversation, the answer streaming in until it is whole.
 final class ChatEntry extends FeedEntry {
-  const ChatEntry(this.message, {this.streaming = false, this.error});
+  const ChatEntry(
+    this.message, {
+    this.askingAbout,
+    this.streaming = false,
+    this.error,
+  });
 
   final ChatMessage message;
+
+  /// What this question is about, when it came from a selection or a card. The
+  /// bubble draws it under the question in the interface's own words; the model
+  /// is told about it in [AskAbout.selection].
+  final AskAbout? askingAbout;
+
   final bool streaming;
   final String? error;
 
   ChatEntry copyWith({String? text, Object? error = unset, bool? streaming}) =>
       ChatEntry(
         ChatMessage(message.role, text ?? message.text),
+        askingAbout: askingAbout,
         streaming: streaming ?? this.streaming,
         error: identical(error, unset) ? this.error : error as String?,
       );
 
   @override
-  List<Object?> get props => [message, streaming, error];
+  List<Object?> get props => [message, askingAbout, streaming, error];
 }
 
 /// Which half of the feed the panel is showing.

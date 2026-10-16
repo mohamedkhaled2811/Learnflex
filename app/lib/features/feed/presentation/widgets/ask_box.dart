@@ -8,6 +8,8 @@ import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/widgets/glass.dart';
+import 'package:learnflex/features/chat/domain/entities/ask_about.dart';
+import 'package:learnflex/features/feed/presentation/feed_labels.dart';
 
 /// The question box at the bottom of the panel. [about] is the text the next
 /// question is about (selected words or a card), shown as a removable chip.
@@ -24,7 +26,10 @@ class AskBox extends StatelessWidget {
 
   final TextEditingController controller;
   final FocusNode focusNode;
-  final String? about;
+
+  /// What the next question is about, shown as a removable chip. Its words are
+  /// the interface's; what the model is told is `AskAbout.selection`.
+  final AskAbout? about;
 
   /// Whether an answer is being written; the button is drawn as unavailable
   /// until it is done.
@@ -39,12 +44,12 @@ class AskBox extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (about != null)
+        if (about case final AskAbout about)
           Padding(
             padding: const EdgeInsets.only(bottom: AppScale.s8),
             child: InputChip(
               label: Text(
-                context.l10n.aboutScene(about!),
+                context.l10n.aboutScene(aboutLabel(context.l10n, about)),
                 overflow: TextOverflow.ellipsis,
               ),
               onDeleted: onClearAbout,

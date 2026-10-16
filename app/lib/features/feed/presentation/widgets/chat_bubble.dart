@@ -5,13 +5,18 @@ import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
+import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/utils/text_direction.dart';
+import 'package:learnflex/features/chat/domain/entities/ask_about.dart';
 import 'package:learnflex/features/chat/domain/entities/chat_message.dart';
 import 'package:learnflex/features/feed/domain/entities/feed_entry.dart';
+import 'package:learnflex/features/feed/presentation/feed_labels.dart';
 
 /// One line of the conversation, the learner's own on the right and the answer
-/// on the left. An answer that is still being written shows an ellipsis until
-/// its first piece, and is drawn right to left when it starts in Arabic.
+/// on the left. A question carries what it was about under it, in the
+/// interface's own words. An answer that is still being written shows an
+/// ellipsis until its first piece, and is drawn right to left when it starts in
+/// Arabic.
 class ChatBubble extends StatelessWidget {
   const ChatBubble({super.key, required this.entry});
 
@@ -21,7 +26,12 @@ class ChatBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final message = entry.message;
     final mine = message.role == ChatRole.user;
-    final rtl = isRtlText(message.text);
+    final text = switch (entry.askingAbout) {
+      final AskAbout about =>
+        '${message.text}\n(${aboutLabel(context.l10n, about)})',
+      null => message.text,
+    };
+    final rtl = isRtlText(text);
     final style = rtl
         ? AppTextStyles.arabic.copyWith(
             fontSize: AppFontSize.s17,
@@ -45,11 +55,11 @@ class ChatBubble extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (message.text.isEmpty && entry.streaming)
+            if (text.isEmpty && entry.streaming)
               Text('…', style: AppTextStyles.mutedAt(AppFontSize.s18))
             else
               SelectableText(
-                message.text,
+                text,
                 textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
                 style: style,
               ),

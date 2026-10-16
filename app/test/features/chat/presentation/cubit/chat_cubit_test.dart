@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:learnflex/core/error/failure.dart';
 import 'package:learnflex/core/error/result.dart';
+import 'package:learnflex/features/chat/domain/entities/ask_about.dart';
 import 'package:learnflex/features/chat/domain/repositories/chat_repository.dart';
 import 'package:learnflex/features/chat/domain/usecases/ask_question.dart';
 import 'package:learnflex/features/chat/presentation/cubit/chat_cubit.dart';
@@ -46,6 +47,23 @@ void main() {
     position: const Duration(seconds: 30),
     question: 'what happened?',
   );
+
+  test('the words the question is about go with it', () async {
+    const about = AskAbout(words: 'Reckless', line: 'line 3');
+
+    cubit.ask(
+      mediaId: 'm1',
+      sourceId: 7,
+      position: const Duration(seconds: 30),
+      question: 'what does it mean?',
+      about: about,
+    );
+    await pumpEventQueue();
+
+    final request =
+        verify(() => chat.ask(captureAny())).captured.single as AskRequest;
+    expect(request.selection, 'Reckless — in "line 3"');
+  });
 
   test('asking says so, before anything has arrived', () {
     ask_();

@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:learnflex/core/state/unset.dart';
+import 'package:learnflex/features/chat/domain/entities/ask_about.dart';
 import 'package:learnflex/features/feed/domain/entities/feed_entry.dart';
 import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
 import 'package:learnflex/features/subtitles/domain/entities/word_ref.dart';
@@ -25,9 +26,10 @@ class FeedState extends Equatable {
   /// The words shift+clicked in the subtitles, by where each one sits.
   final Map<WordRef, ({Cue cue, String word})> selected;
 
-  /// What the next question is about — the picked words, or a card's term —
-  /// shown as a chip over the ask box and sent with the question.
-  final String? about;
+  /// What the next question is about — the picked words, or a card's term, and
+  /// the line they were heard in. The chip over the ask box is drawn from it by
+  /// `feed_labels.dart`; what the model is told is `AskAbout.selection`.
+  final AskAbout? about;
 
   final bool panelOpen;
 
@@ -53,7 +55,7 @@ class FeedState extends Equatable {
     entries: entries ?? this.entries,
     tab: tab ?? this.tab,
     selected: selected ?? this.selected,
-    about: identical(about, unset) ? this.about : about as String?,
+    about: identical(about, unset) ? this.about : about as AskAbout?,
     panelOpen: panelOpen ?? this.panelOpen,
     focusRequest: focusRequest ?? this.focusRequest,
   );

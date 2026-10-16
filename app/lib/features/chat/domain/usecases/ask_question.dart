@@ -1,4 +1,5 @@
 import 'package:learnflex/core/error/result.dart';
+import 'package:learnflex/features/chat/domain/entities/ask_about.dart';
 import 'package:learnflex/features/chat/domain/repositories/chat_repository.dart';
 
 /// Asks a question about the film being watched, and streams the answer back.
@@ -9,6 +10,9 @@ import 'package:learnflex/features/chat/domain/repositories/chat_repository.dart
 /// the cues run a known distance ahead of the audio. Playback before the start
 /// of the cues — the learner seeks back and the shift is still positive — would
 /// otherwise be sent as a negative position the sidecar has no line for.
+///
+/// What the question is about goes over as [AskAbout.selection] and not as the
+/// chip the learner read, which is in the language of the interface.
 class AskQuestion {
   const AskQuestion(this._chat);
 
@@ -19,14 +23,14 @@ class AskQuestion {
     required int? sourceId,
     required Duration position,
     required String question,
-    String? selection,
+    AskAbout? about,
   }) => _chat.ask(
     AskRequest(
       mediaId: mediaId,
       sourceId: sourceId,
       position: position.isNegative ? Duration.zero : position,
       question: question,
-      selection: selection,
+      selection: about?.selection,
     ),
   );
 }

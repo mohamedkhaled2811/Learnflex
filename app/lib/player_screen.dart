@@ -27,6 +27,7 @@ import 'package:learnflex/core/format/clock.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/strings/languages_manager.dart';
 import 'package:learnflex/core/widgets/glass.dart';
+import 'package:learnflex/features/chat/domain/entities/ask_about.dart';
 import 'package:learnflex/features/chat/presentation/cubit/chat_cubit.dart';
 import 'package:learnflex/features/feed/domain/entities/feed_entry.dart';
 import 'package:learnflex/features/feed/presentation/cubit/feed_cubit.dart';
@@ -634,7 +635,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// A question about [words] as they were heard in [line], and the ask box.
   void askAbout(String words, String line) {
     player.pause();
-    feed.askAbout(context.l10n.wordInLine(words, line));
+    feed.askAbout(AskAbout(words: words, line: line));
   }
 
   /// A card's own "Ask more": the same, for its term in its own line.
@@ -648,7 +649,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void askQuestion(String question) {
     player.pause();
     final about = feed.state.about;
-    feed.askQuestion(question, about: about);
+    feed.askQuestion(question);
     final id = mediaId;
     if (id == null) {
       // The file has not finished opening, so there is nothing to ask about.
@@ -660,7 +661,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       sourceId: sub.state.sourceId,
       position: player.state.position - sub.state.offset, // cue time, as on screen
       question: question,
-      selection: about,
+      about: about,
     );
   }
 

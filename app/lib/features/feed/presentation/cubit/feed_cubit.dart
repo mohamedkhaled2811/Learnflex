@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/error/result.dart';
+import 'package:learnflex/features/chat/domain/entities/ask_about.dart';
 import 'package:learnflex/features/chat/domain/entities/chat_message.dart';
 import 'package:learnflex/features/feed/domain/entities/feed_entry.dart';
 import 'package:learnflex/features/feed/presentation/cubit/feed_state.dart';
@@ -59,7 +60,7 @@ class FeedCubit extends Cubit<FeedState> {
   );
 
   /// Sets what the next question is about and puts the caret in the ask box.
-  void askAbout(String about) => emit(
+  void askAbout(AskAbout about) => emit(
     state.copyWith(
       about: about,
       panelOpen: true,
@@ -206,15 +207,13 @@ class FeedCubit extends Cubit<FeedState> {
 
   // --- the conversation
 
-  /// Posts the question and the bubble its answer will be written into, and
-  /// takes the chip away: it is part of the question now.
-  void askQuestion(String question, {String? about}) => emit(
+  /// Posts the question and the bubble its answer will be written into, carrying
+  /// what it is about, and takes the chip away: it is part of the question now.
+  void askQuestion(String question) => emit(
     state.copyWith(
       entries: [
         ...state.entries,
-        ChatEntry(
-          ChatMessage.user(about == null ? question : '$question\n($about)'),
-        ),
+        ChatEntry(ChatMessage.user(question), askingAbout: state.about),
         ChatEntry(const ChatMessage.assistant(''), streaming: true),
       ],
       about: null,

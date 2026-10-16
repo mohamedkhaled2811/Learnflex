@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/error/failure.dart';
 import 'package:learnflex/core/error/result.dart';
+import 'package:learnflex/features/chat/domain/entities/ask_about.dart';
 import 'package:learnflex/features/chat/domain/repositories/chat_repository.dart';
 import 'package:learnflex/features/chat/domain/usecases/ask_question.dart';
 import 'package:learnflex/features/chat/presentation/cubit/chat_state.dart';
@@ -19,15 +20,16 @@ class ChatCubit extends Cubit<ChatState> {
   final AskQuestion _ask;
   StreamSubscription<Result<ChatDelta>>? _answer;
 
-  /// Asks [question] about the open file, from [position] in the cues. A
-  /// question asked while an answer is still coming is dropped: the two would
-  /// write into the same bubble.
+  /// Asks [question] about the open file, from [position] in the cues, about
+  /// [about] when the learner picked something in the scene. A question asked
+  /// while an answer is still coming is dropped: the two would write into the
+  /// same bubble.
   void ask({
     required String mediaId,
     required int? sourceId,
     required Duration position,
     required String question,
-    String? selection,
+    AskAbout? about,
   }) {
     if (isClosed || state.isAsking) return;
     unawaited(_answer?.cancel());
@@ -39,7 +41,7 @@ class ChatCubit extends Cubit<ChatState> {
           sourceId: sourceId,
           position: position,
           question: question,
-          selection: selection,
+          about: about,
         ).listen(
           _onAnswer,
           onError: _onFailure,
