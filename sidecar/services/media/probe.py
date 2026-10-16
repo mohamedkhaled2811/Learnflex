@@ -15,7 +15,11 @@ def probe(path: Path) -> dict:
     try:
         out = subprocess.run(
             [exe, "-v", "error", "-show_format", "-show_streams", "-of", "json", str(path)],
-            capture_output=True, text=True, timeout=30,
+            # ffprobe writes UTF-8 and a text pipe would be read as the Windows locale instead,
+            # which throws away the whole read on the first byte of a non-latin1 title. `replace`
+            # over `surrogateescape`: an unreadable byte becomes U+FFFD inside a JSON string,
+            # which still parses, so one bad character costs a character rather than the metadata.
+            capture_output=True, encoding="utf-8", errors="replace", timeout=30,
         )
     except subprocess.TimeoutExpired:
         return {"error": "ffprobe timed out"}
