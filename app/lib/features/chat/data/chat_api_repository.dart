@@ -2,6 +2,7 @@ import 'package:learnflex/core/error/failure.dart';
 import 'package:learnflex/core/error/failure_mapper.dart';
 import 'package:learnflex/core/error/result.dart';
 import 'package:learnflex/core/sidecar/sidecar_client.dart';
+import 'package:learnflex/features/chat/data/chat_dto.dart';
 import 'package:learnflex/features/chat/domain/repositories/chat_repository.dart';
 
 /// [ChatRepository] over the sidecar's `POST /chat`, which streams its answer
@@ -24,7 +25,7 @@ class ChatApiRepository implements ChatRepository {
         '/chat',
         body: _wire(request),
       )) {
-        yield Right(_deltaOf(event));
+        yield Right(ChatEventDto.fromJson(event).toDelta());
       }
     } catch (error) {
       yield Left(toFailure(error) ?? UnexpectedFailure(message: '$error'));
@@ -37,13 +38,5 @@ class ChatApiRepository implements ChatRepository {
     'position_ms': request.position.inMilliseconds,
     'question': request.question,
     'selection': request.selection,
-  };
-
-  /// The one event of an answer that is neither a piece nor an error is the end
-  /// of it; nothing is drawn for that.
-  static ChatDelta _deltaOf(Map<String, dynamic> event) => switch (event) {
-    {'error': final String message} => AnswerFailed(message),
-    {'delta': final String text} => AnswerPiece(text),
-    _ => const AnswerPiece(''),
   };
 }
