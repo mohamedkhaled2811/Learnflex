@@ -91,7 +91,6 @@
   "@ffprobeLabel": {"placeholders": {"error": {"type": "Object"}}},
   "keepWatching": "متابعة المشاهدة",
   "openAnotherFile": "فتح ملف آخر",
-  "runDemoJob": "تشغيل مهمة تجريبية",
   "stillReading": "لا يزال الملف قيد القراءة؛ حاول بعد لحظة.",
   "askAboutThis": "اسأل عن هذا",
   "translateSelection": "ترجمة",

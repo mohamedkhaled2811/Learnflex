@@ -91,7 +91,6 @@
   "@ffprobeLabel": {"placeholders": {"error": {"type": "Object"}}},
   "keepWatching": "Keep watching",
   "openAnotherFile": "Open another file",
-  "runDemoJob": "Run demo job",
   "stillReading": "The file is still being read; try again in a moment.",
   "askAboutThis": "Ask about this",
   "translateSelection": "Translate",

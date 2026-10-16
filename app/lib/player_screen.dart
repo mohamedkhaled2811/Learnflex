@@ -13,7 +13,6 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:learnflex/core/design/borders_manager.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/icons_manager.dart';
@@ -1140,67 +1139,6 @@ static String _stream(AppLocalizations l10n, MediaProbeStreamDto s) {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// Phase 0 check that sidecar progress events reach the UI. Goes away with the real jobs.
-class DemoJob extends StatefulWidget {
-  const DemoJob({super.key, required this.sidecar});
-
-  final SidecarClient sidecar;
-
-  @override
-  State<DemoJob> createState() => _DemoJobState();
-}
-
-class _DemoJobState extends State<DemoJob> {
-  double? progress;
-  String? error;
-
-  Future<void> run() async {
-    setState(() {
-      progress = 0;
-      error = null;
-    });
-    try {
-      await for (final e in widget.sidecar.events('/demo/progress')) {
-        setState(() => progress = (e['progress'] as num).toDouble());
-      }
-    } catch (e) {
-      setState(() => error = '$e');
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final running = progress != null && progress! < 1 && error == null;
-    return Container(
-      padding: const EdgeInsets.all(AppScale.s16),
-      decoration: BoxDecoration(
-        color: ColorManager.fill,
-        borderRadius: BorderRadius.circular(AppRadii.card),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          OutlinedButton(
-            onPressed: running ? null : run,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: ColorManager.text,
-              side: AppBorders.quiet,
-            ),
-            child: Text(context.l10n.runDemoJob),
-          ),
-          if (progress != null) ...[
-            const SizedBox(height: AppScale.s8),
-            LinearProgressIndicator(value: progress),
-            Text('${(progress! * 100).round()}%', textAlign: TextAlign.end),
-          ],
-          if (error != null) Text(error!, style: AppTextStyles.error),
-        ],
       ),
     );
   }

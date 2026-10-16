@@ -781,3 +781,6 @@ a domain utility, not the sidecar's wire.
 The DTOs are hand-written, not generated. The sidecar's answers are small and the app reads a
 minority of their keys; a generator would produce a type for the dozen keys nobody reads, and the
 `fromJson` that names the keys the app reads is the fact worth holding.
+## 2026-10-16 · The demo job is gone
+
+- `DemoJob`, the `runDemoJob` line it drew and that key in both ARB files leave `lib/player_screen.dart`: the widget was never instantiated, and `GET /demo/progress` has been out of the sidecar since P2-4. ARCH-043 asked for it; the deck and transcription progress events are the check it once was.
