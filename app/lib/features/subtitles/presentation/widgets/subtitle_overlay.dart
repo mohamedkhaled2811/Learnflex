@@ -10,6 +10,7 @@ import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/strings/languages_manager.dart';
 import 'package:learnflex/core/utils/text_direction.dart';
+import 'package:learnflex/features/player/domain/repositories/video_player_repository.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
 import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
 import 'package:learnflex/features/subtitles/domain/entities/subtitle_token.dart';
@@ -17,7 +18,6 @@ import 'package:learnflex/features/subtitles/domain/entities/word_ref.dart';
 import 'package:learnflex/features/subtitles/presentation/cubit/subtitles_cubit.dart';
 import 'package:learnflex/features/subtitles/presentation/cubit/subtitles_state.dart';
 import 'package:learnflex/features/subtitles/presentation/widgets/subtitle_word.dart';
-import 'package:media_kit/media_kit.dart';
 
 /// The subtitle line(s) on screen, drawn by the app so every word is clickable.
 ///
@@ -32,7 +32,7 @@ class SubtitleOverlay extends StatelessWidget {
     required this.onWord,
   });
 
-  final Player player;
+  final VideoPlayerRepository player;
 
   /// Words picked with shift+click.
   final Set<WordRef> selected;
@@ -71,7 +71,7 @@ class _SubtitleLayer extends StatefulWidget {
     required this.onWord,
   });
 
-  final Player player;
+  final VideoPlayerRepository player;
   final List<Cue> cues;
 
   /// The second line, in the learner's own language; empty when off or missing.
@@ -100,8 +100,8 @@ class _SubtitleLayerState extends State<_SubtitleLayer> {
   @override
   void initState() {
     super.initState();
-    ticks = widget.player.stream.position.listen(update);
-    update(widget.player.state.position);
+    ticks = widget.player.position.listen(update);
+    update(widget.player.positionNow);
   }
 
   @override
@@ -109,7 +109,7 @@ class _SubtitleLayerState extends State<_SubtitleLayer> {
     super.didUpdateWidget(old);
     // A new cue list or a shifted offset takes effect at once, rather than
     // waiting for the next position tick.
-    update(widget.player.state.position);
+    update(widget.player.positionNow);
   }
 
   @override

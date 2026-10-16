@@ -1,15 +1,13 @@
 /// The player screen: the video, the side panel and the controls.
 ///
-/// It sits beside `main.dart` rather than in `core/` or a feature: the player
-/// is the one screen that is not a feature yet, and the rest of its widgets
-/// (`glass.dart`, `overlay.dart`, `prewatch.dart`, …) still live at `lib/`. The
-/// route generator imports this file, not `main`, so the app shell no longer
-/// depends on the player.
+/// It is the composition point for one visit: the playback port draws the
+/// frames, the session and controls cubits hold what the learner is watching,
+/// and the subtitles, feed and chat cubits are told about it. What is left here
+/// is the wire between them.
 library;
 
 import 'dart:async';
 
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -22,7 +20,8 @@ import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/error/result.dart';
-import 'package:learnflex/core/format/clock.dart';
+import 'package:learnflex/core/routing/routes.dart';
+import 'package:learnflex/core/sidecar/sidecar_client.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/strings/languages_manager.dart';
 import 'package:learnflex/core/widgets/glass.dart';
@@ -32,13 +31,20 @@ import 'package:learnflex/features/feed/domain/entities/feed_entry.dart';
 import 'package:learnflex/features/feed/presentation/cubit/feed_cubit.dart';
 import 'package:learnflex/features/feed/presentation/widgets/feed_list.dart';
 import 'package:learnflex/features/feed/presentation/widgets/feed_panel.dart';
-import 'package:learnflex/features/player/data/media_probe_dto.dart';
 import 'package:learnflex/features/player/domain/entities/marker.dart';
-import 'package:learnflex/features/player/domain/entities/media_probe.dart';
+import 'package:learnflex/features/player/domain/entities/media_session.dart';
+import 'package:learnflex/features/player/domain/repositories/video_file_picker.dart';
+import 'package:learnflex/features/player/domain/repositories/video_player_repository.dart';
+import 'package:learnflex/features/player/presentation/cubit/controls_cubit.dart';
+import 'package:learnflex/features/player/presentation/cubit/playback_cubit.dart';
+import 'package:learnflex/features/player/presentation/cubit/playback_state.dart';
+import 'package:learnflex/features/player/presentation/widgets/control_bar.dart';
+import 'package:learnflex/features/player/presentation/widgets/playback_error_view.dart';
+import 'package:learnflex/features/player/presentation/widgets/resume_prompt.dart';
+import 'package:learnflex/features/player/presentation/widgets/video_stage.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
 import 'package:learnflex/features/profiles/presentation/profile_picker.dart';
 import 'package:learnflex/features/profiles/presentation/widgets/profile_avatar.dart';
-import 'package:learnflex/features/subtitles/data/media_open_dto.dart';
 import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
 import 'package:learnflex/features/subtitles/domain/entities/loaded_cues.dart';
 import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dart';
@@ -48,100 +54,54 @@ import 'package:learnflex/features/subtitles/presentation/subtitle_labels.dart';
 import 'package:learnflex/features/subtitles/presentation/widgets/subtitle_overlay.dart';
 import 'package:learnflex/features/vocabulary/domain/repositories/vocabulary_repository.dart';
 import 'package:learnflex/features/word_cards/domain/entities/word_card.dart';
-import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import 'analysis.dart';
-import 'core/routing/routes.dart';
-import 'core/sidecar/sidecar_client.dart';
-import 'core/sidecar/wire/media_settings_dto.dart';
-import 'glass.dart';
 import 'prewatch.dart';
 import 'settings_screen.dart';
 import 'speech.dart';
 
-const videoExtensions = [
-  'mkv',
-  'mp4',
-  'm4v',
-  'mov',
-  'avi',
-  'webm',
-  'ts',
-  'm2ts',
-  'mts',
-  'flv',
-  'wmv',
-  'asf',
-  'mpg',
-  'mpeg',
-  'vob',
-  'ogv',
-  '3gp',
-];
-
 class PlayerScreen extends StatefulWidget {
   const PlayerScreen({
     super.key,
+    required this.request,
     required this.sidecar,
+    required this.player,
+    required this.surface,
+    required this.picker,
     required this.vocabulary,
-    this.initialPath,
-    this.resume,
-    this.prewatch = true,
   });
 
+  /// The file to open, and how the library asked for it to start.
+  final PlayerRequest request;
+
+  /// Read by the provider settings dialog, which still posts to the sidecar
+  /// itself; everything else this screen needs goes through a port.
   final SidecarClient sidecar;
+
+  final VideoPlayerRepository player;
+
+  /// The engine's own video surface, drawn by [VideoStage].
+  final VideoController surface;
+
+  final VideoFilePicker picker;
   final VocabularyRepository vocabulary;
-  final String? initialPath;
-
-  /// For [initialPath]: true to go on from its saved position, false to start
-  /// over, null to ask.
-  final bool? resume;
-
-  /// For [initialPath]: false to skip the pre-watch screen and play at once.
-  final bool prewatch;
 
   @override
   State<PlayerScreen> createState() => _PlayerScreenState();
 }
 
 class _PlayerScreenState extends State<PlayerScreen> {
-  // hwdec=auto is media_kit's default; the app draws its own subtitles later.
-  late final player = Player();
-  late final controller = VideoController(player);
-  String? path;
-  bool fullscreen = false;
-  // In fullscreen the control bar hides once the mouse rests, unless it rests on the bar.
-  bool controlsShown = true;
-  bool overControls = false;
-  Timer? hideControls;
-  (Duration?, Duration?) loop = (null, null);
-  StreamSubscription<Duration>? slowReplay;
-  String? mediaId;
-  int rotate =
-      0; // clockwise degrees from the file's rotation tag (phone videos)
-  Duration? resumeAt; // saved position offered after opening, until answered
-  late final Timer saver;
-  late final StreamSubscription<bool> pauses;
-  late final StreamSubscription<String> errors;
-  // First libmpv error for the open file, with ffprobe's view of it. Shown once per file.
-  String? playError;
-  MediaProbe? probe;
-  bool errorDismissed = false;
-  Analysis?
-  analysis; // the pre-watch analysis of the loaded target-language source
-  bool prewatch = false; // the pre-watch screen is up (after a file opens, until Start watching)
-  // Settings: pause when a line with an unknown word starts; speech-recognition model size.
-  bool pauseOnUnknown = false;
-  String whisperModel = 'small';
-  Speech? speech; // speech-recognition subtitles for the open file
-  int lastCue =
-      -1; // the line playback was last in, to notice entering a new one
-  late final StreamSubscription<Duration> cueWatch;
-  // How the first file starts, as the library asked; register uses it once.
-  late bool? startResume = widget.resume;
+  /// The pre-watch analysis of the loaded source, and the speech recognition
+  /// that can make one. Both are the deck's, not the session's.
+  Analysis? analysis;
+  Speech? speech;
 
-  NativePlayer get mpv => player.platform as NativePlayer;
+  /// The line playback was last in, so entering a new one is noticed once.
+  int lastCue = -1;
+  StreamSubscription<Duration>? lineWatch;
+
+  PlaybackCubit get playback => context.read<PlaybackCubit>();
 
   /// The subtitles of the open file: the sources, the cues of each line, the
   /// shift, and what the status line says.
@@ -158,132 +118,62 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void initState() {
     super.initState();
     HardwareKeyboard.instance.addHandler(onKey);
-    // The app turns rotated video itself (RotatedBox, angle from /media/open). libmpv
-    // 0.34's CPU output path asserts on rotated frames and kills the app (phone MOVs on Linux).
-    mpv.setProperty('video-rotate', 'no');
-    Duration? lastPosition;
-    saver = Timer.periodic(const Duration(seconds: 5), (_) {
-      final s = player.state;
-      if (!s.playing) return;
-      savePosition();
-      // Some damaged files (e.g. truncated) only make mpv warn, then sit at one spot forever.
-      if (s.position == lastPosition && !s.buffering && !s.completed) {
-        onPlayError(context.l10n.playbackStuck(clock(s.position)));
-      }
-      lastPosition = s.position;
-    });
-    pauses = player.stream.playing.listen((playing) {
-      if (!playing) savePosition();
-    });
-    errors = player.stream.error.listen(onPlayError);
-    cueWatch = player.stream.position.listen(onPosition);
-    widget.sidecar
-        .send('GET', '/settings')
-        .then(MediaSettingsDto.fromJson)
-        .then((s) {
-          if (mounted) {
-            setState(() {
-              pauseOnUnknown = s.pauseOnUnknown;
-              whisperModel = s.whisperModel;
-            });
-          }
-        })
-        .catchError((Object e) => debugPrint('settings: $e'));
-    if (widget.initialPath != null) {
-      open(widget.initialPath!);
-      if (!widget.prewatch) prewatch = false;
-    }
+    lineWatch = widget.player.position.listen(onPosition);
+    open(widget.request);
   }
 
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(onKey);
-    saver.cancel();
-    pauses.cancel();
-    errors.cancel();
-    cueWatch.cancel();
-    slowReplay?.cancel();
-    hideControls?.cancel();
+    lineWatch?.cancel();
     analysis?.close();
     speech?.cancel();
     speech?.dispose();
-    savePosition();
-    player.dispose();
     super.dispose();
   }
 
-  void open(String path) {
-    savePosition();
+  /// A file opened from the player itself: no saved position is asked for, and
+  /// the pre-watch screen comes first.
+  PlayerRequest _watching(String path) =>
+      (path: path, resume: null, prewatch: true);
+
+  /// Opens a file. Everything the last one left goes, and the session starts;
+  /// the sidecar's answer comes back as [PlaybackState.session].
+  void open(PlayerRequest request) {
     analysis?.close();
     speech?.cancel();
     speech?.dispose();
-    player.open(Media(path), play: false); // the pre-watch screen comes first
-    setLoop(null, null); // mpv keeps ab-loop across files
-    sub.clear();
-    feed.clear();
     setState(() {
-      this.path = path;
       analysis = null;
       speech = null;
-      prewatch = true;
       lastCue = -1;
-      mediaId = null;
-      rotate = 0;
-      resumeAt = null;
-      playError = null;
-      probe = null;
-      errorDismissed = false;
     });
-    register(path);
+    sub.clear();
+    feed.clear();
+    unawaited(playback.open(request));
   }
 
-  /// Tells the sidecar about the file and offers its saved position. Playback never waits for this.
-  Future<void> register(String path) async {
+  /// The sidecar has answered for the open file: the two lines are chosen and
+  /// loaded, the pre-watch analysis starts on them, and speech recognition is
+  /// ready to make subtitles for a file that has none.
+  void onSession(MediaSession session) {
     final learner = context.read<ProfilesCubit>().state.active;
-    final start = startResume;
-    startResume = null;
-    try {
-      final sidecar = widget.sidecar;
-      final media = MediaOpenDto.fromJson(
-        await sidecar.send('POST', '/media/open', {'path': path}),
-      );
-      if (!mounted || this.path != path) return;
-      final saved = media.lastPosition;
-      setState(() {
-        mediaId = media.mediaId;
-        speech = Speech(sidecar, mediaId!, context.l10n, onSpeechDone)
-          ..addListener(onSpeechProgress);
-        if (saved > const Duration(seconds: 5) && start == null) {
-          resumeAt = saved;
-        }
-        rotate = media.rotate;
-      });
-      if (start == true && saved > const Duration(seconds: 5)) {
-        await seekWhenLoaded(saved);
-      }
-      if (start != null && !prewatch && mounted) player.play();
-      unawaited(
-        followAnalysis(
-          sub.sourcesLoaded(
-            media.subtitleSources,
-            offset: media.subtitleOffset,
-            targetLang: learner.targetLang,
-            nativeLang: learner.nativeLang,
-            mediaId: mediaId,
-          ),
+    setState(() {
+      speech =
+          Speech(widget.sidecar, session.mediaId, context.l10n, onSpeechDone)
+            ..addListener(onSpeechProgress);
+    });
+    unawaited(
+      followAnalysis(
+        sub.sourcesLoaded(
+          session.sources,
+          offset: session.subtitleOffset,
+          targetLang: learner.targetLang,
+          nativeLang: learner.nativeLang,
+          mediaId: session.mediaId,
         ),
-      );
-    } catch (e) {
-      debugPrint('media/open failed: $e');
-    }
-  }
-
-  /// Seeks once the file is loaded: a seek before that is lost.
-  Future<void> seekWhenLoaded(Duration to) async {
-    if (player.state.duration == Duration.zero) {
-      await player.stream.duration.firstWhere((d) => d > Duration.zero);
-    }
-    await player.seek(to);
+      ),
+    );
   }
 
   /// Throws away the analysis of the source that is no longer on screen: its
@@ -317,7 +207,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     // Started past the pre-watch screen: the quiz is over, so translate as
     // Start watching would have.
     a.start().then((_) {
-      if (!prewatch && a.status != 'done') a.translate();
+      if (!playback.state.prewatch && a.status != 'done') a.translate();
     });
   }
 
@@ -334,13 +224,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   /// Notices playback entering a line and posts the cards of its unknown words.
+  ///
+  /// It stays on the screen because it is the one place the three of them meet:
+  /// where playback is, which lines are loaded, and what the feed should show.
   void onPosition(Duration p) {
     final cues = sub.state.cues;
     final t = p - sub.state.offset;
     final i = lastStarted(cues, t);
     if (i == lastCue) return;
     lastCue = i;
-    if (i >= 0 && !prewatch && t < cues[i].end) reachLine(cues[i]);
+    if (i >= 0 && !playback.state.prewatch && t < cues[i].end) {
+      reachLine(cues[i]);
+    }
   }
 
   /// First time a card's word is heard: the full card. Later occurrences: a "seen again" chip.
@@ -352,7 +247,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
     // A line with a word the learner does not know is worth stopping on, even
     // when every one of them has been posted already.
     if (here.isEmpty) return;
-    if (pauseOnUnknown && player.state.playing) player.pause();
+    if (playback.state.preferences.pauseOnUnknown && widget.player.now.playing) {
+      unawaited(widget.player.pause());
+    }
     feed.reachLine(cue, here, sourceId: sub.state.sourceId);
   }
 
@@ -372,39 +269,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
-  void setWhisperModel(String size) {
-    setState(() => whisperModel = size);
-    _reportSidecarFailure(
-      widget.sidecar.send('PUT', '/settings', {'whisper_model': size}),
-      'save setting failed',
-    );
-  }
-
-  void togglePauseOnUnknown() {
-    setState(() => pauseOnUnknown = !pauseOnUnknown);
-    _reportSidecarFailure(
-      widget.sidecar.send('PUT', '/settings', {
-        'pause_on_unknown': pauseOnUnknown,
-      }),
-      'save setting failed',
-    );
-  }
-
-  void _reportSidecarFailure(
-    Future<Map<String, dynamic>> request,
-    String action,
-  ) {
-    unawaited(
-      request.then<void>(
-        (_) {},
-        onError: (Object error) => debugPrint('$action: $error'),
-      ),
-    );
-  }
+  String? get mediaId => playback.state.session?.mediaId;
 
   void replayCue(Cue cue) {
-    player.seek(cue.start + sub.state.offset);
-    player.play();
+    unawaited(widget.player.seek(cue.start + sub.state.offset));
+    unawaited(widget.player.play());
   }
 
   /// Answer a quiz card: true for "I know this", false for "I don't".
@@ -415,8 +284,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// get translated and nothing else.
   void startWatching() {
     analysis?.translate();
-    setState(() => prewatch = false);
-    player.play();
+    unawaited(playback.startWatching());
   }
 
   /// Asks the OS for a subtitle file and loads it. Cancelling changes nothing.
@@ -436,139 +304,53 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void selectNative(SubtitleSource? s) =>
       unawaited(sub.selectNative(s, mediaId: mediaId));
 
-  Future<void> onPlayError(String text) async {
-    final path = this.path;
-    if (path == null || playError != null || errorDismissed) return;
-    setState(() => playError = text);
-    try {
-      final sidecar = widget.sidecar;
-      final info = await sidecar.send('POST', '/media/probe', {'path': path});
-      if (mounted && this.path == path) {
-        setState(() => probe = MediaProbeDto.fromJson(info).toDomain());
-      }
-    } catch (e) {
-      if (mounted && this.path == path) {
-        setState(() => probe = MediaProbe.unreadable('$e'));
-      }
-    }
-  }
-
-  /// Saves where playback is; done when the returned future completes.
-  Future<void> savePosition() async {
-    final id = mediaId;
-    final s = player.state;
-    // Not before the user answered the resume offer, or we'd overwrite the saved spot.
-    if (id == null || resumeAt != null || s.duration == Duration.zero) return;
-    final finished = s.duration - s.position < const Duration(seconds: 10);
-    final ms = finished ? 0 : s.position.inMilliseconds;
-    try {
-      await widget.sidecar.send('PUT', '/media/$id/position', {
-        'position_ms': ms,
-        'finished': finished,
-      });
-    } catch (error) {
-      debugPrint('save position failed: $error');
-    }
-  }
-
   /// Back to the library once the position is saved, so the library shows it.
   Future<void> backToLibrary() async {
-    player.pause();
-    await savePosition();
+    await playback.pauseAndSave();
     if (mounted) await Navigator.of(context).maybePop();
   }
 
-  void answerResume(bool resume) {
-    if (resume) player.seek(resumeAt!);
-    setState(() => resumeAt = null);
-  }
-
-  Future<void> toggleFullscreen() async {
-    await (fullscreen
-        ? defaultExitNativeFullscreen()
-        : defaultEnterNativeFullscreen());
-    setState(() => fullscreen = !fullscreen);
-    wakeControls();
-  }
-
-  /// The mouse moved: show the control bar and, in fullscreen, hide it again in 3 s.
-  void wakeControls() {
-    hideControls?.cancel();
-    if (!controlsShown) setState(() => controlsShown = true);
-    if (!fullscreen) return;
-    hideControls = Timer(const Duration(seconds: 3), () {
-      if (mounted && fullscreen && !overControls) {
-        setState(() => controlsShown = false);
-      }
-    });
-  }
-
-  void stepFrame() => mpv.command(['frame-step']);
-
-  /// First press sets A, second sets B, third clears (same as mpv's `l`).
-  void cycleLoop() {
-    final pos = player.state.position;
-    final (a, b) = loop;
-    if (a == null) {
-      setLoop(pos, null);
-    } else if (b == null) {
-      pos < a ? setLoop(pos, a) : setLoop(a, pos);
-    } else {
-      setLoop(null, null);
-    }
-  }
+  void stepFrame() => unawaited(widget.player.stepFrame());
 
   /// [ and ]: move the cues by so many milliseconds — the delta, not the total.
   void shiftSubtitles(int ms) =>
       unawaited(sub.shiftOffset(ms, mediaId: mediaId));
 
   /// R / S: back to the start of the line being heard (or the last one), optionally at 0.75×.
-  void replayLine({bool slow = false}) {
-    final cues = sub.state.cues;
-    final offset = sub.state.offset;
-    final i = lastStarted(cues, player.state.position - offset);
-    if (i < 0) return;
-    final cue = cues[i];
-    slowReplay?.cancel();
-    if (slow) {
-      final rate = player.state.rate == .75 ? 1.0 : player.state.rate;
-      player.setRate(.75);
-      slowReplay = player.stream.position.listen((p) {
-        if (p >= cue.end + offset) {
-          player.setRate(rate);
-          slowReplay?.cancel();
-        }
-      });
-    }
-    player.seek(cue.start + offset);
-    player.play();
-  }
+  void replayLine({bool slow = false}) => playback.replayLine(
+    cues: sub.state.cues,
+    offset: sub.state.offset,
+    slow: slow,
+  );
 
   Future<void> openSettings() async {
-    player.pause();
+    await widget.player.pause();
+    if (!mounted) return;
     try {
-      if (mounted) await showProviderSettings(context, widget.sidecar);
+      await showProviderSettings(context, widget.sidecar);
     } catch (e) {
       debugPrint('settings: $e');
     }
   }
 
   Future<void> openVocabulary() async {
-    player.pause();
+    await widget.player.pause();
+    if (!mounted) return;
     await Navigator.of(context).pushNamed(Routes.vocabulary);
   }
 
   /// Another learner: the open file starts over for them (new deck, cards and languages).
   Future<void> switchProfile() async {
-    player.pause();
+    await widget.player.pause();
+    if (!mounted) return;
     final profiles = context.read<ProfilesCubit>();
     final before = profiles.state.activeId;
     final picked = await showProfilePicker(context);
     if (picked == null || picked.id == before || !mounted) return;
     feed.forgetCards(); // cards are written for a learner's languages and level
-    final path = this.path;
+    final path = playback.state.path;
     if (path != null) {
-      open(path);
+      open(_watching(path));
     } else {
       setState(() {});
     }
@@ -586,7 +368,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// Posts the card for [term] as used in [cue]: a word, picked words or a whole line.
   void postCard(Cue cue, String term) {
-    player.pause(); // ponytail: always pauses; a "pause on click" switch can join settings later
+    unawaited(widget.player.pause()); // pausing on click is always on for now
     feed.postCard(cue, term, sourceId: sub.state.sourceId);
   }
 
@@ -627,7 +409,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// C: one card for the whole line being heard (or the last one).
   void translateLine() {
     final cues = sub.state.cues;
-    final i = lastStarted(cues, player.state.position - sub.state.offset);
+    final i = lastStarted(cues, widget.player.positionNow - sub.state.offset);
     if (i >= 0) postCard(cues[i], cues[i].text.replaceAll('\n', ' '));
   }
 
@@ -640,7 +422,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// A question about [words] as they were heard in [line], and the ask box.
   void askAbout(String words, String line) {
-    player.pause();
+    unawaited(widget.player.pause());
     feed.askAbout(AskAbout(words: words, line: line));
   }
 
@@ -653,7 +435,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// The box only lets a question through when no answer is coming, so this is
   /// never called for one that would be dropped.
   void askQuestion(String question) {
-    player.pause();
+    unawaited(widget.player.pause());
     final about = feed.state.about;
     feed.askQuestion(question);
     final id = mediaId;
@@ -665,27 +447,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
     chat.ask(
       mediaId: id,
       sourceId: sub.state.sourceId,
-      position: player.state.position - sub.state.offset, // cue time, as on screen
+      position: widget.player.positionNow - sub.state.offset, // cue time, as on screen
       question: question,
       about: about,
     );
   }
 
-  void setLoop(Duration? a, Duration? b) {
-    String secs(Duration? d) => d == null ? 'no' : '${d.inMicroseconds / 1e6}';
-    mpv.setProperty('ab-loop-a', secs(a));
-    mpv.setProperty('ab-loop-b', secs(b));
-    setState(() => loop = (a, b));
-  }
-
-  void seekBy(Duration d) {
-    final to = player.state.position + d;
-    player.seek(to < Duration.zero ? Duration.zero : to);
-  }
-
   /// A: pause, open the panel, put the caret in the ask box.
   void ask() {
-    player.pause();
+    unawaited(widget.player.pause());
     feed.focusAskBox();
   }
 
@@ -704,7 +474,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       return true;
     }
     final repeat = e is KeyRepeatEvent;
-    if (prewatch) {
+    if (playback.state.prewatch) {
       final next = analysis?.unanswered.firstOrNull;
       final known = switch (key) {
         LogicalKeyboardKey.keyK || LogicalKeyboardKey.arrowRight => true,
@@ -716,21 +486,25 @@ class _PlayerScreenState extends State<PlayerScreen> {
       return true;
     }
     final VoidCallback? action = switch (key) {
-      LogicalKeyboardKey.arrowLeft => () => seekBy(const Duration(seconds: -5)),
-      LogicalKeyboardKey.arrowRight => () => seekBy(const Duration(seconds: 5)),
+      LogicalKeyboardKey.arrowLeft => () =>
+        unawaited(playback.seekBy(const Duration(seconds: -5))),
+      LogicalKeyboardKey.arrowRight => () =>
+        unawaited(playback.seekBy(const Duration(seconds: 5))),
       LogicalKeyboardKey.bracketLeft => () => shiftSubtitles(-100),
       LogicalKeyboardKey.bracketRight => () => shiftSubtitles(100),
       _ when repeat => null,
-      LogicalKeyboardKey.space => player.playOrPause,
+      LogicalKeyboardKey.space => () => unawaited(widget.player.playOrPause()),
       LogicalKeyboardKey.keyA => ask,
       LogicalKeyboardKey.keyT => feed.togglePanel,
-      LogicalKeyboardKey.keyF => toggleFullscreen,
+      LogicalKeyboardKey.keyF => () =>
+        unawaited(context.read<ControlsCubit>().toggleFullscreen()),
       LogicalKeyboardKey.keyR => replayLine,
       LogicalKeyboardKey.keyC => translateLine,
       LogicalKeyboardKey.keyS => () => replayLine(slow: true),
       LogicalKeyboardKey.keyB => sub.toggleBlur,
       LogicalKeyboardKey.keyL => sub.toggleNativeLine,
-      LogicalKeyboardKey.escape when fullscreen => toggleFullscreen,
+      LogicalKeyboardKey.escape => () =>
+        unawaited(context.read<ControlsCubit>().leaveFullscreen()),
       _ => null,
     };
     action?.call();
@@ -738,18 +512,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   Future<void> pick() async {
-    final file = await openFile(
-      acceptedTypeGroups: [
-        XTypeGroup(label: context.l10n.videoFiles, extensions: videoExtensions),
-        XTypeGroup(label: context.l10n.allFiles),
-      ],
-    );
-    if (file != null) open(file.path);
+    final picked = await widget.picker.pick((
+      videoFiles: context.l10n.videoFiles,
+      allFiles: context.l10n.allFiles,
+    ));
+    if (picked != null && mounted) open(_watching(picked));
   }
 
   @override
   Widget build(BuildContext context) {
     final learner = context.watch<ProfilesCubit>().state.active;
+    final session = context.watch<PlaybackCubit>().state;
+    final controls = context.watch<ControlsCubit>().state;
     final sub = context.watch<SubtitlesCubit>().state;
     final panel = context.watch<FeedCubit>().state;
     final status = subtitleStatusLine(context.l10n, sub.status);
@@ -766,379 +540,268 @@ class _PlayerScreenState extends State<PlayerScreen> {
       onSave: saveCard,
       onKnown: (lemma) => analysis?.setStatus(lemma, 'known'),
     );
-    return Scaffold(
-      body: MouseRegion(
-        onHover: (_) => wakeControls(),
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: path != null
-                  ? RotatedBox(
-                      quarterTurns: rotate ~/ 90,
-                      child: Video(
-                        controller: controller,
-                        controls: NoVideoControls,
-                        // The app draws its own clickable subtitles (P1-8).
-                        subtitleViewConfiguration:
-                            const SubtitleViewConfiguration(visible: false),
-                      ),
-                    )
-                  : Center(
-                      child: FilledButton(
-                        onPressed: pick,
-                        child: Text(context.l10n.openVideo),
+    return BlocListener<PlaybackCubit, PlaybackState>(
+      listenWhen: (before, after) => before.session != after.session,
+      listener: (_, state) {
+        final session = state.session;
+        if (session != null) onSession(session);
+      },
+      child: Scaffold(
+        body: MouseRegion(
+          onHover: (_) => context.read<ControlsCubit>().wake(),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: VideoStage(
+                  controller: widget.surface,
+                  rotate: session.session?.rotate ?? 0,
+                  opened: session.path != null,
+                  onPick: pick,
+                ),
+              ),
+              Positioned(
+                top: inset,
+                left: AppSize.layoutInset,
+                right: panel.panelOpen
+                    ? besidePanel
+                    : inset + AppSize.controlButton + AppScale.s14,
+                child: Row(
+                  children: [
+                    GlassPanel(
+                      radius: AppRadii.control,
+                      child: CtlButton(
+                        label: context.l10n.backToLibrary,
+                        onPressed: backToLibrary,
+                        child: const Icon(AppIcons.back),
                       ),
                     ),
-            ),
-            Positioned(
-              top: inset,
-              left: AppSize.layoutInset,
-              right: panel.panelOpen
-                  ? besidePanel
-                  : inset + AppSize.controlButton + AppScale.s14,
-              child: Row(
-                children: [
-                  GlassPanel(
+                    const SizedBox(width: AppScale.s8),
+                    GlassPanel(
+                      radius: AppRadii.control,
+                      child: CtlButton(
+                        label: context.l10n.settings,
+                        onPressed: openSettings,
+                        child: const Icon(
+                          AppIcons.tune,
+                          size: AppSize.controlIconSmall,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppScale.s8),
+                    GlassPanel(
+                      radius: AppRadii.control,
+                      child: CtlButton(
+                        label: context.l10n.vocabulary,
+                        onPressed: openVocabulary,
+                        child: const Icon(
+                          AppIcons.bookmarks,
+                          size: AppSize.controlIconSmall,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppScale.s8),
+                    GlassPanel(
+                      radius: AppRadii.control,
+                      child: CtlButton(
+                        label: context.l10n.profileLabel(learner.name),
+                        onPressed: switchProfile,
+                        child: ProfileAvatar(profile: learner),
+                      ),
+                    ),
+                    const SizedBox(width: AppScale.s14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            session.title.isEmpty
+                                ? context.l10n.noFileOpen
+                                : session.title,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.semiBold(
+                              size: AppFontSize.s20,
+                              color: ColorManager.white,
+                            ),
+                          ),
+                          if (status.isNotEmpty)
+                            Text(
+                              status,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.muted,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (session.resumeOffer case final offered?)
+                Positioned(
+                  left: AppSize.layoutInset,
+                  top: AppScale.s100,
+                  child: ResumePrompt(
+                    at: offered,
+                    onAnswer: (resume) =>
+                        unawaited(playback.answerResume(resume)),
+                  ),
+                ),
+              if (session.prewatch && session.path != null)
+                Positioned.fill(
+                  left: AppSize.layoutInset,
+                  right: besidePanel,
+                  child: Center(
+                    child: SingleChildScrollView(
+                      child: PreWatch(
+                        analysis: analysis,
+                        cues: sub.cues,
+                        onAnswer: answerQuiz,
+                        onStart: startWatching,
+                        onSettings: openSettings,
+                        speech: speech,
+                        whisperModel: session.preferences.whisperModel,
+                        onWhisperModel: playback.setWhisperModel,
+                      ),
+                    ),
+                  ),
+                ),
+              if (session.error case final error? when !session.errorDismissed)
+                Positioned.fill(
+                  right: besidePanel,
+                  child: Center(
+                    child: PlaybackErrorView(
+                      error: error,
+                      probe: session.probe,
+                      onOpenOther: pick,
+                      onDismiss: playback.dismissError,
+                    ),
+                  ),
+                ),
+              // Beside the panel, above the control bar: never covered.
+              Positioned(
+                left: AppSize.layoutInset,
+                right: besidePanel,
+                bottom: AppSize.subtitleBottom,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (panel.selected.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AppScale.s10),
+                        child: GlassPanel(
+                          radius: AppRadii.control,
+                          padding: const EdgeInsets.fromLTRB(
+                            AppScale.s6,
+                            AppScale.s2,
+                            AppScale.s2,
+                            AppScale.s2,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              TextButton.icon(
+                                onPressed: askAboutSelection,
+                                icon: const Icon(
+                                  AppIcons.chat,
+                                  size: AppScale.s18,
+                                ),
+                                label: Text(context.l10n.askAboutThis),
+                              ),
+                              TextButton.icon(
+                                onPressed: translateSelection,
+                                icon: const Icon(
+                                  AppIcons.translate,
+                                  size: AppScale.s18,
+                                ),
+                                label: Text(context.l10n.translateSelection),
+                              ),
+                              CtlButton(
+                                label: context.l10n.clearSelection,
+                                onPressed: feed.clearSelection,
+                                child: const Icon(
+                                  AppIcons.close,
+                                  size: AppScale.s18,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    if (!session.prewatch) // the pre-watch panel would sit on top of the lines
+                      SubtitleOverlay(
+                        player: widget.player,
+                        selected: panel.selected.keys.toSet(),
+                        onWord: onWord,
+                      ),
+                  ],
+                ),
+              ),
+              Positioned(
+                left: AppSize.layoutInset,
+                right: besidePanel,
+                bottom: AppSize.layoutInset,
+                child: MouseRegion(
+                  onEnter: (_) => context.read<ControlsCubit>().over(true),
+                  onExit: (_) => context.read<ControlsCubit>().over(false),
+                  child: AnimatedOpacity(
+                    opacity: controls.visible ? 1 : 0,
+                    duration: AppMotion.quick,
+                    child: IgnorePointer(
+                      ignoring: !controls.visible,
+                      child: ControlBar(
+                        player: widget.player,
+                        loop: controls.loop,
+                        fullscreen: controls.fullscreen,
+                        onAbLoop: context.read<ControlsCubit>().cycleLoop,
+                        onFrameStep: stepFrame,
+                        onFullscreen: () => unawaited(
+                          context.read<ControlsCubit>().toggleFullscreen(),
+                        ),
+                        sources: sub.sources,
+                        source: sub.source,
+                        onSource: selectSource,
+                        onLoadFile: loadSubtitleFile,
+                        onSpeech: speech == null || speech!.running
+                            ? null
+                            : () => speech!.start(),
+                        nativeSource: sub.nativeSource,
+                        onNative: selectNative,
+                        blur: sub.blur,
+                        onBlur: context.read<SubtitlesCubit>().toggleBlur,
+                        onReplay: replayLine,
+                        onReplaySlow: () => replayLine(slow: true),
+                        onTranslateLine: translateLine,
+                        markers: markers,
+                        pauseOnUnknown: session.preferences.pauseOnUnknown,
+                        onPauseOnUnknown: playback.togglePauseOnUnknown,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              if (!panel.panelOpen)
+                Positioned(
+                  top: inset,
+                  right: inset,
+                  child: GlassPanel(
                     radius: AppRadii.control,
                     child: CtlButton(
-                      label: context.l10n.backToLibrary,
-                      onPressed: backToLibrary,
+                      label: context.l10n.showPanel,
+                      onPressed: feed.togglePanel,
                       child: const Icon(AppIcons.back),
                     ),
                   ),
-                  const SizedBox(width: AppScale.s8),
-                  GlassPanel(
-                    radius: AppRadii.control,
-                    child: CtlButton(
-                      label: context.l10n.settings,
-                      onPressed: openSettings,
-                      child: const Icon(
-                        AppIcons.tune,
-                        size: AppSize.controlIconSmall,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: AppScale.s8),
-                  GlassPanel(
-                    radius: AppRadii.control,
-                    child: CtlButton(
-                      label: context.l10n.vocabulary,
-                      onPressed: openVocabulary,
-                      child: const Icon(
-                        AppIcons.bookmarks,
-                        size: AppSize.controlIconSmall,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: AppScale.s8),
-                  GlassPanel(
-                    radius: AppRadii.control,
-                    child: CtlButton(
-                      label: context.l10n.profileLabel(learner.name),
-                      onPressed: switchProfile,
-                      child: ProfileAvatar(profile: learner),
-                    ),
-                  ),
-                  const SizedBox(width: AppScale.s14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          path?.split(RegExp(r'[/\\]')).last ??
-                              context.l10n.noFileOpen,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.semiBold(
-                            size: AppFontSize.s20,
-                            color: ColorManager.white,
-                          ),
-                        ),
-                        if (status.isNotEmpty)
-                          Text(
-                            status,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyles.muted,
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (resumeAt != null)
-              Positioned(
-                left: AppSize.layoutInset,
-                top: AppScale.s100,
-                child: GlassPanel(
-                  radius: AppRadii.control,
-                  padding: const EdgeInsets.fromLTRB(
-                    AppScale.s18,
-                    AppScale.s4,
-                    AppScale.s4,
-                    AppScale.s4,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(context.l10n.resumeQuestion(clock(resumeAt!))),
-                      const SizedBox(width: AppScale.s8),
-                      TextButton(
-                        onPressed: () => answerResume(true),
-                        child: Text(context.l10n.resume),
-                      ),
-                      CtlButton(
-                        label: context.l10n.startOver,
-                        onPressed: () => answerResume(false),
-                        child: const Icon(AppIcons.close, size: AppScale.s18),
-                      ),
-                    ],
-                  ),
                 ),
-              ),
-            if (prewatch && path != null)
-              Positioned.fill(
-                left: AppSize.layoutInset,
-                right: besidePanel,
-                child: Center(
-                  child: SingleChildScrollView(
-                    child: PreWatch(
-                      analysis: analysis,
-                      cues: sub.cues,
-                      onAnswer: answerQuiz,
-                      onStart: startWatching,
-                      onSettings: openSettings,
-                      speech: speech,
-                      whisperModel: whisperModel,
-                      onWhisperModel: setWhisperModel,
-                    ),
-                  ),
+              if (panel.panelOpen)
+                Positioned(
+                  top: inset,
+                  right: inset,
+                  bottom: inset,
+                  width: AppSize.panelWidth,
+                  child: FeedPanel(actions: feedActions, onAsk: askQuestion),
                 ),
-              ),
-            if (playError != null && !errorDismissed)
-              Positioned.fill(
-                right: besidePanel,
-                child: Center(
-                  child: PlaybackError(
-                    message: playError!,
-                    probe: probe,
-                    onOpenOther: pick,
-                    onDismiss: () => setState(() => errorDismissed = true),
-                  ),
-                ),
-              ),
-            // Beside the panel, above the control bar: never covered.
-            Positioned(
-              left: AppSize.layoutInset,
-              right: besidePanel,
-              bottom: AppSize.subtitleBottom,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (panel.selected.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: AppScale.s10),
-                      child: GlassPanel(
-                        radius: AppRadii.control,
-                        padding: const EdgeInsets.fromLTRB(
-                          AppScale.s6,
-                          AppScale.s2,
-                          AppScale.s2,
-                          AppScale.s2,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            TextButton.icon(
-                              onPressed: askAboutSelection,
-                              icon: const Icon(
-                                AppIcons.chat,
-                                size: AppScale.s18,
-                              ),
-                              label: Text(context.l10n.askAboutThis),
-                            ),
-                            TextButton.icon(
-                              onPressed: translateSelection,
-                              icon: const Icon(
-                                AppIcons.translate,
-                                size: AppScale.s18,
-                              ),
-                              label: Text(context.l10n.translateSelection),
-                            ),
-                            CtlButton(
-                              label: context.l10n.clearSelection,
-                              onPressed: feed.clearSelection,
-                              child: const Icon(
-                                AppIcons.close,
-                                size: AppScale.s18,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  if (!prewatch) // the pre-watch panel would sit on top of the lines
-                    SubtitleOverlay(
-                      player: player,
-                      selected: panel.selected.keys.toSet(),
-                      onWord: onWord,
-                    ),
-                ],
-              ),
-            ),
-            Positioned(
-              left: AppSize.layoutInset,
-              right: besidePanel,
-              bottom: AppSize.layoutInset,
-              child: MouseRegion(
-                onEnter: (_) => overControls = true,
-                onExit: (_) {
-                  overControls = false;
-                  wakeControls();
-                },
-                child: AnimatedOpacity(
-                  opacity: controlsShown ? 1 : 0,
-                  duration: AppMotion.quick,
-                  child: IgnorePointer(
-                    ignoring: !controlsShown,
-                    child: ControlBar(
-                      player: player,
-                      loop: loop,
-                      fullscreen: fullscreen,
-                      onAbLoop: cycleLoop,
-                      onFrameStep: stepFrame,
-                      onFullscreen: toggleFullscreen,
-                      sources: sub.sources,
-                      source: sub.source,
-                      onSource: selectSource,
-                      onLoadFile: loadSubtitleFile,
-                      onSpeech: speech == null || speech!.running
-                          ? null
-                          : () => speech!.start(),
-                      nativeSource: sub.nativeSource,
-                      onNative: selectNative,
-                      blur: sub.blur,
-                      onBlur: context.read<SubtitlesCubit>().toggleBlur,
-                      onReplay: replayLine,
-                      onReplaySlow: () => replayLine(slow: true),
-                      onTranslateLine: translateLine,
-                      markers: markers,
-                      pauseOnUnknown: pauseOnUnknown,
-                      onPauseOnUnknown: togglePauseOnUnknown,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            if (!panel.panelOpen)
-              Positioned(
-                top: inset,
-                right: inset,
-                child: GlassPanel(
-                  radius: AppRadii.control,
-                  child: CtlButton(
-                    label: context.l10n.showPanel,
-                    onPressed: feed.togglePanel,
-                    child: const Icon(AppIcons.back),
-                  ),
-                ),
-              ),
-            if (panel.panelOpen)
-              Positioned(
-                top: inset,
-                right: inset,
-                bottom: inset,
-                width: AppSize.panelWidth,
-                child: FeedPanel(actions: feedActions, onAsk: askQuestion),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// libmpv's error plus what ffprobe can tell about the file (container, codecs, sizes).
-class PlaybackError extends StatelessWidget {
-  const PlaybackError({
-    super.key,
-    required this.message,
-    required this.probe,
-    required this.onOpenOther,
-    required this.onDismiss,
-  });
-
-  final String message;
-  final MediaProbe? probe;
-  final VoidCallback onOpenOther;
-  final VoidCallback onDismiss;
-
-  /// An ffprobe error can be long; show four lines and ellipsis the rest.
-  static const _errorMaxLines = 4;  static String _stream(AppLocalizations l10n, ProbeStream s) {
-    final w = s.width, h = s.height, ch = s.channels;
-    return [
-      '#${s.index} ${s.type}',
-      [s.codec, if (s.profile != null) '(${s.profile})'].join(' '),
-      if (w != null && h != null) '$w×$h',
-      s.pixelFormat,
-      if (ch != null) l10n.channelsShort(ch),
-      s.language,
-    ].whereType<String>().join(' · ');
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    const muted = AppTextStyles.muted;
-    final p = probe;
-    final streams = p?.streams;
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: AppSize.dialogMaxWidth),
-      child: GlassPanel(
-        padding: const EdgeInsets.all(AppScale.s24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              context.l10n.cantPlayFile,
-              style: AppTextStyles.semiBold(size: AppFontSize.s20),
-            ),
-            const SizedBox(height: AppScale.s6),
-            Text(message, style: muted),
-            const SizedBox(height: AppScale.s16),
-            if (p == null)
-              Text(context.l10n.readingFile, style: muted)
-            else ...[
-              if (p.container case final container?)
-                Text(context.l10n.containerLabel(container)),
-              for (final s in streams ?? const [])
-                Text(_stream(context.l10n, s)),
-              if (p.error != null) ...[
-                const SizedBox(height: AppScale.s8),
-                Text(
-                  context.l10n.ffprobeLabel(p.error!),
-                  style: muted,
-                  maxLines: _errorMaxLines,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
             ],
-            const SizedBox(height: AppScale.s20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: onDismiss,
-                  child: Text(context.l10n.keepWatching),
-                ),
-                const SizedBox(width: AppScale.s8),
-                FilledButton(
-                  onPressed: onOpenOther,
-                  child: Text(context.l10n.openAnotherFile),
-                ),
-              ],
-            ),
-          ],
+          ),
         ),
       ),
     );
