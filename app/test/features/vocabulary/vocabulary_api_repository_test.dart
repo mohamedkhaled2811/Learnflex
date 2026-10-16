@@ -54,6 +54,23 @@ void main() {
             as String;
     expect(path, contains('sort=newest'));
     expect(path, isNot(contains('q=')));
+    expect(path, isNot(contains('since=')));
+  });
+
+  test('the since filter is measured from now, in whole seconds', () async {
+    when(() => sidecar.send(any(), any()))
+        .thenAnswer((_) async => {'entries': <dynamic>[], 'total': 0});
+
+    await VocabularyApiRepository(
+      sidecar,
+      now: () => DateTime.utc(2026, 10, 16, 12),
+    ).search(const VocabularyFilter(sinceDays: 7), limit: 50, offset: 0);
+
+    final path =
+        verify(() => sidecar.send('GET', captureAny())).captured.single
+            as String;
+    // 2026-10-09T12:00:00Z: seven days before the clock reads.
+    expect(path, contains('since=1791547200'));
   });
 
   test('a sidecar error arrives as a Failure the cubit can read', () async {

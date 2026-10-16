@@ -8,8 +8,7 @@ import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/format/clock.dart';
 import 'package:learnflex/core/strings/l10n.dart';
-
-import 'subtitles.dart';
+import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
 
 /// A word card in the panel: loading, failed, or the card from the card pass.
 /// Native-language fields (translation, meaning, explanation) are right to left.

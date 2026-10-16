@@ -1,0 +1,103 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:learnflex/core/strings/l10n.dart';
+import 'package:learnflex/features/subtitles/presentation/cubit/subtitles_state.dart';
+import 'package:learnflex/features/subtitles/presentation/subtitle_labels.dart';
+
+void main() {
+  late AppLocalizations en;
+  late AppLocalizations ar;
+
+  setUpAll(() async {
+    en = await AppLocalizations.delegate.load(const Locale('en'));
+    ar = await AppLocalizations.delegate.load(const Locale('ar'));
+  });
+
+  test('nothing to say is no line at all', () {
+    expect(subtitleStatusLine(en, null), '');
+  });
+
+  test('a load in flight says it is loading', () {
+    expect(
+      subtitleStatusLine(en, const SubtitleLoading()),
+      'Loading subtitles…',
+    );
+  });
+
+  test('a loaded source counts its lines', () {
+    expect(
+      subtitleStatusLine(en, const SubtitleLinesLoaded(1)),
+      '1 subtitle line',
+    );
+    expect(
+      subtitleStatusLine(en, const SubtitleLinesLoaded(12)),
+      '12 subtitle lines',
+    );
+  });
+
+  test('an empty source says so', () {
+    expect(
+      subtitleStatusLine(en, const SubtitleEmpty()),
+      'No subtitle lines in this source',
+    );
+  });
+
+  test('a failure shows the message, not the type', () {
+    expect(
+      subtitleStatusLine(en, const SubtitleLoadFailed('boom')),
+      "Couldn't load subtitles: boom",
+    );
+  });
+
+  test('a shift reads the new total, with a sign only when it is not zero', () {
+    expect(
+      subtitleStatusLine(
+        en,
+        const SubtitleShifted(Duration(milliseconds: 100)),
+      ),
+      'Subtitle offset +100 ms',
+    );
+    expect(
+      subtitleStatusLine(en, const SubtitleShifted(Duration.zero)),
+      'Subtitle offset 0 ms',
+    );
+    expect(
+      subtitleStatusLine(
+        en,
+        const SubtitleShifted(Duration(milliseconds: -150)),
+      ),
+      'Subtitle offset -150 ms',
+    );
+  });
+
+  test('a running transcription shows its own line as it stands', () {
+    expect(
+      subtitleStatusLine(
+        en,
+        const SubtitleSpeechRunning('Recognizing speech… 34%'),
+      ),
+      'Recognizing speech… 34%',
+    );
+  });
+
+  test('a stopped transcription says why', () {
+    expect(
+      subtitleStatusLine(en, const SubtitleSpeechFailed('no model')),
+      'Speech recognition: no model',
+    );
+  });
+
+  test('every line that has something to say has an Arabic wording too', () {
+    for (final status in <SubtitleStatus>[
+      const SubtitleLoading(),
+      const SubtitleLinesLoaded(3),
+      const SubtitleEmpty(),
+      const SubtitleLoadFailed('boom'),
+      const SubtitleShifted(Duration(milliseconds: 100)),
+      const SubtitleSpeechRunning('Recognizing speech… 34%'),
+      const SubtitleSpeechFailed('no model'),
+    ]) {
+      expect(subtitleStatusLine(ar, status), isNotEmpty, reason: '$status');
+    }
+  });
+}

@@ -1,21 +1,66 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/design/blur_manager.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
+import 'package:learnflex/core/strings/languages_manager.dart';
+import 'package:learnflex/core/utils/text_direction.dart';
+import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
+import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
+import 'package:learnflex/features/subtitles/domain/entities/subtitle_token.dart';
+import 'package:learnflex/features/subtitles/domain/entities/word_ref.dart';
+import 'package:learnflex/features/subtitles/presentation/cubit/subtitles_cubit.dart';
+import 'package:learnflex/features/subtitles/presentation/cubit/subtitles_state.dart';
+import 'package:learnflex/features/subtitles/presentation/widgets/subtitle_word.dart';
 import 'package:media_kit/media_kit.dart';
 
-import 'subtitles.dart';
-
 /// The subtitle line(s) on screen, drawn by the app so every word is clickable.
-/// Rebuilds only when the set of lines on screen changes, not on every position tick.
-class SubtitleOverlay extends StatefulWidget {
+///
+/// Which cues are on it comes from [SubtitlesState]; the position does not. The
+/// layer below listens to the player's own position stream and rebuilds only
+/// when the set of lines changes, so a position tick costs nothing.
+class SubtitleOverlay extends StatelessWidget {
   const SubtitleOverlay({
     super.key,
+    required this.player,
+    required this.selected,
+    required this.onWord,
+  });
+
+  final Player player;
+
+  /// Words picked with shift+click.
+  final Set<WordRef> selected;
+  final void Function(Cue cue, String word, int line, int token) onWord;
+
+  @override
+  Widget build(
+    BuildContext context,
+  ) => BlocBuilder<SubtitlesCubit, SubtitlesState>(
+    builder: (context, state) => _SubtitleLayer(
+      player: player,
+      cues: state.cues,
+      native: state.showNative ? state.nativeCues : const [],
+      // The second line is in the learner's own language, so that is what its
+      // direction follows: a subtitle source is very often untagged.
+      nativeRtl: Languages.isRtl(
+        context.watch<ProfilesCubit>().state.active.nativeLang,
+      ),
+      offset: state.offset,
+      blur: state.blur,
+      selected: selected,
+      onWord: onWord,
+    ),
+  );
+}
+
+class _SubtitleLayer extends StatefulWidget {
+  const _SubtitleLayer({
     required this.player,
     required this.cues,
     required this.native,
@@ -29,25 +74,24 @@ class SubtitleOverlay extends StatefulWidget {
   final Player player;
   final List<Cue> cues;
 
-  /// Second line in the native language; empty when off or missing.
+  /// The second line, in the learner's own language; empty when off or missing.
   final List<Cue> native;
   final bool nativeRtl;
 
   /// Shown at cue time + offset; the cue times themselves never change.
   final Duration offset;
 
-  /// Listening practice: text stays blurred until the pointer is over it.
+  /// Listening practice: the text stays blurred until the pointer is over it.
   final bool blur;
 
-  /// Words picked with shift+click, as `cue:line:token` (see [wordKey]).
-  final Set<String> selected;
+  final Set<WordRef> selected;
   final void Function(Cue cue, String word, int line, int token) onWord;
 
   @override
-  State<SubtitleOverlay> createState() => _SubtitleOverlayState();
+  State<_SubtitleLayer> createState() => _SubtitleLayerState();
 }
 
-class _SubtitleOverlayState extends State<SubtitleOverlay> {
+class _SubtitleLayerState extends State<_SubtitleLayer> {
   late final StreamSubscription<Duration> ticks;
   List<Cue> shown = [];
   List<Cue> shownNative = [];
@@ -61,8 +105,10 @@ class _SubtitleOverlayState extends State<SubtitleOverlay> {
   }
 
   @override
-  void didUpdateWidget(SubtitleOverlay old) {
+  void didUpdateWidget(_SubtitleLayer old) {
     super.didUpdateWidget(old);
+    // A new cue list or a shifted offset takes effect at once, rather than
+    // waiting for the next position tick.
     update(widget.player.state.position);
   }
 
@@ -105,10 +151,13 @@ class _SubtitleOverlayState extends State<SubtitleOverlay> {
               children: [
                 for (final (i, t) in tokenize(line).indexed)
                   t.word
-                      ? _Word(
-                          t.text,
-                          widget.selected.contains(wordKey(cue, l, i)),
-                          () => widget.onWord(cue, t.text, l, i),
+                      ? SubtitleWord(
+                          text: t.text,
+                          style: _main,
+                          selected: widget.selected.contains(
+                            WordRef(cue.index, l, i),
+                          ),
+                          onTap: () => widget.onWord(cue, t.text, l, i),
                         )
                       : Text(t.text, style: _main),
               ],
@@ -125,10 +174,7 @@ class _SubtitleOverlayState extends State<SubtitleOverlay> {
       ],
     );
     if (widget.blur && !hover) {
-      text = ImageFiltered(
-        imageFilter: AppBlur.subtitle,
-        child: text,
-      );
+      text = ImageFiltered(imageFilter: AppBlur.subtitle, child: text);
     }
     return MouseRegion(
       onEnter: (_) => setState(() => hover = true),
@@ -159,40 +205,3 @@ final _native = AppTextStyles.arabic.copyWith(
   height: AppLineHeight.base,
   color: ColorManager.translation,
 );
-
-String wordKey(Cue cue, int line, int token) => '${cue.index}:$line:$token';
-
-class _Word extends StatefulWidget {
-  const _Word(this.text, this.selected, this.onTap);
-
-  final String text;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  State<_Word> createState() => _WordState();
-}
-
-class _WordState extends State<_Word> {
-  bool hover = false;
-
-  @override
-  Widget build(BuildContext context) => MouseRegion(
-    cursor: SystemMouseCursors.click,
-    onEnter: (_) => setState(() => hover = true),
-    onExit: (_) => setState(() => hover = false),
-    child: GestureDetector(
-      onTap: widget.onTap,
-      child: Text(
-        widget.text,
-        style: widget.selected
-            ? _main.copyWith(
-                backgroundColor: ColorManager.accent.withValues(alpha: .55),
-              )
-            : hover
-            ? _main.copyWith(color: ColorManager.accentSoft)
-            : _main,
-      ),
-    ),
-  );
-}

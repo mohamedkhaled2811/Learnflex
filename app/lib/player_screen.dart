@@ -30,6 +30,13 @@ import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
 import 'package:learnflex/features/profiles/presentation/profile_picker.dart';
 import 'package:learnflex/features/profiles/presentation/widgets/profile_avatar.dart';
+import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
+import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dart';
+import 'package:learnflex/features/subtitles/domain/entities/word_ref.dart';
+import 'package:learnflex/features/subtitles/domain/repositories/subtitle_repository.dart';
+import 'package:learnflex/features/subtitles/presentation/cubit/subtitles_cubit.dart';
+import 'package:learnflex/features/subtitles/presentation/subtitle_labels.dart';
+import 'package:learnflex/features/subtitles/presentation/widgets/subtitle_overlay.dart';
 import 'package:learnflex/features/vocabulary/domain/repositories/vocabulary_repository.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
@@ -41,11 +48,9 @@ import 'core/sidecar/sidecar_client.dart';
 import 'feed.dart';
 import 'glass.dart';
 import 'markers.dart';
-import 'overlay.dart';
 import 'prewatch.dart';
 import 'settings_screen.dart';
 import 'speech.dart';
-import 'subtitles.dart';
 
 const videoExtensions = [
   'mkv',
@@ -105,25 +110,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Timer? hideControls;
   bool panelOpen = true;
   (Duration?, Duration?) loop = (null, null);
-  List<SubSource> sources = [];
-  SubSource? source;
-  List<Cue> cues = [];
-  String? subtitleStatus; // "Loading subtitles…", a count, or why it failed
-  SubSource? nativeSource; // optional second line in the native language
-  List<Cue> nativeCues = [];
-  bool showNative = true;
-  bool blur = false;
-  Duration offset = Duration.zero;
-  int? sourceId; // the loaded subtitle source; cards refer to its lines
   final feed = <FeedItem>[];
   final feedScroll = ScrollController();
   final askText = TextEditingController();
   String?
   askAbout; // what the next question is about (selected words or a card)
   bool chatting = false;
-  // Shift+click picks words for "Ask about this", keyed like the overlay's wordKey.
-  final selectedWords =
-      <String, ({Cue cue, int line, int token, String word})>{};
+  // Shift+click picks words for "Ask about this", keyed by where each one sits.
+  final selectedWords = <WordRef, ({Cue cue, String word})>{};
   final cardCache = <String, Map<String, dynamic>>{}; // '$sourceId:$cue:$word'
   StreamSubscription<Duration>? slowReplay;
   final askFocus = FocusNode();
@@ -155,6 +149,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
   late bool? startResume = widget.resume;
 
   NativePlayer get mpv => player.platform as NativePlayer;
+
+  /// The subtitles of the open file: the sources, the cues of each line, the
+  /// shift, and what the status line says.
+  SubtitlesCubit get sub => context.read<SubtitlesCubit>();
 
   @override
   void initState() {
@@ -223,6 +221,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     speech?.dispose();
     player.open(Media(path), play: false); // the pre-watch screen comes first
     setLoop(null, null); // mpv keeps ab-loop across files
+    sub.clear();
     setState(() {
       this.path = path;
       analysis = null;
@@ -231,14 +230,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
       lastCue = -1;
       postedCards.clear();
       postedOccurrences.clear();
-      sources = [];
-      source = null;
-      cues = [];
-      subtitleStatus = null;
-      nativeSource = null;
-      nativeCues = [];
-      offset = Duration.zero;
-      sourceId = null;
       feed.clear();
       askAbout = null;
       selectedWords.clear();
@@ -269,22 +260,27 @@ class _PlayerScreenState extends State<PlayerScreen> {
         if (saved > const Duration(seconds: 5) && start == null) {
           resumeAt = saved;
         }
-        sources = (media['subtitle_sources'] as List).cast<SubSource>();
-        offset = Duration(milliseconds: media['subtitle_offset_ms'] as int);
         rotate = media['rotate'] as int;
       });
       if (start == true && saved > const Duration(seconds: 5)) {
         await seekWhenLoaded(saved);
       }
       if (start != null && !prewatch && mounted) player.play();
-      final pick = defaultSource(sources, learner.targetLang);
-      if (pick != null) selectSource(pick);
-      final second = defaultSource(
-        sources.where((x) => !sameSource(x, pick)).toList(),
-        learner.nativeLang,
-        untaggedCounts: false,
+      final sources = [
+        for (final j in media['subtitle_sources'] as List? ?? const [])
+          SubtitleSource.fromJson(j as Map<String, dynamic>),
+      ];
+      unawaited(
+        followAnalysis(
+          sub.sourcesLoaded(
+            sources,
+            offset: Duration(milliseconds: media['subtitle_offset_ms'] as int),
+            targetLang: learner.targetLang,
+            nativeLang: learner.nativeLang,
+            mediaId: mediaId,
+          ),
+        ),
       );
-      if (second != null) selectNative(second);
     } catch (e) {
       debugPrint('media/open failed: $e');
     }
@@ -298,66 +294,30 @@ class _PlayerScreenState extends State<PlayerScreen> {
     await player.seek(to);
   }
 
-  Future<(int, List<Cue>)> fetchCues(SubSource s) async {
-    final sidecar = widget.sidecar;
-    final res = await sidecar.send('POST', '/subtitles/load', {
-      'media_id': mediaId,
-      for (final k in ['kind', 'locator', 'codec', 'lang']) k: s[k],
-    });
-    return (
-      res['source_id'] as int,
-      [for (final c in res['cues'] as List) Cue.fromJson(c)],
-    );
+  /// Throws away the analysis of the source that is no longer on screen: its
+  /// quiz, its cards and its timeline markers all belong to one source.
+  void closeAnalysis() {
+    final a = analysis;
+    if (a == null) return;
+    a.close();
+    setState(() => analysis = null);
   }
 
-  Future<void> selectNative(SubSource? s) async {
-    final path = this.path;
-    setState(() {
-      nativeSource = s;
-      nativeCues = [];
-    });
-    if (s == null || mediaId == null) return;
-    try {
-      final (_, loaded) = await fetchCues(s);
-      if (mounted && this.path == path && sameSource(nativeSource, s)) {
-        setState(() => nativeCues = loaded);
-      }
-    } catch (e) {
-      debugPrint('native subtitles failed: $e');
-    }
+  /// Keeps the pre-watch analysis with the main line: what it throws away now,
+  /// and what it starts when the cues arrive. [pending] answers null when
+  /// nothing was loaded or the reply was stale, and then nothing is started.
+  Future<void> followAnalysis(Future<LoadedCues?> pending) async {
+    closeAnalysis();
+    final loaded = await pending;
+    if (!mounted || loaded == null || loaded.cues.isEmpty) return;
+    startAnalysis(loaded.sourceId);
   }
 
-  Future<void> selectSource(SubSource? s) async {
-    final path = this.path;
-    analysis?.close();
-    setState(() {
-      analysis = null;
-      source = s;
-      cues = [];
-      subtitleStatus = s == null ? null : context.l10n.loadingSubtitles;
-    });
-    if (s == null || mediaId == null) return;
-    try {
-      final (id, loaded) = await fetchCues(s);
-      if (!mounted || this.path != path || !sameSource(source, s)) return;
-      setState(() {
-        sourceId = id;
-        cues = loaded;
-        subtitleStatus = loaded.isEmpty
-            ? context.l10n.noSubtitleLines
-            : context.l10n.subtitleLines(loaded.length);
-      });
-      if (loaded.isNotEmpty) startAnalysis(id);
-    } catch (e) {
-      if (mounted && this.path == path && sameSource(source, s)) {
-        setState(() => subtitleStatus = context.l10n.couldntLoadSubtitles(e));
-      }
-    }
-  }
-
-  Future<void> startAnalysis(int sourceId) async {
+  /// Analyses the cues that have just arrived, unless they are stale by the time
+  /// this runs — another source chosen, or the file closed.
+  void startAnalysis(int sourceId) {
+    if (sub.state.sourceId != sourceId) return;
     final a = Analysis(widget.sidecar, sourceId);
-    if (!mounted || this.sourceId != sourceId) return a.close();
     a.addListener(() {
       if (mounted) setState(() {});
     });
@@ -373,6 +333,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   List<Marker> get markers {
     final a = analysis;
     if (a == null) return const [];
+    final offset = sub.state.offset;
     return [
       for (final c in a.shown)
         for (final o in c['occurrences'] as List)
@@ -386,7 +347,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// Notices playback entering a line and posts the cards of its unknown words.
   void onPosition(Duration p) {
-    final t = p - offset;
+    final cues = sub.state.cues;
+    final t = p - sub.state.offset;
     final i = lastStarted(cues, t);
     if (i == lastCue) return;
     lastCue = i;
@@ -419,22 +381,20 @@ class _PlayerScreenState extends State<PlayerScreen> {
     });
   }
 
-  /// New speech-recognition subtitles: list them and load them (which starts the analysis).
-  void onSpeechDone(SubSource s) {
-    if (!sources.any((x) => sameSource(x, s))) {
-      setState(() => sources = [...sources, s]);
-    }
-    selectSource(s);
-  }
+  /// New speech-recognition subtitles: load them as the main line, which also
+  /// lists them in the tracks menu.
+  void onSpeechDone(SubtitleSource s) =>
+      unawaited(followAnalysis(sub.selectSource(s, mediaId: mediaId)));
 
   void onSpeechProgress() {
     final s = speech;
     if (!mounted || s == null) return;
-    setState(() {
-      if (s.running) subtitleStatus = s.label;
-      final error = s.error;
-      if (error != null) subtitleStatus = context.l10n.speechError(error);
-    });
+    final error = s.error;
+    if (error != null) {
+      sub.speechFailed(error);
+    } else if (s.running) {
+      sub.speechRunning(s.label);
+    }
   }
 
   void setWhisperModel(String size) {
@@ -468,10 +428,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   void replayCue(Cue cue) {
-    player.seek(cue.start + offset);
+    player.seek(cue.start + sub.state.offset);
     player.play();
   }
 
+  /// Answer a quiz card: true for "I know this", false for "I don't".
   void answerQuiz(Map<String, dynamic> card, bool known) =>
       analysis?.setStatus(card['lemma'] as String, known ? 'known' : 'unknown');
 
@@ -483,30 +444,22 @@ class _PlayerScreenState extends State<PlayerScreen> {
     player.play();
   }
 
-  Future<void> loadSubtitleFile() async {
-    final file = await openFile(
-      acceptedTypeGroups: [
-        XTypeGroup(
-          label: context.l10n.subtitles,
-          extensions: const ['srt', 'vtt', 'ass', 'ssa', 'sub'],
-        ),
-        XTypeGroup(label: context.l10n.allFiles),
-      ],
-    );
-    if (file == null) return;
-    final s = <String, dynamic>{
-      'kind': 'external',
-      'locator': file.path,
-      'lang': null,
-      'codec': file.name.split('.').last.toLowerCase(),
-      'title': file.name,
-      'image': false,
-    };
-    if (!sources.any((x) => sameSource(x, s))) {
-      setState(() => sources = [...sources, s]);
-    }
-    selectSource(s);
-  }
+  /// Asks the OS for a subtitle file and loads it. Cancelling changes nothing.
+  Future<void> loadSubtitleFile() => followAnalysis(
+    sub.loadExternalSubtitleFile((
+      subtitles: context.l10n.subtitles,
+      allFiles: context.l10n.allFiles,
+    ), mediaId: mediaId),
+  );
+
+  /// The tracks menu's main line, or null for none at all.
+  Future<void> selectSource(SubtitleSource? s) =>
+      followAnalysis(sub.selectSource(s, mediaId: mediaId));
+
+  /// The tracks menu's second line, which never touches the status line and
+  /// never starts an analysis.
+  void selectNative(SubtitleSource? s) =>
+      unawaited(sub.selectNative(s, mediaId: mediaId));
 
   Future<void> onPlayError(String text) async {
     final path = this.path;
@@ -586,24 +539,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
-  void shiftSubtitles(int ms) {
-    setState(() {
-      offset += Duration(milliseconds: ms);
-      final v = offset.inMilliseconds;
-      subtitleStatus = context.l10n.subtitleOffset('${v > 0 ? '+' : ''}$v');
-    });
-    final id = mediaId;
-    if (id == null) return;
-    _reportSidecarFailure(
-      widget.sidecar.send('PUT', '/media/$id/offset', {
-        'offset_ms': offset.inMilliseconds,
-      }),
-      'save offset failed',
-    );
-  }
+  /// [ and ]: move the cues by so many milliseconds — the delta, not the total.
+  void shiftSubtitles(int ms) =>
+      unawaited(sub.shiftOffset(ms, mediaId: mediaId));
 
   /// R / S: back to the start of the line being heard (or the last one), optionally at 0.75×.
   void replayLine({bool slow = false}) {
+    final cues = sub.state.cues;
+    final offset = sub.state.offset;
     final i = lastStarted(cues, player.state.position - offset);
     if (i < 0) return;
     final cue = cues[i];
@@ -671,10 +614,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// Shift+click: add the word to or remove it from the "Ask about this" selection.
   Future<void> onWord(Cue cue, String word, int line, int token) async {
     if (HardwareKeyboard.instance.isShiftPressed) {
-      final key = wordKey(cue, line, token);
+      final ref = WordRef(cue.index, line, token);
       setState(() {
-        if (selectedWords.remove(key) == null) {
-          selectedWords[key] = (cue: cue, line: line, token: token, word: word);
+        if (selectedWords.remove(ref) == null) {
+          selectedWords[ref] = (cue: cue, word: word);
         }
       });
       return;
@@ -685,7 +628,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// Posts the card for [term] as used in [cue]: a word, picked words or a whole line.
   void postCard(Cue cue, String term) {
     player.pause(); // ponytail: always pauses; a "pause on click" switch can join settings later
-    final id = sourceId;
+    final id = sub.state.sourceId;
     final key = '$id:${cue.index}:${term.toLowerCase()}';
     final item = CardItem(cue, term, card: cardCache[key]);
     changeFeed(() {
@@ -714,7 +657,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// The flag goes on the card itself, which deck cards and the card cache share,
   /// so every place showing this card says Saved; the sidecar sends it on cards too.
   Future<void> saveCard(CardItem item) async {
-    final id = sourceId, card = item.card;
+    final id = sub.state.sourceId, card = item.card;
     if (id == null || card == null) return;
     setState(() => card['saved'] = true);
     final result = await widget.vocabulary.saveCard(
@@ -735,15 +678,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
-  /// The shift+clicked words in reading order.
-  List<({Cue cue, int line, int token, String word})> get pickedWords =>
-      selectedWords.values.toList()..sort(
-        (a, b) => a.cue.index != b.cue.index
-            ? a.cue.index - b.cue.index
-            : a.line != b.line
-            ? a.line - b.line
-            : a.token - b.token,
-      );
+  /// The shift+clicked words in reading order, which is the order [WordRef] puts
+  /// them in.
+  List<({Cue cue, String word})> get pickedWords {
+    final readingOrder = selectedWords.keys.toList()..sort();
+    return [
+      for (final ref in readingOrder)
+        (cue: selectedWords[ref]!.cue, word: selectedWords[ref]!.word),
+    ];
+  }
 
   /// One card for the picked words together, read in the line of the first.
   void translateSelection() {
@@ -754,7 +697,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// C: one card for the whole line being heard (or the last one).
   void translateLine() {
-    final i = lastStarted(cues, player.state.position - offset);
+    final cues = sub.state.cues;
+    final i = lastStarted(cues, player.state.position - sub.state.offset);
     if (i >= 0) postCard(cues[i], cues[i].text.replaceAll('\n', ' '));
   }
 
@@ -792,12 +736,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
         throw StateError(context.l10n.stillReading);
       }
       final sidecar = widget.sidecar;
-      final position = player.state.position - offset; // cue time, as on screen
+      final state = sub.state;
+      final position =
+          player.state.position - state.offset; // cue time, as on screen
       await for (final e in sidecar.events(
         '/chat',
         body: {
           'media_id': id,
-          'source_id': sourceId,
+          'source_id': state.sourceId,
           'position_ms': position.isNegative ? 0 : position.inMilliseconds,
           'question': question,
           'selection': about,
@@ -883,8 +829,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
       LogicalKeyboardKey.keyR => replayLine,
       LogicalKeyboardKey.keyC => translateLine,
       LogicalKeyboardKey.keyS => () => replayLine(slow: true),
-      LogicalKeyboardKey.keyB => () => setState(() => blur = !blur),
-      LogicalKeyboardKey.keyL => () => setState(() => showNative = !showNative),
+      LogicalKeyboardKey.keyB => sub.toggleBlur,
+      LogicalKeyboardKey.keyL => sub.toggleNativeLine,
       LogicalKeyboardKey.escape when fullscreen => toggleFullscreen,
       _ => null,
     };
@@ -905,6 +851,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   @override
   Widget build(BuildContext context) {
     final learner = context.watch<ProfilesCubit>().state.active;
+    final sub = context.watch<SubtitlesCubit>().state;
+    final status = subtitleStatusLine(context.l10n, sub.status);
     const inset = AppSize.inset;
     // The control bar stops short of the panel so the panel's column stays clear.
     final besidePanel = panelOpen
@@ -998,9 +946,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
                             color: ColorManager.white,
                           ),
                         ),
-                        if (subtitleStatus != null)
+                        if (status.isNotEmpty)
                           Text(
-                            subtitleStatus!,
+                            status,
                             overflow: TextOverflow.ellipsis,
                             style: AppTextStyles.muted,
                           ),
@@ -1034,10 +982,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       CtlButton(
                         label: context.l10n.startOver,
                         onPressed: () => answerResume(false),
-                        child: const Icon(
-                          AppIcons.close,
-                          size: AppScale.s18,
-                        ),
+                        child: const Icon(AppIcons.close, size: AppScale.s18),
                       ),
                     ],
                   ),
@@ -1051,7 +996,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   child: SingleChildScrollView(
                     child: PreWatch(
                       analysis: analysis,
-                      cues: cues,
+                      cues: sub.cues,
                       onAnswer: answerQuiz,
                       onStart: startWatching,
                       onSettings: openSettings,
@@ -1127,11 +1072,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   if (!prewatch) // the pre-watch panel would sit on top of the lines
                     SubtitleOverlay(
                       player: player,
-                      cues: cues,
-                      native: showNative ? nativeCues : const [],
-                      nativeRtl: Languages.isRtl(learner.nativeLang),
-                      offset: offset,
-                      blur: blur,
                       selected: selectedWords.keys.toSet(),
                       onWord: onWord,
                     ),
@@ -1160,17 +1100,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       onAbLoop: cycleLoop,
                       onFrameStep: stepFrame,
                       onFullscreen: toggleFullscreen,
-                      sources: sources,
-                      source: source,
+                      sources: sub.sources,
+                      source: sub.source,
                       onSource: selectSource,
                       onLoadFile: loadSubtitleFile,
                       onSpeech: speech == null || speech!.running
                           ? null
                           : () => speech!.start(),
-                      nativeSource: nativeSource,
+                      nativeSource: sub.nativeSource,
                       onNative: selectNative,
-                      blur: blur,
-                      onBlur: () => setState(() => blur = !blur),
+                      blur: sub.blur,
+                      onBlur: context.read<SubtitlesCubit>().toggleBlur,
                       onReplay: replayLine,
                       onReplaySlow: () => replayLine(slow: true),
                       onTranslateLine: translateLine,
@@ -1269,8 +1209,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                             saved: item.card?['saved'] == true,
                                             onRetry: () => loadCard(
                                               item,
-                                              sourceId!,
-                                              '$sourceId:${item.cue.index}:${item.word.toLowerCase()}',
+                                              sub.sourceId!,
+                                              '${sub.sourceId}:${item.cue.index}:${item.word.toLowerCase()}',
                                             ),
                                             onAskMore: () {
                                               setState(

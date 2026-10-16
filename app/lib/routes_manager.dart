@@ -5,6 +5,7 @@ import 'package:learnflex/core/routing/routes.dart';
 import 'package:learnflex/core/sidecar/sidecar_client.dart';
 import 'package:learnflex/features/review/presentation/cubit/review_cubit.dart';
 import 'package:learnflex/features/review/presentation/review_screen.dart';
+import 'package:learnflex/features/subtitles/presentation/cubit/subtitles_cubit.dart';
 import 'package:learnflex/features/vocabulary/domain/repositories/vocabulary_repository.dart';
 import 'package:learnflex/features/vocabulary/presentation/cubit/vocabulary_cubit.dart';
 import 'package:learnflex/features/vocabulary/presentation/vocabulary_screen.dart';
@@ -27,12 +28,15 @@ abstract final class RouteGenerator {
           settings: settings,
           builder: (_) {
             final request = settings.arguments as PlayerRequest;
-            return PlayerScreen(
-              sidecar: sl<SidecarClient>(),
-              vocabulary: sl<VocabularyRepository>(),
-              initialPath: request.path,
-              resume: request.resume,
-              prewatch: request.prewatch,
+            return BlocProvider(
+              create: (_) => sl<SubtitlesCubit>(),
+              child: PlayerScreen(
+                sidecar: sl<SidecarClient>(),
+                vocabulary: sl<VocabularyRepository>(),
+                initialPath: request.path,
+                resume: request.resume,
+                prewatch: request.prewatch,
+              ),
             );
           },
         ),

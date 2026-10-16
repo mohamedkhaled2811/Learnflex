@@ -1,12 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dart';
 
 import 'core/sidecar/sidecar_client.dart';
 import 'core/strings/l10n.dart';
 
 /// Speech-recognition subtitles for one file: started on request, with progress, time left and
-/// cancel. [onDone] gets the new subtitle source ({kind: whisper, …}) to load.
+/// cancel. [onDone] gets the new subtitle source to load.
 ///
 /// [l10n] is the text the progress line is written in, read when the object is
 /// made (one is made per file opened).
@@ -16,7 +17,7 @@ class Speech extends ChangeNotifier {
   final SidecarClient sidecar;
   final String mediaId;
   final AppLocalizations l10n;
-  final void Function(Map<String, dynamic> source) onDone;
+  final void Function(SubtitleSource source) onDone;
   bool running = false;
   String step = 'recognize'; // or 'download' (first use of a model size)
   double progress = 0;
@@ -67,7 +68,7 @@ class Speech extends ChangeNotifier {
 
   void _finish(Object? source) {
     _stop(null);
-    onDone((source as Map).cast<String, dynamic>());
+    onDone(SubtitleSource.fromJson((source as Map).cast<String, dynamic>()));
   }
 
   void _stop(String? message) {

@@ -9,10 +9,10 @@ import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/widgets/glass.dart';
+import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
 
 import 'analysis.dart';
 import 'speech.dart';
-import 'subtitles.dart';
 
 /// The pre-watch screen (SPEC › Player UI): analysis progress, the quiz one card at a time,
 /// the comprehension estimate, and the way out (Skip quiz, Start watching).
