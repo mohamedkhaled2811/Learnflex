@@ -1331,6 +1331,9 @@ class PlaybackError extends StatelessWidget {
   final VoidCallback onOpenOther;
   final VoidCallback onDismiss;
 
+  /// An ffprobe error can be long; show four lines and ellipsis the rest.
+  static const _errorMaxLines = 4;
+
   static String _stream(AppLocalizations l10n, Map<String, dynamic> s) {
     final w = s['width'], h = s['height'], ch = s['channels'];
     return [
@@ -1375,7 +1378,7 @@ class PlaybackError extends StatelessWidget {
                 Text(
                   context.l10n.ffprobeLabel(p['error']),
                   style: muted,
-                  maxLines: 4,
+                  maxLines: _errorMaxLines,
                   overflow: TextOverflow.ellipsis,
                 ),
               ],

@@ -35,6 +35,11 @@ class VocabularyScreen extends StatefulWidget {
 }
 
 class _VocabularyScreenState extends State<VocabularyScreen> {
+  /// How long a search waits after the last keystroke, and how much scroll is
+  /// left when the next page is fetched.
+  static const _searchDelay = Duration(milliseconds: 250);
+  static const _loadMoreAt = 400.0;
+
   final search = TextEditingController();
   final scroll = ScrollController();
   Timer? searchDelay;
@@ -43,7 +48,7 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
   void initState() {
     super.initState();
     scroll.addListener(() {
-      if (scroll.position.extentAfter < 400) {
+      if (scroll.position.extentAfter < _loadMoreAt) {
         context.read<VocabularyCubit>().loadMore();
       }
     });
@@ -59,11 +64,11 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
 
   VocabularyCubit get cubit => context.read<VocabularyCubit>();
 
-  /// Runs a search a quarter of a second after the last keystroke.
+  /// Runs a search once the typing stops.
   void onSearch(String text) {
     searchDelay?.cancel();
     searchDelay = Timer(
-      const Duration(milliseconds: 250),
+      _searchDelay,
       () => filter((f) => f.copyWith(query: text.trim())),
     );
   }

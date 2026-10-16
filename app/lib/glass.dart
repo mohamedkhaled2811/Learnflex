@@ -673,7 +673,7 @@ class _TimelinePainter extends CustomPainter {
     final y = size.height / 2;
     if (loopA != null && loopB != null) {
       canvas.drawRect(
-        Rect.fromLTRB(size.width * loopA!, y - 4, size.width * loopB!, y + 4),
+        Rect.fromLTRB(size.width * loopA!, y - AppSize.loopBarHalfHeight, size.width * loopB!, y + AppSize.loopBarHalfHeight),
         Paint()..color = ColorManager.expression.withValues(alpha: .35),
       );
     }
@@ -691,15 +691,15 @@ class _TimelinePainter extends CustomPainter {
     }
     final track = RRect.fromLTRBR(
       0,
-      y - 2,
+      y - AppSize.railHalfHeight,
       size.width,
-      y + 2,
+      y + AppSize.railHalfHeight,
       Radius.circular(AppRadii.track),
     );
     canvas.drawRRect(track, Paint()..color = ColorManager.track);
     final x = size.width * progress.clamp(0, 1);
     canvas.drawRRect(
-      RRect.fromLTRBR(0, y - 2, x, y + 2, Radius.circular(AppRadii.track)),
+      RRect.fromLTRBR(0, y - AppSize.railHalfHeight, x, y + AppSize.railHalfHeight, Radius.circular(AppRadii.track)),
       Paint()..color = ColorManager.progress,
     );
     for (final c in clusters) {

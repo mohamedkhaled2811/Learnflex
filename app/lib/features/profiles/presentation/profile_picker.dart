@@ -227,6 +227,12 @@ class _DashedBorder extends CustomPainter {
 
   final bool selected;
 
+  /// The outline runs in dashes of [_dashLength] every [_dashPeriod], pulled in
+  /// by [_inset] so the stroke sits inside the tile.
+  static const _dashPeriod = 9.0;
+  static const _dashLength = 5.0;
+  static const _inset = .5;
+
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
@@ -238,11 +244,11 @@ class _DashedBorder extends CustomPainter {
         RRect.fromRectAndRadius(
           Offset.zero & size,
           const Radius.circular(AppRadii.panel),
-        ).deflate(.5),
+        ).deflate(_inset),
       );
     for (final metric in outline.computeMetrics()) {
-      for (var d = 0.0; d < metric.length; d += 9) {
-        canvas.drawPath(metric.extractPath(d, d + 5), paint);
+      for (var d = 0.0; d < metric.length; d += _dashPeriod) {
+        canvas.drawPath(metric.extractPath(d, d + _dashLength), paint);
       }
     }
   }

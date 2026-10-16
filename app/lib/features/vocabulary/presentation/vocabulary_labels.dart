@@ -31,16 +31,13 @@ String kindLabel(String kind) => kind.replaceAll('_', ' ');
 
 /// The foreground and fill colors of the tag for [kind].
 (Color, Color) kindColors(String kind) => kind == 'word'
-    ? (ColorManager.accentSoft, ColorManager.accentSoft.withValues(alpha: .14))
-    : (ColorManager.expression, ColorManager.expression.withValues(alpha: .14));
+    ? (ColorManager.accentSoft, ColorManager.wordTagFill)
+    : (ColorManager.expression, ColorManager.expressionTagFill);
 
 /// The foreground and fill colors of the tag for [status].
 (Color, Color) statusColors(String status) => switch (status) {
-  'known' => (ColorManager.known, ColorManager.good.withValues(alpha: .18)),
-  'learning' => (
-    ColorManager.expression,
-    ColorManager.expression.withValues(alpha: .16),
-  ),
+  'known' => (ColorManager.known, ColorManager.knownStatusFill),
+  'learning' => (ColorManager.expression, ColorManager.learningStatusFill),
   _ => (ColorManager.muted, ColorManager.fillMax),
 };
 

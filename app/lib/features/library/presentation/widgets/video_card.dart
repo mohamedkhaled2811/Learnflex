@@ -43,6 +43,8 @@ class VideoCard extends StatefulWidget {
 }
 
 class _VideoCardState extends State<VideoCard> {
+  /// A title long enough for two lines, then ellipsis.
+  static const _titleMaxLines = 2;
   bool hover = false;
   bool focus = false;
 
@@ -111,7 +113,7 @@ class _VideoCardState extends State<VideoCard> {
                   children: [
                     Text(
                       title,
-                      maxLines: 2,
+                      maxLines: _titleMaxLines,
                       overflow: TextOverflow.ellipsis,
                       style: AppTextStyles.semiBold(
                         size: AppFontSize.s17,
