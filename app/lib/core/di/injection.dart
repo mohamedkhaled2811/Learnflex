@@ -3,6 +3,7 @@ import 'package:learnflex/core/sidecar/sidecar_di.dart';
 import 'package:learnflex/features/chat/chat_di.dart';
 import 'package:learnflex/features/feed/feed_di.dart';
 import 'package:learnflex/features/library/library_di.dart';
+import 'package:learnflex/features/player/player_di.dart';
 import 'package:learnflex/features/profiles/profiles_di.dart';
 import 'package:learnflex/features/review/review_di.dart';
 import 'package:learnflex/features/settings/settings_di.dart';
@@ -25,6 +26,7 @@ Future<void> configureDependencies() async {
   registerVocabularyFeature(sl);
   registerReviewFeature(sl);
   registerLibraryFeature(sl);
+  registerPlayerFeature(sl);
   await sl.allReady();
 }
 

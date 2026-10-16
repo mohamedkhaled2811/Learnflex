@@ -8,6 +8,12 @@ import 'package:learnflex/features/chat/domain/usecases/ask_question.dart';
 import 'package:learnflex/features/chat/presentation/cubit/chat_cubit.dart';
 import 'package:learnflex/features/feed/feed_di.dart';
 import 'package:learnflex/features/feed/presentation/cubit/feed_cubit.dart';
+import 'package:learnflex/features/player/domain/repositories/media_repository.dart';
+import 'package:learnflex/features/player/domain/repositories/player_preferences_repository.dart';
+import 'package:learnflex/features/player/domain/repositories/video_file_picker.dart';
+import 'package:learnflex/features/player/domain/repositories/video_player_repository.dart';
+import 'package:learnflex/features/player/domain/usecases/save_position.dart';
+import 'package:learnflex/features/player/player_di.dart';
 import 'package:learnflex/features/profiles/domain/repositories/profiles_repository.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/known_words_cubit.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
@@ -54,6 +60,7 @@ void main() {
     registerProfilesFeature(locator);
     registerVocabularyFeature(locator);
     registerReviewFeature(locator);
+    registerPlayerFeature(locator);
 
     expect(locator.isRegistered<InterfaceLanguageRepository>(), isTrue);
     expect(locator.isRegistered<InterfaceLanguageCubit>(), isTrue);
@@ -69,6 +76,11 @@ void main() {
     expect(locator.isRegistered<VocabularyCubit>(), isTrue);
     expect(locator.isRegistered<ReviewRepository>(), isTrue);
     expect(locator.isRegistered<ReviewCubit>(), isTrue);
+    expect(locator.isRegistered<VideoPlayerRepository>(), isTrue);
+    expect(locator.isRegistered<MediaRepository>(), isTrue);
+    expect(locator.isRegistered<PlayerPreferencesRepository>(), isTrue);
+    expect(locator.isRegistered<VideoFilePicker>(), isTrue);
+    expect(locator.isRegistered<SavePosition>(), isTrue);
     // A feature module registers its own things, not the core's.
     expect(locator.isRegistered<SidecarClient>(), isFalse);
   });

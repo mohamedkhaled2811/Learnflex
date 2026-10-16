@@ -57,6 +57,4 @@ abstract interface class VideoPlayerRepository {
 
   /// Turns the window's own fullscreen on or off, rather than a route's.
   Future<void> setFullscreen(bool fullscreen);
-
-  Future<void> dispose();
 }
