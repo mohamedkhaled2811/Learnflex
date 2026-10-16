@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:learnflex/core/design/borders_manager.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/gradient_manager.dart';
@@ -210,7 +211,7 @@ class _HeroText extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: AppScale.s6),
           decoration: BoxDecoration(
-            border: Border.all(color: ColorManager.levelBorder),
+            border: AppBorders.level,
             borderRadius: BorderRadius.circular(AppRadii.level),
           ),
           child: Text(
@@ -467,7 +468,7 @@ class BigButton extends StatelessWidget {
           end: primary ? AppScale.s28 : AppScale.s24,
         ),
       ),
-      shape: const WidgetStatePropertyAll(StadiumBorder()),
+      shape: const WidgetStatePropertyAll(AppBorders.stadium),
       overlayColor: const WidgetStatePropertyAll(ColorManager.transparent),
       foregroundColor: WidgetStatePropertyAll(
         primary ? ColorManager.onWhite : ColorManager.white,
@@ -530,7 +531,7 @@ class _ComingUp extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(vertical: AppScale.s10),
                 decoration: const BoxDecoration(
-                  border: Border(top: BorderSide(color: ColorManager.fillMax)),
+                  border: AppBorders.aboveRow,
                 ),
                 child: Row(
                   children: [
@@ -579,7 +580,7 @@ class _ComingUp extends StatelessWidget {
               onPressed: onPreview,
               style: TextButton.styleFrom(
                 minimumSize: const Size.fromHeight(AppSize.controlButton),
-                shape: const StadiumBorder(),
+                shape: AppBorders.stadium,
                 backgroundColor: ColorManager.fillButton,
                 foregroundColor: ColorManager.white,
                 textStyle: AppTextStyles.semiBold(size: AppFontSize.s14),

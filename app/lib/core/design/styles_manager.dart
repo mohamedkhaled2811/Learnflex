@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'color_manager.dart';
 import 'font_manager.dart';
+import 'shadows_manager.dart';
 
 /// The app's text styles. A widget shows text with one of these instead of with
 /// a size and a weight of its own.
@@ -73,15 +74,14 @@ abstract final class AppTextStyles {
   static const italic = TextStyle(fontStyle: FontStyle.italic);
 
   /// Text drawn over the picture: white at [size], with the shadow that holds
-  /// it off the video. The shadow's sigma moves to the blur manager with
-  /// ARCH-059.
+  /// it off the video.
   static TextStyle onPicture({
     double? size,
     Color color = ColorManager.white,
   }) => TextStyle(
     fontSize: size,
     color: color,
-    shadows: const [Shadow(blurRadius: 6)],
+    shadows: const [AppShadows.onPicture],
   );
 
   /// The tag on a card or a word: its type or its status.

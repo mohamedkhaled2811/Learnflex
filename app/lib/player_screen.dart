@@ -13,6 +13,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:learnflex/core/design/borders_manager.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/icons_manager.dart';
@@ -21,7 +22,7 @@ import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
-import 'package:learnflex/core/error/failure_mapper.dart';
+import 'package:learnflex/core/error/result.dart';
 import 'package:learnflex/core/format/clock.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/strings/languages_manager.dart';
@@ -716,18 +717,19 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final id = sourceId, card = item.card;
     if (id == null || card == null) return;
     setState(() => card['saved'] = true);
-    try {
-      await widget.vocabulary.saveCard(
-        sourceId: id,
-        cueIndex: item.cue.index,
-        card: card,
-      );
-    } catch (e) {
-      if (!mounted) return;
+    final result = await widget.vocabulary.saveCard(
+      sourceId: id,
+      cueIndex: item.cue.index,
+      card: card,
+    );
+    if (!mounted) return;
+    if (result case Left(value: final failure)) {
       setState(() => card['saved'] = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(context.l10n.couldntSaveWord(item.word, messageFor(e))),
+          content: Text(
+            context.l10n.couldntSaveWord(item.word, failure.message),
+          ),
         ),
       );
     }
@@ -1330,6 +1332,9 @@ class PlaybackError extends StatelessWidget {
   final VoidCallback onOpenOther;
   final VoidCallback onDismiss;
 
+  /// An ffprobe error can be long; show four lines and ellipsis the rest.
+  static const _errorMaxLines = 4;
+
   static String _stream(AppLocalizations l10n, Map<String, dynamic> s) {
     final w = s['width'], h = s['height'], ch = s['channels'];
     return [
@@ -1374,7 +1379,7 @@ class PlaybackError extends StatelessWidget {
                 Text(
                   context.l10n.ffprobeLabel(p['error']),
                   style: muted,
-                  maxLines: 4,
+                  maxLines: _errorMaxLines,
                   overflow: TextOverflow.ellipsis,
                 ),
               ],
@@ -1446,7 +1451,7 @@ class _DemoJobState extends State<DemoJob> {
             onPressed: running ? null : run,
             style: OutlinedButton.styleFrom(
               foregroundColor: ColorManager.text,
-              side: const BorderSide(color: ColorManager.muted),
+              side: AppBorders.quiet,
             ),
             child: Text(context.l10n.runDemoJob),
           ),

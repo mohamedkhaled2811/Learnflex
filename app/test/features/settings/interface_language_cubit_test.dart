@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:learnflex/core/error/failure.dart';
+import 'package:learnflex/core/error/result.dart';
 import 'package:learnflex/features/settings/domain/repositories/interface_language_repository.dart';
 import 'package:learnflex/features/settings/presentation/cubit/interface_language_cubit.dart';
 import 'package:mocktail/mocktail.dart';
@@ -18,7 +19,7 @@ void main() {
   tearDown(() => cubit.close());
 
   test('load brings the saved language to the state', () async {
-    when(() => languages.load()).thenAnswer((_) async => 'ar');
+    when(() => languages.load()).thenAnswer((_) async => const Right('ar'));
 
     await cubit.load();
 
@@ -27,7 +28,9 @@ void main() {
   });
 
   test('a sidecar that will not answer leaves the fallback standing', () async {
-    when(() => languages.load()).thenThrow(StateError('down'));
+    when(() => languages.load()).thenAnswer(
+      (_) async => const Left(NetworkFailure(message: 'down')),
+    );
 
     await cubit.load();
 
@@ -35,7 +38,7 @@ void main() {
   });
 
   test('switchTo switches at once and remembers the choice', () async {
-    when(() => languages.save(any())).thenAnswer((_) async {});
+    when(() => languages.save(any())).thenAnswer((_) async => Right(unit));
 
     await cubit.switchTo('ar');
 
@@ -44,8 +47,9 @@ void main() {
   });
 
   test('a save that fails leaves the switch standing and says why', () async {
-    when(() => languages.save(any()))
-        .thenThrow(const ServerFailure(status: 500, message: 'no'));
+    when(() => languages.save(any())).thenAnswer(
+      (_) async => const Left(ServerFailure(status: 500, message: 'no')),
+    );
 
     await cubit.switchTo('ar');
 

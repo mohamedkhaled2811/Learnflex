@@ -1,7 +1,7 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:learnflex/core/design/blur_manager.dart';
+import 'package:learnflex/core/design/borders_manager.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
@@ -199,23 +199,10 @@ class _Tile extends StatelessWidget {
       child: ClipRRect(
         borderRadius: shape,
         child: BackdropFilter(
-          filter: ImageFilter.blur(
-            sigmaX: ColorManager.glassBlurSigma,
-            sigmaY: ColorManager.glassBlurSigma,
-          ),
+          filter: AppBlur.panel,
           child: Material(
             color: ColorManager.glass,
-            shape: dashed
-                ? null
-                : RoundedRectangleBorder(
-                    borderRadius: shape,
-                    side: BorderSide(
-                      color: selected
-                          ? ColorManager.accent
-                          : ColorManager.glassBorder,
-                      width: selected ? AppScale.s2 : AppScale.s1,
-                    ),
-                  ),
+            shape: dashed ? null : AppBorders.tile(selected: selected),
             borderRadius: dashed ? shape : null,
             child: InkWell(
               borderRadius: shape,
@@ -240,6 +227,12 @@ class _DashedBorder extends CustomPainter {
 
   final bool selected;
 
+  /// The outline runs in dashes of [_dashLength] every [_dashPeriod], pulled in
+  /// by [_inset] so the stroke sits inside the tile.
+  static const _dashPeriod = 9.0;
+  static const _dashLength = 5.0;
+  static const _inset = .5;
+
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
@@ -251,11 +244,11 @@ class _DashedBorder extends CustomPainter {
         RRect.fromRectAndRadius(
           Offset.zero & size,
           const Radius.circular(AppRadii.panel),
-        ).deflate(.5),
+        ).deflate(_inset),
       );
     for (final metric in outline.computeMetrics()) {
-      for (var d = 0.0; d < metric.length; d += 9) {
-        canvas.drawPath(metric.extractPath(d, d + 5), paint);
+      for (var d = 0.0; d < metric.length; d += _dashPeriod) {
+        canvas.drawPath(metric.extractPath(d, d + _dashLength), paint);
       }
     }
   }

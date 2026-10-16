@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'values_manager.dart';
-
 abstract final class ColorManager {
   static const bg = Color(0xFF050608);
 
@@ -54,6 +52,13 @@ abstract final class ColorManager {
   /// The picked folder in the folder menu.
   static const accentFill = Color.fromRGBO(88, 101, 242, .35);
 
+  // The fills behind a tag or a status label: the tint a kind or a status is
+  // drawn on.
+  static final wordTagFill = accentSoft.withValues(alpha: .14);
+  static final expressionTagFill = expression.withValues(alpha: .14);
+  static final knownStatusFill = good.withValues(alpha: .18);
+  static final learningStatusFill = expression.withValues(alpha: .16);
+
   /// The drop shadow of a lifted thumbnail or an open menu.
   static const liftShadow = Color.fromRGBO(0, 0, 0, .55);
 
@@ -76,8 +81,6 @@ abstract final class ColorManager {
   static const glass = Color.fromRGBO(22, 24, 32, .62);
 
   static const glassBorder = Color.fromRGBO(255, 255, 255, .09);
-
-  static const glassBlurSigma = AppScale.s22;
 
   static const menuSurface = Color(0xFF16181F);
 

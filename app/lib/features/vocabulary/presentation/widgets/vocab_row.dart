@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:learnflex/core/design/borders_manager.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/icons_manager.dart';
@@ -76,14 +77,7 @@ class VocabRow extends StatelessWidget {
         const SizedBox(height: AppScale.s6),
         Container(
           padding: const EdgeInsetsDirectional.only(start: AppScale.s12),
-          decoration: const BoxDecoration(
-            border: BorderDirectional(
-              start: BorderSide(
-                color: ColorManager.glassBorder,
-                width: AppScale.s2,
-              ),
-            ),
-          ),
+          decoration: const BoxDecoration(border: AppBorders.quote),
           child: HighlightedLine(
             sentence: '"${e.sentence}"',
             term: e.term,
@@ -165,9 +159,7 @@ class VocabRow extends StatelessWidget {
         vertical: AppScale.s18,
       ),
       decoration: BoxDecoration(
-        border: last
-            ? null
-            : const Border(bottom: BorderSide(color: ColorManager.glassBorder)),
+        border: last ? null : AppBorders.betweenRows,
       ),
       child: LayoutBuilder(
         builder: (context, box) => box.maxWidth < AppSize.breakpoint

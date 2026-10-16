@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:learnflex/core/design/blur_manager.dart';
+import 'package:learnflex/core/design/borders_manager.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/icons_manager.dart';
@@ -45,7 +47,7 @@ class PillTabs extends StatelessWidget {
                 style: TextButton.styleFrom(
                   minimumSize: const Size(0, AppScale.s36),
                   padding: const EdgeInsets.symmetric(horizontal: AppScale.s16),
-                  shape: const StadiumBorder(),
+                  shape: AppBorders.stadium,
                   backgroundColor: i == selected
                       ? ColorManager.accent
                       : ColorManager.transparent,
@@ -631,7 +633,7 @@ class _MarkerList extends StatelessWidget {
         decoration: BoxDecoration(
           color: ColorManager.popupSurface,
           borderRadius: BorderRadius.circular(AppRadii.notice),
-          border: Border.all(color: ColorManager.glassBorder),
+          border: AppBorders.glass,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -671,7 +673,7 @@ class _TimelinePainter extends CustomPainter {
     final y = size.height / 2;
     if (loopA != null && loopB != null) {
       canvas.drawRect(
-        Rect.fromLTRB(size.width * loopA!, y - 4, size.width * loopB!, y + 4),
+        Rect.fromLTRB(size.width * loopA!, y - AppSize.loopBarHalfHeight, size.width * loopB!, y + AppSize.loopBarHalfHeight),
         Paint()..color = ColorManager.expression.withValues(alpha: .35),
       );
     }
@@ -689,15 +691,15 @@ class _TimelinePainter extends CustomPainter {
     }
     final track = RRect.fromLTRBR(
       0,
-      y - 2,
+      y - AppSize.railHalfHeight,
       size.width,
-      y + 2,
+      y + AppSize.railHalfHeight,
       Radius.circular(AppRadii.track),
     );
     canvas.drawRRect(track, Paint()..color = ColorManager.track);
     final x = size.width * progress.clamp(0, 1);
     canvas.drawRRect(
-      RRect.fromLTRBR(0, y - 2, x, y + 2, Radius.circular(AppRadii.track)),
+      RRect.fromLTRBR(0, y - AppSize.railHalfHeight, x, y + AppSize.railHalfHeight, Radius.circular(AppRadii.track)),
       Paint()..color = ColorManager.progress,
     );
     for (final c in clusters) {
@@ -708,7 +710,7 @@ class _TimelinePainter extends CustomPainter {
       AppSize.knobGlowRadius,
       Paint()
         ..color = ColorManager.progress.withValues(alpha: .6)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
+        ..maskFilter = AppBlur.glow,
     );
     canvas.drawCircle(
       Offset(x, y),

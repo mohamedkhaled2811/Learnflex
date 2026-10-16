@@ -1,14 +1,16 @@
+import 'package:learnflex/core/error/result.dart';
 import 'package:learnflex/features/profiles/domain/entities/profile.dart';
 
 /// The learners, and which one is active.
 abstract interface class ProfilesRepository {
   /// Every profile and the saved active choice.
-  Future<({List<Profile> all, int activeId})> load();
+  Future<Result<({List<Profile> all, int activeId})>> load();
 
-  Future<void> activate(int id);
+  Future<Result<Unit>> activate(int id);
 
-  /// Creates and activates a profile; [knownTopN] common words are marked known first.
-  Future<Profile> create({
+  /// Creates and activates a profile; [knownTopN] common words are marked known
+  /// first.
+  Future<Result<Profile>> create({
     required String name,
     required String targetLang,
     required String nativeLang,
@@ -16,6 +18,6 @@ abstract interface class ProfilesRepository {
     int knownTopN = 0,
   });
 
-  /// Marks [words] known for the active learner; returns how many were new.
-  Future<int> markKnownWords(List<String> words);
+  /// Marks [words] known for the active learner; answers how many were new.
+  Future<Result<int>> markKnownWords(List<String> words);
 }

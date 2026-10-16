@@ -2,12 +2,14 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:learnflex/core/design/borders_manager.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/gradient_manager.dart';
 import 'package:learnflex/core/design/icons_manager.dart';
 import 'package:learnflex/core/design/motion_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
+import 'package:learnflex/core/design/shadows_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
@@ -41,6 +43,8 @@ class VideoCard extends StatefulWidget {
 }
 
 class _VideoCardState extends State<VideoCard> {
+  /// A title long enough for two lines, then ellipsis.
+  static const _titleMaxLines = 2;
   bool hover = false;
   bool focus = false;
 
@@ -83,22 +87,9 @@ class _VideoCardState extends State<VideoCard> {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(AppRadii.thumb),
                   boxShadow: [
-                    if (hover) ...const [
-                      BoxShadow(
-                        color: ColorManager.liftShadow,
-                        offset: Offset(0, AppScale.s18),
-                        blurRadius: AppScale.s40,
-                      ),
-                      BoxShadow(
-                        color: ColorManager.thumbOutline,
-                        spreadRadius: AppScale.s1,
-                      ),
-                    ],
-                    if (focus && !hover)
-                      const BoxShadow(
-                        color: ColorManager.accentSoft,
-                        spreadRadius: AppScale.s2,
-                      ),
+                    if (hover) AppShadows.lift,
+                    if (hover) AppShadows.liftOutline,
+                    if (focus && !hover) AppShadows.focusRing,
                   ],
                 ),
                 child: AspectRatio(
@@ -122,7 +113,7 @@ class _VideoCardState extends State<VideoCard> {
                   children: [
                     Text(
                       title,
-                      maxLines: 2,
+                      maxLines: _titleMaxLines,
                       overflow: TextOverflow.ellipsis,
                       style: AppTextStyles.semiBold(
                         size: AppFontSize.s17,
@@ -244,10 +235,7 @@ class _Frame extends StatelessWidget {
           DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppRadii.thumb),
-              border: Border.all(
-                color: ColorManager.accentSoft,
-                width: AppScale.s2,
-              ),
+              border: AppBorders.ring,
             ),
           ),
           PositionedDirectional(

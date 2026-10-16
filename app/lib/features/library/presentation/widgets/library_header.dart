@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:learnflex/core/design/borders_manager.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/icons_manager.dart';
@@ -149,7 +150,7 @@ class _LibraryHeaderState extends State<LibraryHeader> {
               label: l10n.profileLabel(learner.name),
               child: InkWell(
                 onTap: widget.onProfile,
-                customBorder: const CircleBorder(),
+                customBorder: AppBorders.circle,
                 child: ExcludeSemantics(
                   child: ProfileAvatar(
                     profile: learner,

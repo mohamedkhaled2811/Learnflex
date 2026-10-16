@@ -23,6 +23,10 @@ class _NotesDialog extends StatefulWidget {
 }
 
 class _NotesDialogState extends State<_NotesDialog> {
+  /// The note box: room to write, without pushing the buttons off screen.
+  static const _minLines = 3;
+  static const _maxLines = 5;
+
   late final text = TextEditingController(text: widget.notes);
 
   @override
@@ -39,8 +43,8 @@ class _NotesDialogState extends State<_NotesDialog> {
       child: TextField(
         controller: text,
         autofocus: true,
-        maxLines: 5,
-        minLines: 3,
+        maxLines: _maxLines,
+        minLines: _minLines,
         decoration: InputDecoration(hintText: context.l10n.noteHint),
       ),
     ),

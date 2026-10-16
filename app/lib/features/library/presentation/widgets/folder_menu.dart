@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:learnflex/core/design/borders_manager.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/icons_manager.dart';
@@ -41,12 +42,7 @@ class FolderMenu extends StatelessWidget {
         maximumSize: WidgetStatePropertyAll(
           Size(LibrarySize.menuWidth, double.infinity),
         ),
-        shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(Radius.circular(AppRadii.menu)),
-            side: BorderSide(color: ColorManager.glassBorder),
-          ),
-        ),
+        shape: WidgetStatePropertyAll(AppBorders.menu),
       ),
       menuChildren: [
         for (final f in siblings) _option(f, picked: f.path == folder.path),
@@ -76,7 +72,7 @@ class FolderMenu extends StatelessWidget {
               start: AppScale.s18,
               end: AppScale.s14,
             ),
-            shape: const StadiumBorder(),
+            shape: AppBorders.stadium,
             foregroundColor: ColorManager.white,
             textStyle: AppTextStyles.semiBold(size: AppFontSize.s15),
           ),
@@ -104,9 +100,7 @@ class FolderMenu extends StatelessWidget {
             AppSize.controlButton,
           ),
           padding: const EdgeInsets.symmetric(horizontal: AppScale.s12),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadii.notice),
-          ),
+          shape: AppBorders.option,
           backgroundColor: picked ? ColorManager.accentFill : null,
           foregroundColor: picked ? ColorManager.white : ColorManager.option,
           disabledForegroundColor: ColorManager.white,

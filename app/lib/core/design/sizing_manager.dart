@@ -19,6 +19,12 @@ abstract final class AppSize {
   // Painted timeline
   static const timelineHeight = AppScale.s18;
   static const markerHeight = AppScale.s14;
+
+  /// The rail the bar is drawn on, and the taller bar that marks the A–B loop,
+  /// as the half-height each side of the timeline's midline.
+  static const railHalfHeight = AppScale.s2;
+  static const loopBarHalfHeight = AppScale.s4;
+
   static const knobRadius = AppScale.s7;
   static const knobGlowRadius = AppScale.s9;
 

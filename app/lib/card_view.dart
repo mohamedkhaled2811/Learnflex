@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:learnflex/core/design/borders_manager.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/icons_manager.dart';
@@ -61,8 +62,8 @@ class WordCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: ColorManager.fill,
         borderRadius: BorderRadius.circular(AppRadii.card),
-        border: Border.all(
-          color: ColorManager.accentSoft.withValues(alpha: .5),
+        border: AppBorders.around(
+          ColorManager.accentSoft.withValues(alpha: .5),
         ),
       ),
       child: Column(

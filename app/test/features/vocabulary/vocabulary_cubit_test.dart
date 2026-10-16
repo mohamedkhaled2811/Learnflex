@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:learnflex/core/error/failure.dart';
+import 'package:learnflex/core/error/result.dart';
 import 'package:learnflex/features/review/domain/repositories/review_repository.dart';
 import 'package:learnflex/features/vocabulary/domain/entities/film.dart';
 import 'package:learnflex/features/vocabulary/domain/entities/vocab_entry.dart';
@@ -44,10 +45,13 @@ void main() {
         limit: any(named: 'limit'),
         offset: any(named: 'offset'),
       ),
-    ).thenAnswer((_) async => (entries: <VocabEntry>[], total: 0));
-    when(() => vocabulary.films()).thenAnswer((_) async => <Film>[]);
-    when(() => review.due(limit: any(named: 'limit')))
-        .thenAnswer((_) async => (count: 0, entries: <VocabEntry>[]));
+    ).thenAnswer((_) async => Right((entries: <VocabEntry>[], total: 0)));
+    when(
+      () => vocabulary.films(),
+    ).thenAnswer((_) async => Right(<Film>[]));
+    when(() => review.due(limit: any(named: 'limit'))).thenAnswer(
+      (_) async => Right((count: 0, entries: <VocabEntry>[])),
+    );
   });
 
   tearDown(() => cubit.close());
@@ -61,11 +65,15 @@ void main() {
           limit: any(named: 'limit'),
           offset: any(named: 'offset'),
         ),
-      ).thenAnswer((_) async => (entries: [word(1, 'reckless')], total: 7));
-      when(() => vocabulary.films())
-          .thenAnswer((_) async => [(mediaId: 'm1', title: 'Heat', count: 3)]);
-      when(() => review.due(limit: any(named: 'limit')))
-          .thenAnswer((_) async => (count: 2, entries: <VocabEntry>[]));
+      ).thenAnswer(
+        (_) async => Right((entries: [word(1, 'reckless')], total: 7)),
+      );
+      when(() => vocabulary.films()).thenAnswer(
+        (_) async => Right([(mediaId: 'm1', title: 'Heat', count: 3)]),
+      );
+      when(() => review.due(limit: any(named: 'limit'))).thenAnswer(
+        (_) async => Right((count: 2, entries: <VocabEntry>[])),
+      );
 
       await cubit.load();
 
@@ -99,7 +107,7 @@ void main() {
   });
 
   test('a page that comes back after a newer request never lands', () async {
-    final slow = Completer<({List<VocabEntry> entries, int total})>();
+    final slow = Completer<Result<({List<VocabEntry> entries, int total})>>();
     var call = 0;
     when(
       () => vocabulary.search(
@@ -110,12 +118,12 @@ void main() {
     ).thenAnswer((_) {
       call++;
       if (call == 1) return slow.future;
-      return Future.value((entries: [word(2, 'bail')], total: 1));
+      return Future.value(Right((entries: [word(2, 'bail')], total: 1)));
     });
 
     final stale = cubit.refresh();
     await cubit.filterBy((f) => f.copyWith(query: 'bail'));
-    slow.complete((entries: [word(1, 'reckless')], total: 1));
+    slow.complete(Right((entries: [word(1, 'reckless')], total: 1)));
     await stale;
 
     expect(cubit.state.entries.single.term, 'bail');
@@ -128,13 +136,17 @@ void main() {
         limit: any(named: 'limit'),
         offset: any(named: 'offset'),
       ),
-    ).thenAnswer((_) async => (entries: [word(1, 'reckless')], total: 1));
+    ).thenAnswer(
+      (_) async => Right((entries: [word(1, 'reckless')], total: 1)),
+    );
     when(
       () => vocabulary.setStatus(
         lemma: any(named: 'lemma'),
         status: any(named: 'status'),
       ),
-    ).thenThrow(const ServerFailure(status: 500, message: 'no'));
+    ).thenAnswer(
+      (_) async => const Left(ServerFailure(status: 500, message: 'no')),
+    );
 
     await cubit.refresh();
     final message = await cubit.setStatus(cubit.state.entries.single, 'known');
@@ -151,7 +163,10 @@ void main() {
         offset: any(named: 'offset'),
       ),
     ).thenAnswer(
-      (_) async => (entries: [word(1, 'reckless'), word(2, 'bail')], total: 2),
+      (_) async => Right((
+        entries: [word(1, 'reckless'), word(2, 'bail')],
+        total: 2,
+      )),
     );
     await cubit.refresh();
     final first = cubit.state.entries.first;
@@ -169,9 +184,10 @@ void main() {
   test(
     'a failed delete says why, and the row is the caller to put back',
     () async {
-      when(
-        () => vocabulary.delete(any()),
-      ).thenThrow(const ServerFailure(status: 404, message: 'No saved word 1'));
+      when(() => vocabulary.delete(any())).thenAnswer(
+        (_) async =>
+            const Left(ServerFailure(status: 404, message: 'No saved word 1')),
+      );
 
       final message = await cubit.deleteForGood(word(1, 'reckless'));
 

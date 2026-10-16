@@ -19,6 +19,10 @@ class KnownWordsDialog extends StatefulWidget {
 }
 
 class _KnownWordsDialogState extends State<KnownWordsDialog> {
+  /// The paste box: room for a handful of words without making the dialog tall.
+  static const _minLines = 5;
+  static const _maxLines = 8;
+
   final text = TextEditingController();
 
   /// The words read from a chosen file, or null while the text field is the
@@ -79,8 +83,8 @@ class _KnownWordsDialogState extends State<KnownWordsDialog> {
                   const SizedBox(height: AppScale.s12),
                   TextField(
                     controller: text,
-                    minLines: 5,
-                    maxLines: 8,
+                    minLines: _minLines,
+                    maxLines: _maxLines,
                     onChanged: (_) => setState(() {
                       fromFile = null;
                       fileName = null;

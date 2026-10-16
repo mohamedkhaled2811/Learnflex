@@ -18,6 +18,9 @@ class LogoMark extends StatelessWidget {
 class Wordmark extends StatelessWidget {
   const Wordmark({super.key, required this.markSize, this.style});
 
+  /// The gap before the name, as a fraction of the mark's size.
+  static const _markGap = .3;
+
   final double markSize;
   final TextStyle? style;
 
@@ -26,7 +29,7 @@ class Wordmark extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     children: [
       LogoMark(size: markSize),
-      SizedBox(width: markSize * .3),
+      SizedBox(width: markSize * _markGap),
       Text('Learnflex', style: style),
     ],
   );
@@ -35,24 +38,32 @@ class Wordmark extends StatelessWidget {
 class _LogoPainter extends CustomPainter {
   const _LogoPainter();
 
+  /// The mark is drawn on this square grid, then scaled to the size it is asked
+  /// for.
+  static const _grid = 120.0;
+  static const _strokeWidth = 14.0;
+
+  /// The radius the two bends of the stroke turn on.
+  static const _bendRadius = 16.0;
+
   static const _stem = ColorManager.white;
   // The light indigo, for dark grounds, rather than the accent the buttons use.
   static const _bar = ColorManager.accentSoft;
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.scale(size.width / 120); // drawn on the logo's 120×120 grid
+    canvas.scale(size.width / _grid);
     final pen = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 14
+      ..strokeWidth = _strokeWidth
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
     final stroke = Path()
       ..moveTo(32, 20)
       ..lineTo(32, 84)
-      ..arcToPoint(const Offset(64, 84), radius: const Radius.circular(16), clockwise: false)
+      ..arcToPoint(const Offset(64, 84), radius: const Radius.circular(_bendRadius), clockwise: false)
       ..lineTo(64, 40)
-      ..arcToPoint(const Offset(80, 24), radius: const Radius.circular(16))
+      ..arcToPoint(const Offset(80, 24), radius: const Radius.circular(_bendRadius))
       ..lineTo(88, 24);
     canvas.drawPath(stroke, pen..color = _stem);
     canvas.drawLine(const Offset(50, 56), const Offset(78, 56), pen..color = _bar);
