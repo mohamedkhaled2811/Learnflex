@@ -1,5 +1,6 @@
 import 'package:learnflex/core/error/result.dart';
 import 'package:learnflex/core/sidecar/sidecar_client.dart';
+import 'package:learnflex/features/word_cards/data/word_card_dto.dart';
 import 'package:learnflex/features/word_cards/domain/entities/word_card.dart';
 import 'package:learnflex/features/word_cards/domain/repositories/word_card_repository.dart';
 
@@ -31,7 +32,7 @@ class WordCardsApiRepository implements WordCardRepository {
             'cue_index': key.cueIndex,
             'term': key.term,
           })
-          .then(WordCard.fromJson),
+          .then((json) => WordCardDto.fromJson(json).toDomain()),
     );
     // A card that could not be made is not remembered: the learner can try
     // again from the card itself, and it is the same request.

@@ -2,115 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:learnflex/features/word_cards/domain/entities/word_card.dart';
 
 void main() {
-  group('a card made on demand', () {
-    final json = {
-      'id': 'c12',
-      'term': 'pulled it off',
-      'lemma': 'pull',
-      'type': 'phrasal_verb',
-      'translation': 'نجحت',
-      'meaning_in_context': 'They did it.',
-      'explanation': 'Succeeded.',
-      'example': 'She pulled it off.',
-      'ipa': 'ˈpʊld',
-      'register': 'informal',
-      'difficulty': 'B2',
-      'saved': true,
-    };
-
-    test('reads what the sidecar sends and nothing it does not', () {
-      final card = WordCard.fromJson(json);
-
-      expect(card.term, 'pulled it off');
-      expect(card.lemma, 'pull');
-      expect(card.type, 'phrasal_verb');
-      expect(card.translation, 'نجحت');
-      expect(card.meaningInContext, 'They did it.');
-      expect(card.explanation, 'Succeeded.');
-      expect(card.example, 'She pulled it off.');
-      expect(card.ipa, 'ˈpʊld');
-      expect(card.register, 'informal');
-      expect(card.difficulty, 'B2');
-      expect(card.saved, isTrue);
-      expect(card.occurrences, isEmpty);
-    });
-
-    test(
-      'has no deck id and no deck line: it belongs to the one it was made for',
-      () {
-        final card = WordCard.fromJson(json);
-
-        expect(card.id, isNull);
-        expect(card.firstCueIndex, isNull);
-      },
-    );
-
-    test('is translated by definition — asking for it is what made it', () {
-      expect(WordCard.fromJson(json).translated, isTrue);
-    });
-
-    test('a lemma the card does not carry is the term itself', () {
-      final card = WordCard.fromJson(const {
-        'term': 'Reckless',
-        'type': 'word',
-      });
-
-      expect(card.lemma, 'Reckless');
-      expect(card.type, 'word');
-    });
-
-    test('comes back the way it went out', () {
-      expect(
-        WordCard.fromJson(WordCard.fromJson(json).toJson()),
-        WordCard.fromJson(json),
-      );
-    });
-  });
-
-  group('a deck card', () {
-    final json = {
-      'id': 7,
-      'term': 'reckless',
-      'lemma': 'reckless',
-      'type': 'word',
-      'first_cue_idx': 12,
-      'translated': false,
-      'status': 'unknown',
-      'saved': false,
-      'occurrences': [
-        {'cue_idx': 12, 'start_ms': 24000},
-        {'cue_idx': 90, 'start_ms': 180000},
-      ],
-    };
-
-    test('carries the lines it is heard in', () {
-      final card = WordCard.fromJson(json);
-
-      expect(card.id, 7);
-      expect(card.firstCueIndex, 12);
-      expect(card.translated, isFalse);
-      expect(card.status, 'unknown');
-      expect(card.occurrences, [
-        const WordCardOccurrence(12, Duration(seconds: 24)),
-        const WordCardOccurrence(90, Duration(seconds: 180)),
-      ]);
-    });
-
-    test('knows which of those lines it is heard in', () {
-      final card = WordCard.fromJson(json);
-
-      expect(card.occursIn(90), isTrue);
-      expect(card.occursIn(13), isFalse);
-    });
-
-    test('comes back the way it went out', () {
-      expect(
-        WordCard.fromJson(WordCard.fromJson(json).toJson()),
-        WordCard.fromJson(json),
-      );
-    });
-  });
-
   group('the tags a card is drawn with', () {
     test('say the kind, the register and the level', () {
       const card = WordCard(
@@ -197,5 +88,26 @@ void main() {
         );
       },
     );
+  });
+
+  test('a card copied with a new status keeps everything else', () {
+    const card = WordCard(
+      id: 7,
+      term: 'reckless',
+      lemma: 'reckless',
+      type: 'word',
+      firstCueIndex: 12,
+      translation: 'متهور',
+      status: 'unknown',
+      occurrences: [WordCardOccurrence(12, Duration(seconds: 24))],
+    );
+
+    final known = card.copyWith(status: 'known');
+
+    expect(known.status, 'known');
+    expect(known.id, 7);
+    expect(known.firstCueIndex, 12);
+    expect(known.translation, 'متهور');
+    expect(known.occurrences, card.occurrences);
   });
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:learnflex/features/word_cards/data/word_card_dto.dart';
 import 'package:learnflex/features/word_cards/domain/entities/word_card.dart';
 
 import 'core/sidecar/sidecar_client.dart';
@@ -120,7 +121,7 @@ class Analysis extends ChangeNotifier {
 
   static List<WordCard> _cardsOf(Object? payload) => [
     for (final c in (payload as List).cast<Map<String, dynamic>>())
-      WordCard.fromJson(c),
+      WordCardDto.fromJson(c).toDomain(),
   ];
 
   void _add(List<WordCard> more) {

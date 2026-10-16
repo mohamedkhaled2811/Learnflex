@@ -44,6 +44,7 @@ import 'package:learnflex/features/subtitles/presentation/cubit/subtitles_cubit.
 import 'package:learnflex/features/subtitles/presentation/subtitle_labels.dart';
 import 'package:learnflex/features/subtitles/presentation/widgets/subtitle_overlay.dart';
 import 'package:learnflex/features/vocabulary/domain/repositories/vocabulary_repository.dart';
+import 'package:learnflex/features/word_cards/data/word_card_dto.dart';
 import 'package:learnflex/features/word_cards/domain/entities/word_card.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
@@ -594,7 +595,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final result = await widget.vocabulary.saveCard(
       sourceId: key.sourceId,
       cueIndex: entry.cue.index,
-      card: card.toJson(),
+      card: WordCardDto.fromDomain(card).toJson(),
     );
     if (!mounted) return;
     if (result case Left(value: final failure)) {
