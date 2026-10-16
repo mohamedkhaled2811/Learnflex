@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:learnflex/core/design/blur_manager.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
@@ -126,7 +126,7 @@ class _SubtitleOverlayState extends State<SubtitleOverlay> {
     );
     if (widget.blur && !hover) {
       text = ImageFiltered(
-        imageFilter: ImageFilter.blur(sigmaX: 9, sigmaY: 9),
+        imageFilter: AppBlur.subtitle,
         child: text,
       );
     }

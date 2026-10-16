@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:learnflex/core/design/borders_manager.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/icons_manager.dart';
@@ -57,8 +58,8 @@ class SeenChip extends StatelessWidget {
       tooltip: context.l10n.replayLine,
       onPressed: onReplay,
       backgroundColor: ColorManager.fill,
-      side: BorderSide(color: ColorManager.accentSoft.withValues(alpha: .4)),
-      shape: const StadiumBorder(),
+      side: AppBorders.stroke(ColorManager.accentSoft.withValues(alpha: .4)),
+      shape: AppBorders.stadium,
     ),
   );
 }
@@ -189,7 +190,7 @@ class AskBox extends StatelessWidget {
                   decoration: InputDecoration(
                     hintText: context.l10n.askAboutScene,
                     hintStyle: AppTextStyles.muted,
-                    border: InputBorder.none,
+                    border: AppBorders.none,
                   ),
                 ),
               ),

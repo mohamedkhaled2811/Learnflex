@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'values_manager.dart';
-
 abstract final class ColorManager {
   static const bg = Color(0xFF050608);
 
@@ -76,8 +74,6 @@ abstract final class ColorManager {
   static const glass = Color.fromRGBO(22, 24, 32, .62);
 
   static const glassBorder = Color.fromRGBO(255, 255, 255, .09);
-
-  static const glassBlurSigma = AppScale.s22;
 
   static const menuSurface = Color(0xFF16181F);
 

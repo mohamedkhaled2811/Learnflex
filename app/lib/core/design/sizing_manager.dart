@@ -19,6 +19,7 @@ abstract final class AppSize {
   // Painted timeline
   static const timelineHeight = AppScale.s18;
   static const markerHeight = AppScale.s14;
+
   static const knobRadius = AppScale.s7;
   static const knobGlowRadius = AppScale.s9;
 

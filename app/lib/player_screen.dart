@@ -13,6 +13,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:learnflex/core/design/borders_manager.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/icons_manager.dart';
@@ -1446,7 +1447,7 @@ class _DemoJobState extends State<DemoJob> {
             onPressed: running ? null : run,
             style: OutlinedButton.styleFrom(
               foregroundColor: ColorManager.text,
-              side: const BorderSide(color: ColorManager.muted),
+              side: AppBorders.quiet,
             ),
             child: Text(context.l10n.runDemoJob),
           ),

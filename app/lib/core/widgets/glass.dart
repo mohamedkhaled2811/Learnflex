@@ -1,6 +1,6 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
+import 'package:learnflex/core/design/blur_manager.dart';
+import 'package:learnflex/core/design/borders_manager.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/gradient_manager.dart';
@@ -29,15 +29,12 @@ class GlassPanel extends StatelessWidget {
     return ClipRRect(
       borderRadius: shape,
       child: BackdropFilter(
-        filter: ImageFilter.blur(
-          sigmaX: ColorManager.glassBlurSigma,
-          sigmaY: ColorManager.glassBlurSigma,
-        ),
+        filter: AppBlur.panel,
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: ColorManager.glass,
             borderRadius: shape,
-            border: Border.all(color: ColorManager.glassBorder),
+            border: AppBorders.glass,
           ),
           child: Padding(padding: padding, child: child),
         ),
@@ -116,7 +113,7 @@ class PillButton extends StatelessWidget {
     style: TextButton.styleFrom(
       minimumSize: const Size(0, AppScale.s40),
       padding: const EdgeInsets.symmetric(horizontal: AppScale.s18),
-      shape: const StadiumBorder(),
+      shape: AppBorders.stadium,
       backgroundColor: ghost ? ColorManager.fillStrong : ColorManager.accent,
       foregroundColor: ghost ? ColorManager.text : ColorManager.white,
       disabledBackgroundColor: ColorManager.fillSoft,
@@ -215,7 +212,7 @@ class ActionPill extends StatelessWidget {
         style: TextButton.styleFrom(
           minimumSize: const Size(0, AppScale.s34),
           padding: const EdgeInsets.symmetric(horizontal: AppScale.s12),
-          shape: const StadiumBorder(),
+          shape: AppBorders.stadium,
           backgroundColor: primary ? ColorManager.accent : ColorManager.fill,
           foregroundColor: primary ? ColorManager.white : ColorManager.text,
           disabledForegroundColor: primary

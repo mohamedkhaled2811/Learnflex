@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:learnflex/core/design/borders_manager.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/icons_manager.dart';
@@ -246,12 +247,11 @@ class _QuizCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: ColorManager.fill,
         borderRadius: BorderRadius.circular(AppRadii.card),
-        border: Border.all(
-          color:
-              (card['type'] == 'word'
-                      ? ColorManager.accentSoft
-                      : ColorManager.expression)
-                  .withValues(alpha: .5),
+        border: AppBorders.around(
+          (card['type'] == 'word'
+                  ? ColorManager.accentSoft
+                  : ColorManager.expression)
+              .withValues(alpha: .5),
         ),
       ),
       child: Column(
@@ -282,7 +282,7 @@ class _QuizCard extends StatelessWidget {
                   onPressed: () => onAnswer(false),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: ColorManager.text,
-                    side: const BorderSide(color: ColorManager.muted),
+                    side: AppBorders.quiet,
                     padding: const EdgeInsets.symmetric(vertical: AppScale.s14),
                   ),
                   child: Text(context.l10n.dontKnow),

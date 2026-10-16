@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:learnflex/core/design/borders_manager.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
@@ -45,7 +46,7 @@ class GlassSegments extends StatelessWidget {
                 style: TextButton.styleFrom(
                   minimumSize: const Size(0, AppScale.s36),
                   padding: const EdgeInsets.symmetric(horizontal: AppScale.s16),
-                  shape: const StadiumBorder(),
+                  shape: AppBorders.stadium,
                   backgroundColor: i == selected
                       ? ColorManager.accent
                       : ColorManager.transparent,

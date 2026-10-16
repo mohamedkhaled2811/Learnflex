@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:learnflex/core/design/borders_manager.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/icons_manager.dart';
@@ -28,18 +29,9 @@ InputDecoration boxField() => InputDecoration(
     horizontal: AppScale.s12,
     vertical: AppScale.s9,
   ),
-  border: OutlineInputBorder(
-    borderRadius: BorderRadius.circular(AppRadii.notice),
-    borderSide: const BorderSide(color: ColorManager.glassBorder),
-  ),
-  enabledBorder: OutlineInputBorder(
-    borderRadius: BorderRadius.circular(AppRadii.notice),
-    borderSide: const BorderSide(color: ColorManager.glassBorder),
-  ),
-  focusedBorder: OutlineInputBorder(
-    borderRadius: BorderRadius.circular(AppRadii.notice),
-    borderSide: const BorderSide(color: ColorManager.accentSoft),
-  ),
+  border: AppBorders.input,
+  enabledBorder: AppBorders.input,
+  focusedBorder: AppBorders.inputFocused,
 );
 
 class _Field extends StatelessWidget {
@@ -280,9 +272,7 @@ class _Bootstrap extends StatelessWidget {
                         ? ColorManager.accent
                         : ColorManager.transparent,
                     borderRadius: BorderRadius.circular(AppRadii.checkbox),
-                    border: checked
-                        ? null
-                        : Border.all(color: ColorManager.muted),
+                    border: checked ? null : AppBorders.checkbox,
                   ),
                   child: checked
                       ? const Icon(

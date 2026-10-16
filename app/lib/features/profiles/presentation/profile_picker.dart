@@ -1,7 +1,7 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:learnflex/core/design/blur_manager.dart';
+import 'package:learnflex/core/design/borders_manager.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
@@ -199,23 +199,10 @@ class _Tile extends StatelessWidget {
       child: ClipRRect(
         borderRadius: shape,
         child: BackdropFilter(
-          filter: ImageFilter.blur(
-            sigmaX: ColorManager.glassBlurSigma,
-            sigmaY: ColorManager.glassBlurSigma,
-          ),
+          filter: AppBlur.panel,
           child: Material(
             color: ColorManager.glass,
-            shape: dashed
-                ? null
-                : RoundedRectangleBorder(
-                    borderRadius: shape,
-                    side: BorderSide(
-                      color: selected
-                          ? ColorManager.accent
-                          : ColorManager.glassBorder,
-                      width: selected ? AppScale.s2 : AppScale.s1,
-                    ),
-                  ),
+            shape: dashed ? null : AppBorders.tile(selected: selected),
             borderRadius: dashed ? shape : null,
             child: InkWell(
               borderRadius: shape,

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:learnflex/core/design/blur_manager.dart';
+import 'package:learnflex/core/design/borders_manager.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/icons_manager.dart';
@@ -45,7 +47,7 @@ class PillTabs extends StatelessWidget {
                 style: TextButton.styleFrom(
                   minimumSize: const Size(0, AppScale.s36),
                   padding: const EdgeInsets.symmetric(horizontal: AppScale.s16),
-                  shape: const StadiumBorder(),
+                  shape: AppBorders.stadium,
                   backgroundColor: i == selected
                       ? ColorManager.accent
                       : ColorManager.transparent,
@@ -631,7 +633,7 @@ class _MarkerList extends StatelessWidget {
         decoration: BoxDecoration(
           color: ColorManager.popupSurface,
           borderRadius: BorderRadius.circular(AppRadii.notice),
-          border: Border.all(color: ColorManager.glassBorder),
+          border: AppBorders.glass,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -708,7 +710,7 @@ class _TimelinePainter extends CustomPainter {
       AppSize.knobGlowRadius,
       Paint()
         ..color = ColorManager.progress.withValues(alpha: .6)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
+        ..maskFilter = AppBlur.glow,
     );
     canvas.drawCircle(
       Offset(x, y),

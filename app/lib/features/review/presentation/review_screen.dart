@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:learnflex/core/design/borders_manager.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/icons_manager.dart';
@@ -240,10 +241,7 @@ class _GradeButton extends StatelessWidget {
     final shape = BorderRadius.circular(AppRadii.subtitle);
     return Material(
       color: ColorManager.fillFaint,
-      shape: RoundedRectangleBorder(
-        borderRadius: shape,
-        side: const BorderSide(color: ColorManager.glassBorder),
-      ),
+      shape: AppBorders.grade,
       child: InkWell(
         onTap: onPressed,
         borderRadius: shape,
