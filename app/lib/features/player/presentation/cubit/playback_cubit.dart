@@ -92,6 +92,13 @@ class PlaybackCubit extends Cubit<PlaybackState> {
     await saveNow();
   }
 
+  /// Space: whatever the engine is doing, the other thing.
+  Future<void> playOrPause() => _player.playOrPause();
+
+  /// Stops playback without waiting to save. The pause is saved like any other:
+  /// the engine's own state stream is what takes the save, not this call.
+  Future<void> pause() => _player.pause();
+
   /// The arrow keys: five seconds either way (SPEC › Keyboard shortcuts).
   Future<void> seekBy(Duration by) => _seekBy(by);
 

@@ -784,3 +784,25 @@ minority of their keys; a generator would produce a type for the dozen keys nobo
 ## 2026-10-16 · The demo job is gone
 
 - `DemoJob`, the `runDemoJob` line it drew and that key in both ARB files leave `lib/player_screen.dart`: the widget was never instantiated, and `GET /demo/progress` has been out of the sidecar since P2-4. ARCH-043 asked for it; the deck and transcription progress events are the check it once was.
+
+## 2026-10-16 · The player's keys are a service over the cubits
+
+All eleven shortcuts were one method of the player screen's state, reaching into its fields and the engine. It moves to
+`features/player/presentation/services/keyboard_shortcuts.dart`, which registers itself with `HardwareKeyboard` and takes
+itself off again, so the screen no longer has to remember to do either.
+
+- **One key, one call on the cubit that owns what it changes.** Space and A pause or play through `PlaybackCubit` — which
+gained `playOrPause()` and `pause()` for the purpose, so the service never names the port — R and S replay a line through
+the session cubit, `[` and `]` shift the cues through `SubtitlesCubit`, T through `FeedCubit`, and F and Escape through
+`ControlsCubit`. The two keys the service does not own are passed in as callbacks: the pre-watch quiz reads the analysis
+the screen holds, and C posts the card for the line being heard through the screen's own line lookup. `onQuizAnswer`
+answers whether a card was there to answer, which is what the key's return value becomes.
+- **The guards are the ones that were there, in the same order.** A key on its way up is refused, so is a screen whose
+route is not current; a focused `EditableText` keeps every key except Escape, which lets it go; only the arrows and the
+brackets survive a held key, which is why the `_ when repeat => null` arm still stands where it did in the map.
+- **One handler, not a `Shortcuts`/`Actions` tree.** A `HardwareKeyboard` handler runs before the focus tree, so a
+focused button cannot swallow Space; `docs/DECISIONS.md` recorded that choice for the player and this changes nothing
+about it.
+- **Tested by calling it, not by typing.** `test/features/player/presentation/services/keyboard_shortcuts_test.dart`
+hands the service synthetic key events and reads the cubits' states: a key going up, a key nothing answers to, a focused
+field, a repeat, and one test per key group. The registration is tested for real, through `sendKeyEvent`.

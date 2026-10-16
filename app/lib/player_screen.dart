@@ -38,6 +38,7 @@ import 'package:learnflex/features/player/domain/repositories/video_player_repos
 import 'package:learnflex/features/player/presentation/cubit/controls_cubit.dart';
 import 'package:learnflex/features/player/presentation/cubit/playback_cubit.dart';
 import 'package:learnflex/features/player/presentation/cubit/playback_state.dart';
+import 'package:learnflex/features/player/presentation/services/keyboard_shortcuts.dart';
 import 'package:learnflex/features/player/presentation/widgets/control_bar.dart';
 import 'package:learnflex/features/player/presentation/widgets/playback_error_view.dart';
 import 'package:learnflex/features/player/presentation/widgets/resume_prompt.dart';
@@ -92,6 +93,9 @@ class PlayerScreen extends StatefulWidget {
 }
 
 class _PlayerScreenState extends State<PlayerScreen> {
+  /// The player's keys, registered for as long as the screen is on.
+  late final KeyboardShortcuts shortcuts;
+
   /// The pre-watch analysis of the loaded source, and the speech recognition
   /// that can make one. Both are the deck's, not the session's.
   Analysis? analysis;
@@ -117,14 +121,22 @@ class _PlayerScreenState extends State<PlayerScreen> {
   @override
   void initState() {
     super.initState();
-    HardwareKeyboard.instance.addHandler(onKey);
+    shortcuts = KeyboardShortcuts(
+      context: context,
+      playback: playback,
+      subtitles: sub,
+      feed: feed,
+      controls: context.read<ControlsCubit>(),
+      onQuizAnswer: answerQuizKey,
+      onTranslateLine: translateLine,
+    )..register();
     lineWatch = widget.player.position.listen(onPosition);
     open(widget.request);
   }
 
   @override
   void dispose() {
-    HardwareKeyboard.instance.removeHandler(onKey);
+    shortcuts.unregister();
     lineWatch?.cancel();
     analysis?.close();
     speech?.cancel();
@@ -279,6 +291,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// Answer a quiz card: true for "I know this", false for "I don't".
   void answerQuiz(WordCard card, bool known) =>
       analysis?.setStatus(card.lemma, known ? 'known' : 'unknown');
+
+  /// The K and D keys, and the arrows, while the pre-watch screen is up: the
+  /// next card the learner has not answered. Answers false when the quiz is
+  /// over, so the key is left to the screen behind the screen.
+  bool answerQuizKey(bool known) {
+    final next = analysis?.unanswered.firstOrNull;
+    if (next == null) return false;
+    answerQuiz(next, known);
+    return true;
+  }
 
   /// Start watching or Skip quiz: either way the quiz is over, so the words marked unknown
   /// get translated and nothing else.
@@ -457,58 +479,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void ask() {
     unawaited(widget.player.pause());
     feed.focusAskBox();
-  }
-
-  /// Player shortcuts (SPEC › Keyboard shortcuts). Runs before the focus tree, so a
-  /// focused button can't swallow Space; stays out of the way while typing or in a menu.
-  bool onKey(KeyEvent e) {
-    if (e is KeyUpEvent || !(ModalRoute.of(context)?.isCurrent ?? true)) {
-      return false;
-    }
-    final key = e.logicalKey;
-    // The focused node belongs to a Focus inside EditableText, hence the ancestor lookup.
-    final focused = FocusManager.instance.primaryFocus?.context;
-    if (focused?.findAncestorStateOfType<EditableTextState>() != null) {
-      if (key != LogicalKeyboardKey.escape) return false;
-      FocusManager.instance.primaryFocus!.unfocus();
-      return true;
-    }
-    final repeat = e is KeyRepeatEvent;
-    if (playback.state.prewatch) {
-      final next = analysis?.unanswered.firstOrNull;
-      final known = switch (key) {
-        LogicalKeyboardKey.keyK || LogicalKeyboardKey.arrowRight => true,
-        LogicalKeyboardKey.keyD || LogicalKeyboardKey.arrowLeft => false,
-        _ => null,
-      };
-      if (known == null || next == null || repeat) return false;
-      answerQuiz(next, known);
-      return true;
-    }
-    final VoidCallback? action = switch (key) {
-      LogicalKeyboardKey.arrowLeft => () =>
-        unawaited(playback.seekBy(const Duration(seconds: -5))),
-      LogicalKeyboardKey.arrowRight => () =>
-        unawaited(playback.seekBy(const Duration(seconds: 5))),
-      LogicalKeyboardKey.bracketLeft => () => shiftSubtitles(-100),
-      LogicalKeyboardKey.bracketRight => () => shiftSubtitles(100),
-      _ when repeat => null,
-      LogicalKeyboardKey.space => () => unawaited(widget.player.playOrPause()),
-      LogicalKeyboardKey.keyA => ask,
-      LogicalKeyboardKey.keyT => feed.togglePanel,
-      LogicalKeyboardKey.keyF => () =>
-        unawaited(context.read<ControlsCubit>().toggleFullscreen()),
-      LogicalKeyboardKey.keyR => replayLine,
-      LogicalKeyboardKey.keyC => translateLine,
-      LogicalKeyboardKey.keyS => () => replayLine(slow: true),
-      LogicalKeyboardKey.keyB => sub.toggleBlur,
-      LogicalKeyboardKey.keyL => sub.toggleNativeLine,
-      LogicalKeyboardKey.escape => () =>
-        unawaited(context.read<ControlsCubit>().leaveFullscreen()),
-      _ => null,
-    };
-    action?.call();
-    return action != null;
   }
 
   Future<void> pick() async {
