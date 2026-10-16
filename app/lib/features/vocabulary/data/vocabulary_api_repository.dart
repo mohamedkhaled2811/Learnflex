@@ -7,10 +7,16 @@ import 'package:learnflex/features/vocabulary/domain/vocabulary_filter.dart';
 
 /// [VocabularyRepository] over the sidecar's HTTP API, turning a filter into the
 /// query the endpoint takes.
+///
+/// [now] is the clock the "saved within N days" filter is measured against. It
+/// is a dependency rather than a call to [DateTime.now] in the middle of the
+/// query, so what the list asked for can be asserted.
 class VocabularyApiRepository implements VocabularyRepository {
-  VocabularyApiRepository(this._sidecar);
+  VocabularyApiRepository(this._sidecar, {DateTime Function()? now})
+    : _now = now ?? DateTime.now;
 
   final SidecarClient _sidecar;
+  final DateTime Function() _now;
 
   @override
   Future<Result<({List<VocabEntry> entries, int total})>> search(
@@ -20,7 +26,7 @@ class VocabularyApiRepository implements VocabularyRepository {
   }) => attempt(() async {
     final since = filter.sinceDays == null
         ? null
-        : DateTime.now().subtract(Duration(days: filter.sinceDays!));
+        : _now().subtract(Duration(days: filter.sinceDays!));
     final uri = Uri(
       path: '/vocabulary',
       queryParameters: {
@@ -84,14 +90,13 @@ class VocabularyApiRepository implements VocabularyRepository {
   });
 
   @override
-  Future<Result<VocabEntry>> saveNotes(int id, String notes) => attempt(
-    () async {
-      final res = await _sidecar.send('PATCH', '/vocabulary/$id', {
-        'notes': notes,
+  Future<Result<VocabEntry>> saveNotes(int id, String notes) =>
+      attempt(() async {
+        final res = await _sidecar.send('PATCH', '/vocabulary/$id', {
+          'notes': notes,
+        });
+        return VocabEntry.fromJson(res);
       });
-      return VocabEntry.fromJson(res);
-    },
-  );
 
   @override
   Future<Result<Unit>> delete(int id) => attempt(() async {
