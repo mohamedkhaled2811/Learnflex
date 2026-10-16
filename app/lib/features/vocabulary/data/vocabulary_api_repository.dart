@@ -1,9 +1,12 @@
 import 'package:learnflex/core/error/result.dart';
 import 'package:learnflex/core/sidecar/sidecar_client.dart';
+import 'package:learnflex/features/vocabulary/data/vocabulary_dto.dart';
 import 'package:learnflex/features/vocabulary/domain/entities/film.dart';
 import 'package:learnflex/features/vocabulary/domain/entities/vocab_entry.dart';
 import 'package:learnflex/features/vocabulary/domain/repositories/vocabulary_repository.dart';
 import 'package:learnflex/features/vocabulary/domain/vocabulary_filter.dart';
+import 'package:learnflex/features/word_cards/data/word_card_dto.dart';
+import 'package:learnflex/features/word_cards/domain/entities/word_card.dart';
 
 /// [VocabularyRepository] over the sidecar's HTTP API, turning a filter into the
 /// query the endpoint takes.
@@ -41,40 +44,28 @@ class VocabularyApiRepository implements VocabularyRepository {
       },
     );
     final res = await _sidecar.send('GET', '$uri');
-    return (
-      entries: [
-        for (final e in res['entries'] as List)
-          VocabEntry.fromJson(e as Map<String, dynamic>),
-      ],
-      total: res['total'] as int,
-    );
+    final page = VocabularyPageDto.fromJson(res);
+    return (entries: page.entries, total: page.total);
   });
 
   @override
   Future<Result<List<Film>>> films() => attempt(() async {
     final res = await _sidecar.send('GET', '/vocabulary/films');
-    return [
-      for (final m in res['films'] as List)
-        (
-          mediaId: m['media_id'] as String,
-          title: m['title'] as String,
-          count: m['count'] as int,
-        ),
-    ];
+    return VocabularyFilmsDto.fromJson(res).films;
   });
 
   @override
   Future<Result<VocabEntry>> saveCard({
     required int sourceId,
     required int cueIndex,
-    required Map<String, dynamic> card,
+    required WordCard card,
   }) => attempt(() async {
     final res = await _sidecar.send('POST', '/vocabulary', {
       'source_id': sourceId,
       'cue_index': cueIndex,
-      'card': card,
+      'card': WordCardDto.fromDomain(card).toJson(),
     });
-    return VocabEntry.fromJson(res);
+    return VocabEntryDto.fromJson(res).toDomain();
   });
 
   @override
@@ -95,7 +86,7 @@ class VocabularyApiRepository implements VocabularyRepository {
         final res = await _sidecar.send('PATCH', '/vocabulary/$id', {
           'notes': notes,
         });
-        return VocabEntry.fromJson(res);
+        return VocabEntryDto.fromJson(res).toDomain();
       });
 
   @override
@@ -115,6 +106,6 @@ class VocabularyApiRepository implements VocabularyRepository {
       'path': path,
       'media_id': mediaId,
     });
-    return res['written'] as int;
+    return ExportResultDto.fromJson(res).written;
   });
 }

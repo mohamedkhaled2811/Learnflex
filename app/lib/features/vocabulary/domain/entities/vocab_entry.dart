@@ -26,32 +26,6 @@ class VocabEntry extends Equatable {
     required this.savedAt,
   });
 
-  factory VocabEntry.fromJson(Map<String, dynamic> j) => VocabEntry(
-    id: j['id'] as int,
-    term: j['term'] as String,
-    lemma: j['lemma'] as String,
-    kind: j['kind'] as String,
-    translation: j['translation'] as String,
-    explanation: j['explanation'] as String,
-    ipa: j['ipa'] as String?,
-    sentence: j['sentence'] as String,
-    notes: j['notes'] as String?,
-    status: j['status'] as String,
-    mediaTitle: j['media_title'] as String?,
-    mediaPath: j['media_path'] as String?,
-    fileExists: j['file_exists'] as bool,
-    start: _ms(j['start_ms']),
-    end: _ms(j['end_ms']),
-    offset: _ms(j['offset_ms']) ?? Duration.zero,
-    dueAt: j['due_at'] as int?,
-    savedAt: DateTime.fromMillisecondsSinceEpoch(
-      (j['created_at'] as int) * 1000,
-    ),
-  );
-
-  static Duration? _ms(Object? v) =>
-      v == null ? null : Duration(milliseconds: v as int);
-
   /// How far before the line's start a clip opens.
   static const clipLead = Duration(seconds: 2);
 

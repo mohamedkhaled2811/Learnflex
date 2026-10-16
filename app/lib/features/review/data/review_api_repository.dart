@@ -1,6 +1,7 @@
 import 'package:learnflex/core/error/result.dart';
 import 'package:learnflex/core/sidecar/sidecar_client.dart';
 import 'package:learnflex/features/review/domain/repositories/review_repository.dart';
+import 'package:learnflex/features/vocabulary/data/vocabulary_dto.dart';
 import 'package:learnflex/features/vocabulary/domain/entities/vocab_entry.dart';
 
 /// [ReviewRepository] over the sidecar's HTTP API.
@@ -18,7 +19,7 @@ class ReviewApiRepository implements ReviewRepository {
       count: res['due_count'] as int,
       entries: [
         for (final e in res['entries'] as List)
-          VocabEntry.fromJson(e as Map<String, dynamic>),
+          VocabEntryDto.fromJson(e as Map<String, dynamic>).toDomain(),
       ],
     );
   });
