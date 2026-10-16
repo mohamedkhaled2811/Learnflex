@@ -741,3 +741,43 @@ arriving quietly.
 The two `OutlinedButton.styleFrom` sites — `prewatch.dart:285` and `player_screen.dart:1187` — write a
 style by hand and are left that way on purpose: two call sites that happen to agree are not an
 app-wide look, and promoting either would style every button to suit two.
+
+## 2026-10-16 · A wire shape gets a DTO where it is read, not where it is stored
+
+The app had no DTOs: every reader of a sidecar answer indexed the same `Map<String, dynamic>` for
+the keys it wanted, at the call site. A key rename or a shape change had no home and no guard — the
+reader that wanted `pause_on_unknown` and the reader that wanted `ui_language` agreed only by
+happening to spell the same string. The DTOs introduced across the features give each answer one
+name, read once, and the guard in `test/core/architecture_test.dart` fails the build when a feature's
+`domain/` reaches for the wire again.
+
+The convention, and the boundaries it deliberately does not cross:
+
+- **A DTO lives where its answer is read: the feature's `data/`.** `core/sidecar/wire/` holds only
+  the three shapes that produce no feature's value type — `GET /settings` (read by four features and
+  two screens), `POST /llm/test`, `POST /media/probe`. A shape that becomes a feature entity belongs
+  to that feature, not to core.
+- **Only `WordCardDto` is bidirectional.** It is the one thing the app sends back to the sidecar, so
+  it carries `toDomain`/`fromDomain`/`toJson` as a mapper. Every other DTO is read-once: `fromJson`
+  builds domain values eagerly, and there is no `toJson` to keep in sync with a request nobody
+  re-sends.
+- **One wire → one entity: expose `toDomain()`.** One wire → several values: expose named fields
+  already in domain types. A method with nothing to answer returns `Result<Unit>`.
+- **Request bodies stay inline maps at the call site.** Only answers get named types. A DTO for a
+  body nobody reads is a thing to keep in sync rather than a fact about the answer.
+- **No unread field is hoisted into a DTO.** `MediaSettingsDto` holds the nine keys the app reads;
+  the sidecar's defaults run to a dozen more (`timeout_analysis`, `max_parallel_remote`, the
+  temperatures). A field nobody reads is a thing to keep in sync, not a fact about the answer.
+- **A repository interface takes value types, not raw maps.** `VocabularyRepository.saveCard` now
+  takes a `WordCard`; `SubtitleRepository.sourcesFromOpenMedia(Map<String, dynamic>)` was deleted as
+  dead code. A raw map crossing the domain seam is the same defect as a `fromJson` on an entity.
+
+`test/core/architecture_test.dart` holds the rule: `lib/features/*/domain/` may not name `fromJson`,
+`toJson`, `jsonDecode`, `jsonEncode` or a `Map<String, dynamic>`, and a feature's `data/` layer must
+still read the wire so the rule cannot pass for the wrong reason. `dart:convert` is not banned there:
+`profiles/domain/known_words.dart` uses `LineSplitter` to split a learner-pasted word list, which is
+a domain utility, not the sidecar's wire.
+
+The DTOs are hand-written, not generated. The sidecar's answers are small and the app reads a
+minority of their keys; a generator would produce a type for the dozen keys nobody reads, and the
+`fromJson` that names the keys the app reads is the fact worth holding.
