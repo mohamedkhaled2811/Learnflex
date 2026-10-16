@@ -1,5 +1,6 @@
 import 'package:learnflex/core/error/result.dart';
 import 'package:learnflex/core/sidecar/sidecar_client.dart';
+import 'package:learnflex/features/library/data/library_folder_dto.dart';
 import 'package:learnflex/features/library/data/system_thumbnails.dart';
 import 'package:learnflex/features/library/domain/entities/library_folder.dart';
 import 'package:learnflex/features/library/domain/repositories/library_repository.dart';
@@ -19,7 +20,7 @@ class LibraryApiRepository implements LibraryRepository {
     final res = await _sidecar.send('GET', uri);
     return res['path'] == null
         ? null
-        : LibraryFolder.fromJson(res, thumbnailOf: systemThumbnail);
+        : LibraryFolderDto.fromJson(res, thumbnailOf: systemThumbnail).toDomain();
   });
 
   @override

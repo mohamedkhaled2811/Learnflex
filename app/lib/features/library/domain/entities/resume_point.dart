@@ -9,13 +9,6 @@ class UpcomingWord extends Equatable {
     required this.at,
   });
 
-  factory UpcomingWord.fromJson(Map<String, dynamic> j) => UpcomingWord(
-    term: j['term'] as String,
-    translation: j['translation'] as String? ?? '',
-    type: j['type'] as String,
-    at: Duration(milliseconds: j['at_ms'] as int),
-  );
-
   final String term;
   final String translation;
 
@@ -40,19 +33,6 @@ class ResumePoint extends Equatable {
     this.count = 0,
     this.words = const [],
   });
-
-  factory ResumePoint.fromJson(Map<String, dynamic> j) {
-    final upcoming = j['upcoming'] as Map<String, dynamic>;
-    return ResumePoint(
-      path: j['path'] as String,
-      minutes: upcoming['minutes'] as int,
-      count: upcoming['count'] as int,
-      words: [
-        for (final w in upcoming['words'] as List)
-          UpcomingWord.fromJson(w as Map<String, dynamic>),
-      ],
-    );
-  }
 
   final String path;
 

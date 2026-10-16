@@ -22,31 +22,6 @@ class LibraryVideo extends Equatable {
     this.thumbnail,
   });
 
-  /// [thumbnail] is not in the JSON: the data layer finds it on this machine.
-  factory LibraryVideo.fromJson(Map<String, dynamic> j, {String? thumbnail}) =>
-      LibraryVideo(
-        path: j['path'] as String,
-        file: j['file'] as String,
-        title: j['title'] as String,
-        episode: j['episode'] as int?,
-        duration: switch (j['duration_ms']) {
-          final int ms => Duration(milliseconds: ms),
-          _ => null,
-        },
-        position: Duration(milliseconds: j['position_ms'] as int),
-        status: switch (j['status']) {
-          'progress' => VideoStatus.inProgress,
-          'watched' => VideoStatus.watched,
-          _ => VideoStatus.unwatched,
-        },
-        subtitles: (j['subtitles'] as List).cast<String>(),
-        hasSubtitles: j['has_subtitles'] as bool,
-        knownPercent: j['known_pct'] as int?,
-        newWords: j['new_words'] as int?,
-        savedWords: j['saved_words'] as int,
-        thumbnail: thumbnail,
-      );
-
   final String path;
 
   /// The file's name, with its extension.
