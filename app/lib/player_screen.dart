@@ -30,6 +30,9 @@ import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
 import 'package:learnflex/features/profiles/presentation/profile_picker.dart';
 import 'package:learnflex/features/profiles/presentation/widgets/profile_avatar.dart';
+import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
+import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dart';
+import 'package:learnflex/features/subtitles/domain/entities/word_ref.dart';
 import 'package:learnflex/features/vocabulary/domain/repositories/vocabulary_repository.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
@@ -45,7 +48,6 @@ import 'overlay.dart';
 import 'prewatch.dart';
 import 'settings_screen.dart';
 import 'speech.dart';
-import 'subtitles.dart';
 
 const videoExtensions = [
   'mkv',
@@ -105,11 +107,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Timer? hideControls;
   bool panelOpen = true;
   (Duration?, Duration?) loop = (null, null);
-  List<SubSource> sources = [];
-  SubSource? source;
+  List<SubtitleSource> sources = [];
+  SubtitleSource? source;
   List<Cue> cues = [];
   String? subtitleStatus; // "Loading subtitles…", a count, or why it failed
-  SubSource? nativeSource; // optional second line in the native language
+  SubtitleSource? nativeSource; // optional second line in the native language
   List<Cue> nativeCues = [];
   bool showNative = true;
   bool blur = false;
@@ -121,9 +123,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   String?
   askAbout; // what the next question is about (selected words or a card)
   bool chatting = false;
-  // Shift+click picks words for "Ask about this", keyed like the overlay's wordKey.
+  // Shift+click picks words for "Ask about this", keyed by where each one sits.
   final selectedWords =
-      <String, ({Cue cue, int line, int token, String word})>{};
+      <WordRef, ({Cue cue, int line, int token, String word})>{};
   final cardCache = <String, Map<String, dynamic>>{}; // '$sourceId:$cue:$word'
   StreamSubscription<Duration>? slowReplay;
   final askFocus = FocusNode();
@@ -269,7 +271,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
         if (saved > const Duration(seconds: 5) && start == null) {
           resumeAt = saved;
         }
-        sources = (media['subtitle_sources'] as List).cast<SubSource>();
+        sources = [
+          for (final j in media['subtitle_sources'] as List)
+            SubtitleSource.fromJson(j as Map<String, dynamic>),
+        ];
         offset = Duration(milliseconds: media['subtitle_offset_ms'] as int);
         rotate = media['rotate'] as int;
       });
@@ -280,7 +285,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       final pick = defaultSource(sources, learner.targetLang);
       if (pick != null) selectSource(pick);
       final second = defaultSource(
-        sources.where((x) => !sameSource(x, pick)).toList(),
+        sources.where((x) => x != pick).toList(),
         learner.nativeLang,
         untaggedCounts: false,
       );
@@ -298,11 +303,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
     await player.seek(to);
   }
 
-  Future<(int, List<Cue>)> fetchCues(SubSource s) async {
+  Future<(int, List<Cue>)> fetchCues(SubtitleSource s) async {
     final sidecar = widget.sidecar;
     final res = await sidecar.send('POST', '/subtitles/load', {
       'media_id': mediaId,
-      for (final k in ['kind', 'locator', 'codec', 'lang']) k: s[k],
+      'kind': s.kind.wire,
+      'locator': s.locator,
+      'codec': s.codec,
+      'lang': s.lang,
     });
     return (
       res['source_id'] as int,
@@ -310,7 +318,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     );
   }
 
-  Future<void> selectNative(SubSource? s) async {
+  Future<void> selectNative(SubtitleSource? s) async {
     final path = this.path;
     setState(() {
       nativeSource = s;
@@ -319,7 +327,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (s == null || mediaId == null) return;
     try {
       final (_, loaded) = await fetchCues(s);
-      if (mounted && this.path == path && sameSource(nativeSource, s)) {
+      if (mounted && this.path == path && nativeSource == s) {
         setState(() => nativeCues = loaded);
       }
     } catch (e) {
@@ -327,7 +335,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
-  Future<void> selectSource(SubSource? s) async {
+  Future<void> selectSource(SubtitleSource? s) async {
     final path = this.path;
     analysis?.close();
     setState(() {
@@ -339,7 +347,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (s == null || mediaId == null) return;
     try {
       final (id, loaded) = await fetchCues(s);
-      if (!mounted || this.path != path || !sameSource(source, s)) return;
+      if (!mounted || this.path != path || source != s) return;
       setState(() {
         sourceId = id;
         cues = loaded;
@@ -349,7 +357,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       });
       if (loaded.isNotEmpty) startAnalysis(id);
     } catch (e) {
-      if (mounted && this.path == path && sameSource(source, s)) {
+      if (mounted && this.path == path && source == s) {
         setState(() => subtitleStatus = context.l10n.couldntLoadSubtitles(e));
       }
     }
@@ -420,8 +428,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   /// New speech-recognition subtitles: list them and load them (which starts the analysis).
-  void onSpeechDone(SubSource s) {
-    if (!sources.any((x) => sameSource(x, s))) {
+  void onSpeechDone(SubtitleSource s) {
+    if (!sources.contains(s)) {
       setState(() => sources = [...sources, s]);
     }
     selectSource(s);
@@ -494,15 +502,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
       ],
     );
     if (file == null) return;
-    final s = <String, dynamic>{
-      'kind': 'external',
-      'locator': file.path,
-      'lang': null,
-      'codec': file.name.split('.').last.toLowerCase(),
-      'title': file.name,
-      'image': false,
-    };
-    if (!sources.any((x) => sameSource(x, s))) {
+    final s = SubtitleSource(
+      kind: SubtitleSourceKind.external,
+      locator: file.path,
+      codec: file.name.split('.').last.toLowerCase(),
+      title: file.name,
+    );
+    if (!sources.contains(s)) {
       setState(() => sources = [...sources, s]);
     }
     selectSource(s);
@@ -671,10 +677,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// Shift+click: add the word to or remove it from the "Ask about this" selection.
   Future<void> onWord(Cue cue, String word, int line, int token) async {
     if (HardwareKeyboard.instance.isShiftPressed) {
-      final key = wordKey(cue, line, token);
+      final ref = WordRef(cue.index, line, token);
       setState(() {
-        if (selectedWords.remove(key) == null) {
-          selectedWords[key] = (cue: cue, line: line, token: token, word: word);
+        if (selectedWords.remove(ref) == null) {
+          selectedWords[ref] = (cue: cue, line: line, token: token, word: word);
         }
       });
       return;

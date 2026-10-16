@@ -11,6 +11,7 @@ import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/format/clock.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/widgets/glass.dart';
+import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dart';
 import 'package:media_kit/media_kit.dart';
 
 import 'markers.dart';
@@ -103,12 +104,12 @@ class ControlBar extends StatelessWidget {
   final VoidCallback onAbLoop;
   final VoidCallback onFrameStep;
   final VoidCallback onFullscreen;
-  final List<SubSource> sources;
-  final SubSource? source;
-  final ValueChanged<SubSource?> onSource;
+  final List<SubtitleSource> sources;
+  final SubtitleSource? source;
+  final ValueChanged<SubtitleSource?> onSource;
   final VoidCallback onLoadFile;
-  final SubSource? nativeSource;
-  final ValueChanged<SubSource?> onNative;
+  final SubtitleSource? nativeSource;
+  final ValueChanged<SubtitleSource?> onNative;
   final bool blur;
   final VoidCallback onBlur;
   final VoidCallback onReplay;
@@ -292,12 +293,6 @@ class ControlBar extends StatelessWidget {
   }
 }
 
-/// A subtitle source from the sidecar: {kind, locator, lang, codec, title, image}.
-typedef SubSource = Map<String, dynamic>;
-
-bool sameSource(SubSource? a, SubSource? b) =>
-    a?['kind'] == b?['kind'] && a?['locator'] == b?['locator'];
-
 /// Audio tracks (switched in mpv) and subtitle sources (found by the sidecar, drawn
 /// by the app's own overlay) in one menu.
 class _TracksMenu extends StatelessWidget {
@@ -313,18 +308,18 @@ class _TracksMenu extends StatelessWidget {
   });
 
   final Player player;
-  final List<SubSource> sources;
-  final SubSource? source;
-  final ValueChanged<SubSource?> onSource;
+  final List<SubtitleSource> sources;
+  final SubtitleSource? source;
+  final ValueChanged<SubtitleSource?> onSource;
   final VoidCallback onLoadFile;
   final VoidCallback? onSpeech;
-  final SubSource? nativeSource;
-  final ValueChanged<SubSource?> onNative;
+  final SubtitleSource? nativeSource;
+  final ValueChanged<SubtitleSource?> onNative;
 
-  static String _sourceLabel(SubSource s) => [
-    s['lang'],
-    s['title'],
-    s['codec'],
+  static String _sourceLabel(SubtitleSource s) => [
+    s.lang,
+    s.title,
+    s.codec,
   ].whereType<String>().where((p) => p.isNotEmpty).join(' · ');
 
   // mpv lists 'auto' and 'no' as tracks too.
@@ -372,13 +367,13 @@ class _TracksMenu extends StatelessWidget {
         player.setAudioTrack(t);
       case 'off':
         onSource(null);
-      case ('native', final SubSource? s):
+      case ('native', final SubtitleSource? s):
         onNative(s);
       case 'file':
         onLoadFile();
       case 'speech':
         onSpeech?.call();
-      case SubSource s:
+      case SubtitleSource s:
         onSource(s);
     }
   }
@@ -411,10 +406,10 @@ class _TracksMenu extends StatelessWidget {
       for (final s in sources)
         CheckedPopupMenuItem(
           value: s,
-          enabled: s['image'] != true,
-          checked: sameSource(s, source),
+          enabled: !s.isImageBased,
+          checked: s == source,
           child: Text(
-            s['image'] == true
+            s.isImageBased
                 ? context.l10n.imageSubtitleTrack(_sourceLabel(s))
                 : _sourceLabel(s),
           ),
@@ -432,10 +427,10 @@ class _TracksMenu extends StatelessWidget {
         checked: nativeSource == null,
         child: Text(context.l10n.off),
       ),
-      for (final s in sources.where((s) => s['image'] != true))
+      for (final s in sources.where((s) => !s.isImageBased))
         CheckedPopupMenuItem(
           value: ('native', s),
-          checked: sameSource(s, nativeSource),
+          checked: s == nativeSource,
           child: Text(_sourceLabel(s)),
         ),
     ];

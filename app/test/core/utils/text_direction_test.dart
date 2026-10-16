@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:learnflex/subtitles.dart';
+import 'package:learnflex/core/utils/text_direction.dart';
 
 void main() {
   test('direction follows the first letter', () {

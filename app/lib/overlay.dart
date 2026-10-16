@@ -7,9 +7,11 @@ import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
+import 'package:learnflex/core/utils/text_direction.dart';
+import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
+import 'package:learnflex/features/subtitles/domain/entities/subtitle_token.dart';
+import 'package:learnflex/features/subtitles/domain/entities/word_ref.dart';
 import 'package:media_kit/media_kit.dart';
-
-import 'subtitles.dart';
 
 /// The subtitle line(s) on screen, drawn by the app so every word is clickable.
 /// Rebuilds only when the set of lines on screen changes, not on every position tick.
@@ -39,8 +41,8 @@ class SubtitleOverlay extends StatefulWidget {
   /// Listening practice: text stays blurred until the pointer is over it.
   final bool blur;
 
-  /// Words picked with shift+click, as `cue:line:token` (see [wordKey]).
-  final Set<String> selected;
+  /// Words picked with shift+click.
+  final Set<WordRef> selected;
   final void Function(Cue cue, String word, int line, int token) onWord;
 
   @override
@@ -107,7 +109,7 @@ class _SubtitleOverlayState extends State<SubtitleOverlay> {
                   t.word
                       ? _Word(
                           t.text,
-                          widget.selected.contains(wordKey(cue, l, i)),
+                          widget.selected.contains(WordRef(cue.index, l, i)),
                           () => widget.onWord(cue, t.text, l, i),
                         )
                       : Text(t.text, style: _main),
@@ -159,8 +161,6 @@ final _native = AppTextStyles.arabic.copyWith(
   height: AppLineHeight.base,
   color: ColorManager.translation,
 );
-
-String wordKey(Cue cue, int line, int token) => '${cue.index}:$line:$token';
 
 class _Word extends StatefulWidget {
   const _Word(this.text, this.selected, this.onTap);

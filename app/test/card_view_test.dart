@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:learnflex/card_view.dart';
+import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
 import 'package:learnflex/l10n/app_localizations.dart';
-import 'package:learnflex/subtitles.dart';
 
 void main() {
   Future<void> pump(WidgetTester tester, Map<String, dynamic> card) =>

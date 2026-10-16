@@ -9,9 +9,9 @@ import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/format/clock.dart';
 import 'package:learnflex/core/strings/l10n.dart';
+import 'package:learnflex/core/utils/text_direction.dart';
 import 'package:learnflex/core/widgets/glass.dart';
-
-import 'subtitles.dart';
+import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
 
 /// The panel's one chronological stream of word cards and chat messages.
 sealed class FeedItem {}
