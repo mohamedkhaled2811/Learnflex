@@ -28,10 +28,9 @@ abstract final class AppSize {
   static const knobRadius = AppScale.s7;
   static const knobGlowRadius = AppScale.s9;
 
-  // Volume slider
+  // Volume bar
   static const sliderWidth = AppScale.s80;
   static const sliderTrackHeight = AppScale.s3;
-  static const sliderThumbRadius = AppScale.s6;
 
   // Content widths
   static const chatBubbleMaxWidth = AppScale.s340;
