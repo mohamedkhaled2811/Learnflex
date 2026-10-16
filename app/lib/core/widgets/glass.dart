@@ -74,6 +74,58 @@ class CtlButton extends StatelessWidget {
   }
 }
 
+/// Segmented pill switch over a small set of choices (the panel's Feed / Cards /
+/// Chat). [selected] is an index into [labels], which the caller builds from the
+/// same order.
+class PillTabs extends StatelessWidget {
+  const PillTabs({
+    super.key,
+    required this.labels,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final List<String> labels;
+  final int selected;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppScale.s4),
+      decoration: BoxDecoration(
+        color: ColorManager.fill,
+        borderRadius: BorderRadius.circular(AppRadii.pill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < labels.length; i++)
+            Semantics(
+              selected: i == selected,
+              child: TextButton(
+                onPressed: () => onChanged(i),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, AppScale.s36),
+                  padding: const EdgeInsets.symmetric(horizontal: AppScale.s16),
+                  shape: AppBorders.stadium,
+                  backgroundColor: i == selected
+                      ? ColorManager.accent
+                      : ColorManager.transparent,
+                  foregroundColor: i == selected
+                      ? ColorManager.white
+                      : ColorManager.muted,
+                  textStyle: AppTextStyles.semiBold(size: AppFontSize.s14),
+                ),
+                child: Text(labels[i]),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Behind the full-screen views (vocabulary, review, profiles): deep blue at
 /// the top left, plum at the bottom right.
 class Backdrop extends StatelessWidget {

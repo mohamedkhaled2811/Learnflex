@@ -22,7 +22,7 @@ A feature is layered:
 
 `core/` is the layer features build on, so it imports no feature; `test/core/architecture_test.dart` enforces that.
 
-`app/lib/*.dart` is the player's pre-refactor code (`player_screen.dart`, `glass.dart`, `feed.dart`, `card_view.dart`, `prewatch.dart`, `speech.dart`, `settings_screen.dart`, `analysis.dart`, `markers.dart`). Change it when the task is the player. Put new code in `core/` or in a feature.
+`app/lib/*.dart` is the player's pre-refactor code (`player_screen.dart`, `glass.dart`, `prewatch.dart`, `speech.dart`, `settings_screen.dart`, `analysis.dart`, `markers.dart`). Change it when the task is the player. Put new code in `core/` or in a feature.
 
 ## Take every design value from a manager
 

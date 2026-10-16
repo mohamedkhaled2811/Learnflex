@@ -10,6 +10,7 @@ import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
+import 'package:learnflex/features/word_cards/domain/entities/word_card.dart';
 
 import 'analysis.dart';
 import 'speech.dart';
@@ -34,7 +35,7 @@ class PreWatch extends StatelessWidget {
   final String whisperModel;
   final ValueChanged<String> onWhisperModel;
   final List<Cue> cues;
-  final void Function(Map<String, dynamic> card, bool known) onAnswer;
+  final void Function(WordCard card, bool known) onAnswer;
   final VoidCallback onStart;
   final VoidCallback onSettings;
 
@@ -120,7 +121,7 @@ class PreWatch extends StatelessWidget {
               if (next != null)
                 _QuizCard(
                   card: next,
-                  line: cueText(next['first_cue_idx'] as int),
+                  line: cueText(next.firstCueIndex),
                   left: left,
                   onAnswer: (known) => onAnswer(next, known),
                 )
@@ -156,8 +157,12 @@ class PreWatch extends StatelessWidget {
     );
   }
 
-  String cueText(int index) =>
-      index < cues.length ? cues[index].text.replaceAll('\n', ' ') : '';
+  /// The text of line [index], or nothing for a line the loaded cues do not
+  /// have — a card the deck numbers by a line this source has no cues for.
+  String cueText(int? index) =>
+      index != null && index < cues.length
+      ? cues[index].text.replaceAll('\n', ' ')
+      : '';
 }
 
 /// No subtitles in the target language: offer to make them from the audio.
@@ -234,23 +239,20 @@ class _QuizCard extends StatelessWidget {
     required this.onAnswer,
   });
 
-  final Map<String, dynamic> card;
+  final WordCard card;
   final String line;
   final int left;
   final ValueChanged<bool> onAnswer;
 
   @override
   Widget build(BuildContext context) {
-    final term = card['term'] as String;
     return Container(
       padding: const EdgeInsets.all(AppScale.s20),
       decoration: BoxDecoration(
         color: ColorManager.fill,
         borderRadius: BorderRadius.circular(AppRadii.card),
         border: AppBorders.around(
-          (card['type'] == 'word'
-                  ? ColorManager.accentSoft
-                  : ColorManager.expression)
+          (card.expression ? ColorManager.expression : ColorManager.accentSoft)
               .withValues(alpha: .5),
         ),
       ),
@@ -263,12 +265,12 @@ class _QuizCard extends StatelessWidget {
             style: AppTextStyles.mutedAt(AppFontSize.s13),
           ),
           Text(
-            term.replaceAll('\n', ' '),
-            style: AppTextStyles.semiBold(size: AppFontSize.s30),
-          ),
-          const SizedBox(height: AppScale.s10),
-          Text.rich(
-            highlight(line, term),
+card.term.replaceAll('\n', ' '),
+              style: AppTextStyles.semiBold(size: AppFontSize.s30),
+            ),
+            const SizedBox(height: AppScale.s10),
+            Text.rich(
+              highlight(line, card.term),
             style: AppTextStyles.sized(
               AppFontSize.s17,
               height: AppLineHeight.base,

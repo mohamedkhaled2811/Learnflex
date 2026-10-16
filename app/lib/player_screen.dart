@@ -2,7 +2,7 @@
 ///
 /// It sits beside `main.dart` rather than in `core/` or a feature: the player
 /// is the one screen that is not a feature yet, and the rest of its widgets
-/// (`glass.dart`, `card_view.dart`, `feed.dart`, …) still live at `lib/`. The
+/// (`glass.dart`, `overlay.dart`, `prewatch.dart`, …) still live at `lib/`. The
 /// route generator imports this file, not `main`, so the app shell no longer
 /// depends on the player.
 library;
@@ -27,6 +27,11 @@ import 'package:learnflex/core/format/clock.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/strings/languages_manager.dart';
 import 'package:learnflex/core/widgets/glass.dart';
+import 'package:learnflex/features/chat/presentation/cubit/chat_cubit.dart';
+import 'package:learnflex/features/feed/domain/entities/feed_entry.dart';
+import 'package:learnflex/features/feed/presentation/cubit/feed_cubit.dart';
+import 'package:learnflex/features/feed/presentation/widgets/feed_list.dart';
+import 'package:learnflex/features/feed/presentation/widgets/feed_panel.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
 import 'package:learnflex/features/profiles/presentation/profile_picker.dart';
 import 'package:learnflex/features/profiles/presentation/widgets/profile_avatar.dart';
@@ -38,14 +43,13 @@ import 'package:learnflex/features/subtitles/presentation/cubit/subtitles_cubit.
 import 'package:learnflex/features/subtitles/presentation/subtitle_labels.dart';
 import 'package:learnflex/features/subtitles/presentation/widgets/subtitle_overlay.dart';
 import 'package:learnflex/features/vocabulary/domain/repositories/vocabulary_repository.dart';
+import 'package:learnflex/features/word_cards/domain/entities/word_card.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import 'analysis.dart';
-import 'card_view.dart';
 import 'core/routing/routes.dart';
 import 'core/sidecar/sidecar_client.dart';
-import 'feed.dart';
 import 'glass.dart';
 import 'markers.dart';
 import 'prewatch.dart';
@@ -102,25 +106,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
   late final player = Player();
   late final controller = VideoController(player);
   String? path;
-  int tab = 0;
   bool fullscreen = false;
   // In fullscreen the control bar hides once the mouse rests, unless it rests on the bar.
   bool controlsShown = true;
   bool overControls = false;
   Timer? hideControls;
-  bool panelOpen = true;
   (Duration?, Duration?) loop = (null, null);
-  final feed = <FeedItem>[];
-  final feedScroll = ScrollController();
-  final askText = TextEditingController();
-  String?
-  askAbout; // what the next question is about (selected words or a card)
-  bool chatting = false;
-  // Shift+click picks words for "Ask about this", keyed by where each one sits.
-  final selectedWords = <WordRef, ({Cue cue, String word})>{};
-  final cardCache = <String, Map<String, dynamic>>{}; // '$sourceId:$cue:$word'
   StreamSubscription<Duration>? slowReplay;
-  final askFocus = FocusNode();
   String? mediaId;
   int rotate =
       0; // clockwise degrees from the file's rotation tag (phone videos)
@@ -141,9 +133,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Speech? speech; // speech-recognition subtitles for the open file
   int lastCue =
       -1; // the line playback was last in, to notice entering a new one
-  final postedCards =
-      <int>{}; // analysis cards already in the feed as full cards
-  final postedOccurrences = <String>{}; // '$cardId:$cueIndex' already posted
   late final StreamSubscription<Duration> cueWatch;
   // How the first file starts, as the library asked; register uses it once.
   late bool? startResume = widget.resume;
@@ -153,6 +142,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// The subtitles of the open file: the sources, the cues of each line, the
   /// shift, and what the status line says.
   SubtitlesCubit get sub => context.read<SubtitlesCubit>();
+
+  /// The side panel: the cards and the conversation, the picked words, and what
+  /// the next question is about.
+  FeedCubit get feed => context.read<FeedCubit>();
+
+  /// The answer being written to the question the learner just asked.
+  ChatCubit get chat => context.read<ChatCubit>();
 
   @override
   void initState() {
@@ -207,9 +203,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
     speech?.cancel();
     speech?.dispose();
     savePosition();
-    askFocus.dispose();
-    feedScroll.dispose();
-    askText.dispose();
     player.dispose();
     super.dispose();
   }
@@ -222,17 +215,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
     player.open(Media(path), play: false); // the pre-watch screen comes first
     setLoop(null, null); // mpv keeps ab-loop across files
     sub.clear();
+    feed.clear();
     setState(() {
       this.path = path;
       analysis = null;
       speech = null;
       prewatch = true;
       lastCue = -1;
-      postedCards.clear();
-      postedOccurrences.clear();
-      feed.clear();
-      askAbout = null;
-      selectedWords.clear();
       mediaId = null;
       rotate = 0;
       resumeAt = null;
@@ -336,12 +325,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final offset = sub.state.offset;
     return [
       for (final c in a.shown)
-        for (final o in c['occurrences'] as List)
-          (
-            at: Duration(milliseconds: o['start_ms'] as int) + offset,
-            term: c['term'] as String,
-            expression: c['type'] != 'word',
-          ),
+        for (final o in c.occurrences)
+          (at: o.start + offset, term: c.term, expression: c.expression),
     ];
   }
 
@@ -360,25 +345,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void reachLine(Cue cue) {
     final a = analysis;
     if (a == null) return;
-    final here = [
-      for (final c in a.shown)
-        if ((c['occurrences'] as List).any((o) => o['cue_idx'] == cue.index)) c,
-    ];
+    final here = a.shown.where((card) => card.occursIn(cue.index));
+    // A line with a word the learner does not know is worth stopping on, even
+    // when every one of them has been posted already.
     if (here.isEmpty) return;
     if (pauseOnUnknown && player.state.playing) player.pause();
-    final fresh = here
-        .where((c) => postedOccurrences.add('${c['id']}:${cue.index}'))
-        .toList();
-    if (fresh.isEmpty) return;
-    changeFeed(() {
-      for (final c in fresh) {
-        feed.add(
-          postedCards.add(c['id'] as int)
-              ? CardItem(cue, c['term'] as String, card: c)
-              : SeenItem(cue, c['term'] as String),
-        );
-      }
-    });
+    feed.reachLine(cue, here, sourceId: sub.state.sourceId);
   }
 
   /// New speech-recognition subtitles: load them as the main line, which also
@@ -433,8 +405,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   /// Answer a quiz card: true for "I know this", false for "I don't".
-  void answerQuiz(Map<String, dynamic> card, bool known) =>
-      analysis?.setStatus(card['lemma'] as String, known ? 'known' : 'unknown');
+  void answerQuiz(WordCard card, bool known) =>
+      analysis?.setStatus(card.lemma, known ? 'known' : 'unknown');
 
   /// Start watching or Skip quiz: either way the quiz is over, so the words marked unknown
   /// get translated and nothing else.
@@ -586,7 +558,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final before = profiles.state.activeId;
     final picked = await showProfilePicker(context);
     if (picked == null || picked.id == before || !mounted) return;
-    cardCache.clear(); // cards are written for a learner's languages and level
+    feed.forgetCards(); // cards are written for a learner's languages and level
     final path = this.path;
     if (path != null) {
       open(path);
@@ -595,31 +567,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
-  /// Changes the feed and keeps it scrolled to the end, unless the reader scrolled up.
-  void changeFeed(VoidCallback change) {
-    final stick =
-        !feedScroll.hasClients ||
-        feedScroll.position.pixels >= feedScroll.position.maxScrollExtent - 40;
-    setState(change);
-    if (stick) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (feedScroll.hasClients) {
-          feedScroll.jumpTo(feedScroll.position.maxScrollExtent);
-        }
-      });
-    }
-  }
-
   /// Click: post the word's card (made on demand, cached per line and word).
   /// Shift+click: add the word to or remove it from the "Ask about this" selection.
-  Future<void> onWord(Cue cue, String word, int line, int token) async {
+  void onWord(Cue cue, String word, int line, int token) {
     if (HardwareKeyboard.instance.isShiftPressed) {
-      final ref = WordRef(cue.index, line, token);
-      setState(() {
-        if (selectedWords.remove(ref) == null) {
-          selectedWords[ref] = (cue: cue, word: word);
-        }
-      });
+      feed.pickWord(WordRef(cue.index, line, token), cue, word);
       return;
     }
     postCard(cue, word);
@@ -628,70 +580,40 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// Posts the card for [term] as used in [cue]: a word, picked words or a whole line.
   void postCard(Cue cue, String term) {
     player.pause(); // ponytail: always pauses; a "pause on click" switch can join settings later
-    final id = sub.state.sourceId;
-    final key = '$id:${cue.index}:${term.toLowerCase()}';
-    final item = CardItem(cue, term, card: cardCache[key]);
-    changeFeed(() {
-      feed.add(item);
-      panelOpen = true;
-    });
-    if (item.card == null && id != null) loadCard(item, id, key);
+    feed.postCard(cue, term, sourceId: sub.state.sourceId);
   }
 
-  Future<void> loadCard(CardItem item, int id, String key) async {
-    setState(() => item.error = null);
-    try {
-      final card = await widget.sidecar.send('POST', '/cards/single', {
-        'source_id': id,
-        'cue_index': item.cue.index,
-        'term': item.word,
-      });
-      cardCache[key] = card;
-      if (mounted) changeFeed(() => item.card = card);
-    } catch (e) {
-      if (mounted) setState(() => item.error = '$e');
-    }
-  }
-
-  /// Save: the card and its line go into the vocabulary (the sidecar copies them).
-  /// The flag goes on the card itself, which deck cards and the card cache share,
-  /// so every place showing this card says Saved; the sidecar sends it on cards too.
-  Future<void> saveCard(CardItem item) async {
-    final id = sub.state.sourceId, card = item.card;
-    if (id == null || card == null) return;
-    setState(() => card['saved'] = true);
+  /// Save: the card and its line go into the vocabulary, which the sidecar copies.
+  /// The card is marked saved at once and marked back if the save fails, and the
+  /// answer is kept so that clicking the same word again says Saved.
+  Future<void> saveCard(CardEntry entry) async {
+    final key = entry.key, card = entry.card;
+    if (key == null || card == null) return;
+    feed.markSaved(key, saved: true);
     final result = await widget.vocabulary.saveCard(
-      sourceId: id,
-      cueIndex: item.cue.index,
-      card: card,
+      sourceId: key.sourceId,
+      cueIndex: entry.cue.index,
+      card: card.toJson(),
     );
     if (!mounted) return;
     if (result case Left(value: final failure)) {
-      setState(() => card['saved'] = false);
+      feed.markSaved(key, saved: false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            context.l10n.couldntSaveWord(item.word, failure.message),
+            context.l10n.couldntSaveWord(entry.word, failure.message),
           ),
         ),
       );
+      return;
     }
-  }
-
-  /// The shift+clicked words in reading order, which is the order [WordRef] puts
-  /// them in.
-  List<({Cue cue, String word})> get pickedWords {
-    final readingOrder = selectedWords.keys.toList()..sort();
-    return [
-      for (final ref in readingOrder)
-        (cue: selectedWords[ref]!.cue, word: selectedWords[ref]!.word),
-    ];
+    feed.rememberSaved(entry);
   }
 
   /// One card for the picked words together, read in the line of the first.
   void translateSelection() {
-    final words = pickedWords;
-    setState(selectedWords.clear);
+    final words = feed.state.pickedWords;
+    feed.clearSelection();
     postCard(words.first.cue, words.map((w) => w.word).join(' '));
   }
 
@@ -703,68 +625,43 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   void askAboutSelection() {
-    final words = pickedWords;
+    final words = feed.state.pickedWords;
     final line = words.first.cue.text.replaceAll('\n', ' ');
-    setState(() {
-      askAbout = context.l10n.wordInLine(
-        words.map((w) => w.word).join(' '),
-        line,
-      );
-      selectedWords.clear();
-    });
-    ask();
+    feed.clearSelection();
+    askAbout(words.map((w) => w.word).join(' '), line);
   }
 
-  Future<void> sendQuestion() async {
-    final question = askText.text.trim();
-    final id = mediaId;
-    if (question.isEmpty || chatting) return;
+  /// A question about [words] as they were heard in [line], and the ask box.
+  void askAbout(String words, String line) {
     player.pause();
-    final about = askAbout;
-    final answer = ChatItem('assistant', '', streaming: true);
-    changeFeed(() {
-      feed.add(
-        ChatItem('user', about == null ? question : '$question\n($about)'),
-      );
-      feed.add(answer);
-      askText.clear();
-      askAbout = null;
-      chatting = true;
-    });
-    try {
-      if (id == null) {
-        throw StateError(context.l10n.stillReading);
-      }
-      final sidecar = widget.sidecar;
-      final state = sub.state;
-      final position =
-          player.state.position - state.offset; // cue time, as on screen
-      await for (final e in sidecar.events(
-        '/chat',
-        body: {
-          'media_id': id,
-          'source_id': state.sourceId,
-          'position_ms': position.isNegative ? 0 : position.inMilliseconds,
-          'question': question,
-          'selection': about,
-        },
-      )) {
-        if (!mounted) return;
-        changeFeed(() {
-          if (e['delta'] case final String piece) answer.text += piece;
-          if (e['error'] case final String error) answer.error = error;
-        });
-      }
-    } catch (e) {
-      answer.error = '$e';
-    } finally {
-      if (mounted) {
-        setState(() {
-          answer.streaming = false;
-          chatting = false;
-        });
-      }
+    feed.askAbout(context.l10n.wordInLine(words, line));
+  }
+
+  /// A card's own "Ask more": the same, for its term in its own line.
+  void askAboutCard(CardEntry entry) =>
+      askAbout(entry.card?.term ?? entry.word, entry.cue.text.replaceAll('\n', ' '));
+
+  /// The learner pressed send. The question and the bubble its answer will be
+  /// written into go into the feed; the answer itself is asked for, streamed.
+  /// The box only lets a question through when no answer is coming, so this is
+  /// never called for one that would be dropped.
+  void askQuestion(String question) {
+    player.pause();
+    final about = feed.state.about;
+    feed.askQuestion(question, about: about);
+    final id = mediaId;
+    if (id == null) {
+      // The file has not finished opening, so there is nothing to ask about.
+      feed.failAnswer(context.l10n.stillReading);
+      return;
     }
+    chat.ask(
+      mediaId: id,
+      sourceId: sub.state.sourceId,
+      position: player.state.position - sub.state.offset, // cue time, as on screen
+      question: question,
+      selection: about,
+    );
   }
 
   void setLoop(Duration? a, Duration? b) {
@@ -779,15 +676,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
     player.seek(to < Duration.zero ? Duration.zero : to);
   }
 
-  void togglePanel() => setState(() => panelOpen = !panelOpen);
-
+  /// A: pause, open the panel, put the caret in the ask box.
   void ask() {
     player.pause();
-    setState(() => panelOpen = true);
-    // The box only exists after the next build if the panel was hidden.
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => askFocus.requestFocus(),
-    );
+    feed.focusAskBox();
   }
 
   /// Player shortcuts (SPEC › Keyboard shortcuts). Runs before the focus tree, so a
@@ -824,7 +716,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _ when repeat => null,
       LogicalKeyboardKey.space => player.playOrPause,
       LogicalKeyboardKey.keyA => ask,
-      LogicalKeyboardKey.keyT => togglePanel,
+      LogicalKeyboardKey.keyT => feed.togglePanel,
       LogicalKeyboardKey.keyF => toggleFullscreen,
       LogicalKeyboardKey.keyR => replayLine,
       LogicalKeyboardKey.keyC => translateLine,
@@ -852,12 +744,21 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Widget build(BuildContext context) {
     final learner = context.watch<ProfilesCubit>().state.active;
     final sub = context.watch<SubtitlesCubit>().state;
+    final panel = context.watch<FeedCubit>().state;
     final status = subtitleStatusLine(context.l10n, sub.status);
     const inset = AppSize.inset;
     // The control bar stops short of the panel so the panel's column stays clear.
-    final besidePanel = panelOpen
+    final besidePanel = panel.panelOpen
         ? AppSize.panelWidth + inset + AppSize.controlButton
         : AppSize.layoutInset;
+    final feedActions = FeedActions(
+      nativeRtl: Languages.isRtl(learner.nativeLang),
+      onReplay: replayCue,
+      onAskMore: askAboutCard,
+      onRetry: feed.loadCard,
+      onSave: saveCard,
+      onKnown: (lemma) => analysis?.setStatus(lemma, 'known'),
+    );
     return Scaffold(
       body: MouseRegion(
         onHover: (_) => wakeControls(),
@@ -885,7 +786,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             Positioned(
               top: inset,
               left: AppSize.layoutInset,
-              right: panelOpen
+              right: panel.panelOpen
                   ? besidePanel
                   : inset + AppSize.controlButton + AppScale.s14,
               child: Row(
@@ -1027,7 +928,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (selectedWords.isNotEmpty)
+                  if (panel.selected.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(bottom: AppScale.s10),
                       child: GlassPanel(
@@ -1059,7 +960,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                             ),
                             CtlButton(
                               label: context.l10n.clearSelection,
-                              onPressed: () => setState(selectedWords.clear),
+                              onPressed: feed.clearSelection,
                               child: const Icon(
                                 AppIcons.close,
                                 size: AppScale.s18,
@@ -1072,7 +973,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   if (!prewatch) // the pre-watch panel would sit on top of the lines
                     SubtitleOverlay(
                       player: player,
-                      selected: selectedWords.keys.toSet(),
+                      selected: panel.selected.keys.toSet(),
                       onWord: onWord,
                     ),
                 ],
@@ -1122,7 +1023,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 ),
               ),
             ),
-            if (!panelOpen)
+            if (!panel.panelOpen)
               Positioned(
                 top: inset,
                 right: inset,
@@ -1130,125 +1031,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   radius: AppRadii.control,
                   child: CtlButton(
                     label: context.l10n.showPanel,
-                    onPressed: togglePanel,
+                    onPressed: feed.togglePanel,
                     child: const Icon(AppIcons.back),
                   ),
                 ),
               ),
-            if (panelOpen)
+            if (panel.panelOpen)
               Positioned(
                 top: inset,
                 right: inset,
                 bottom: inset,
                 width: AppSize.panelWidth,
-                child: GlassPanel(
-                  padding: const EdgeInsets.all(AppScale.s16),
-                  child: Column(
-                    children: [
-                      Row(
-                        children: [
-                          PillTabs(
-                            labels: [
-                              context.l10n.panelFeed,
-                              context.l10n.panelCards,
-                              context.l10n.panelChat,
-                            ],
-                            selected: tab,
-                            onChanged: (i) => setState(() => tab = i),
-                          ),
-                          const Spacer(),
-                          CtlButton(
-                            label: context.l10n.hidePanel,
-                            onPressed: togglePanel,
-                            child: const Icon(AppIcons.forward),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: AppScale.s14),
-                      Expanded(
-                        child: feed.isEmpty
-                            ? ListView(
-                                children: [
-                                  Text(
-                                    context.l10n.selectHint,
-                                    style: AppTextStyles.muted,
-                                  ),
-                                ],
-                              )
-                            : ListView(
-                                controller: feedScroll,
-                                children: [
-                                  for (final item in feed)
-                                    if (tab == 0 ||
-                                        (tab == 1) == (item is! ChatItem))
-                                      Padding(
-                                        padding: const EdgeInsets.only(
-                                          bottom: AppScale.s12,
-                                        ),
-                                        child: switch (item) {
-                                          CardItem() => WordCard(
-                                            cue: item.cue,
-                                            word: item.word,
-                                            card: item.card,
-                                            error: item.error,
-                                            nativeRtl: Languages.isRtl(
-                                              learner.nativeLang,
-                                            ),
-                                            onReplay: () => replayCue(item.cue),
-                                            onKnown:
-                                                item.card?['lemma'] is String
-                                                ? () => analysis?.setStatus(
-                                                    item.card!['lemma']
-                                                        as String,
-                                                    'known',
-                                                  )
-                                                : null,
-                                            onSave: item.card == null
-                                                ? null
-                                                : () => saveCard(item),
-                                            saved: item.card?['saved'] == true,
-                                            onRetry: () => loadCard(
-                                              item,
-                                              sub.sourceId!,
-                                              '${sub.sourceId}:${item.cue.index}:${item.word.toLowerCase()}',
-                                            ),
-                                            onAskMore: () {
-                                              setState(
-                                                () => askAbout = context.l10n
-                                                    .wordInLine(
-                                                      item.card?['term'] ??
-                                                          item.word,
-                                                      item.cue.text.replaceAll(
-                                                        '\n',
-                                                        ' ',
-                                                      ),
-                                                    ),
-                                              );
-                                              ask();
-                                            },
-                                          ),
-                                          SeenItem() => SeenChip(
-                                            item: item,
-                                            onReplay: () => replayCue(item.cue),
-                                          ),
-                                          ChatItem() => ChatBubble(item: item),
-                                        },
-                                      ),
-                                ],
-                              ),
-                      ),
-                      const SizedBox(height: AppScale.s14),
-                      AskBox(
-                        controller: askText,
-                        focusNode: askFocus,
-                        about: askAbout,
-                        busy: chatting,
-                        onSend: sendQuestion,
-                        onClearAbout: () => setState(() => askAbout = null),
-                      ),
-                    ],
-                  ),
-                ),
+                child: FeedPanel(actions: feedActions, onAsk: askQuestion),
               ),
           ],
         ),

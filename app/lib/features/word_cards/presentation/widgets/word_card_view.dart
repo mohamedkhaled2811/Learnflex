@@ -9,11 +9,13 @@ import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/format/clock.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
+import 'package:learnflex/features/word_cards/domain/entities/word_card.dart';
+import 'package:learnflex/features/word_cards/presentation/widgets/card_tag.dart';
 
-/// A word card in the panel: loading, failed, or the card from the card pass.
+/// A word card in the panel: loading, failed, or the card itself.
 /// Native-language fields (translation, meaning, explanation) are right to left.
-class WordCard extends StatelessWidget {
-  const WordCard({
+class WordCardView extends StatelessWidget {
+  const WordCardView({
     super.key,
     required this.cue,
     required this.word,
@@ -29,8 +31,12 @@ class WordCard extends StatelessWidget {
   });
 
   final Cue cue;
+
+  /// The term as it was written in [cue], which is what the card is made for.
+  /// It stands in for the card's own term while the card is still being made.
   final String word;
-  final Map<String, dynamic>? card;
+
+  final WordCard? card;
   final String? error;
   final bool nativeRtl;
   final VoidCallback onReplay;
@@ -74,11 +80,11 @@ class WordCard extends StatelessWidget {
             children: [
               Flexible(
                 child: Text(
-                  c?['term'] as String? ?? word,
+                  c?.term ?? word,
                   style: AppTextStyles.semiBold(size: AppFontSize.s24),
                 ),
               ),
-              if (c?['ipa'] case final String ipa when ipa.isNotEmpty) ...[
+              if (c?.ipa case final String ipa when ipa.isNotEmpty) ...[
                 const SizedBox(width: AppScale.s10),
                 Text(ipa, style: AppTextStyles.muted),
               ],
@@ -89,11 +95,7 @@ class WordCard extends StatelessWidget {
               padding: const EdgeInsets.only(top: AppScale.s6),
               child: Wrap(
                 spacing: AppScale.s6,
-                children: [
-                  for (final tag in [c['type'], c['register'], c['difficulty']])
-                    if (tag is String && tag != 'neutral' && tag != 'word')
-                      _Tag(tag.replaceAll('_', ' ')),
-                ],
+                children: [for (final tag in c.tags) CardTag(tag)],
               ),
             ),
           if (error != null) ...[
@@ -113,18 +115,18 @@ class WordCard extends StatelessWidget {
             Text(context.l10n.makingCard(word), style: AppTextStyles.muted),
           ] else ...[
             nativeText(
-              c['translation'] as String?,
+              c.translation,
               style: native.copyWith(
                 fontSize: AppFontSize.s22,
                 color: ColorManager.translation,
               ),
             ),
-            nativeText(c['meaning_in_context'] as String?),
+            nativeText(c.meaningInContext),
             nativeText(
-              c['explanation'] as String?,
+              c.explanation,
               style: native.copyWith(color: ColorManager.muted),
             ),
-            if (c['example'] case final String ex when ex.isNotEmpty)
+            if (c.example case final String ex when ex.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: AppScale.s10),
                 child: Text('“$ex”', style: AppTextStyles.italic),
@@ -144,19 +146,14 @@ class WordCard extends StatelessWidget {
               ),
               TextButton.icon(
                 onPressed: onAskMore,
-                icon: const Icon(
-                  AppIcons.chat,
-                  size: AppScale.s18,
-                ),
+                icon: const Icon(AppIcons.chat, size: AppScale.s18),
                 label: Text(context.l10n.askMore),
               ),
               if (onSave != null)
                 TextButton.icon(
                   onPressed: saved ? null : onSave,
                   icon: Icon(
-                    saved
-                        ? AppIcons.bookmarkAdded
-                        : AppIcons.bookmarkAdd,
+                    saved ? AppIcons.bookmarkAdded : AppIcons.bookmarkAdd,
                     size: AppScale.s18,
                   ),
                   label: Text(saved ? context.l10n.saved : context.l10n.save),
@@ -173,29 +170,4 @@ class WordCard extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Tag extends StatelessWidget {
-  const _Tag(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(
-      horizontal: AppScale.s8,
-      vertical: AppScale.s2,
-    ),
-    decoration: BoxDecoration(
-      color: ColorManager.expression.withValues(alpha: .15),
-      borderRadius: BorderRadius.circular(AppRadii.pill),
-    ),
-    child: Text(
-      text,
-      style: AppTextStyles.sized(
-        AppFontSize.s12,
-        color: ColorManager.expression,
-      ),
-    ),
-  );
 }

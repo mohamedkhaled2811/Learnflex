@@ -3,6 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/di/injection.dart';
 import 'package:learnflex/core/routing/routes.dart';
 import 'package:learnflex/core/sidecar/sidecar_client.dart';
+import 'package:learnflex/features/chat/presentation/cubit/chat_cubit.dart';
+import 'package:learnflex/features/feed/presentation/cubit/feed_cubit.dart';
 import 'package:learnflex/features/review/presentation/cubit/review_cubit.dart';
 import 'package:learnflex/features/review/presentation/review_screen.dart';
 import 'package:learnflex/features/subtitles/presentation/cubit/subtitles_cubit.dart';
@@ -28,8 +30,12 @@ abstract final class RouteGenerator {
           settings: settings,
           builder: (_) {
             final request = settings.arguments as PlayerRequest;
-            return BlocProvider(
-              create: (_) => sl<SubtitlesCubit>(),
+            return MultiBlocProvider(
+              providers: [
+                BlocProvider(create: (_) => sl<SubtitlesCubit>()),
+                BlocProvider(create: (_) => sl<FeedCubit>()),
+                BlocProvider(create: (_) => sl<ChatCubit>()),
+              ],
               child: PlayerScreen(
                 sidecar: sl<SidecarClient>(),
                 vocabulary: sl<VocabularyRepository>(),

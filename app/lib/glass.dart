@@ -16,56 +16,6 @@ import 'package:media_kit/media_kit.dart';
 
 import 'markers.dart';
 
-/// Segmented pill switch (Feed / Cards / Chat).
-class PillTabs extends StatelessWidget {
-  const PillTabs({
-    super.key,
-    required this.labels,
-    required this.selected,
-    required this.onChanged,
-  });
-
-  final List<String> labels;
-  final int selected;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppScale.s4),
-      decoration: BoxDecoration(
-        color: ColorManager.fill,
-        borderRadius: BorderRadius.circular(AppRadii.pill),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var i = 0; i < labels.length; i++)
-            Semantics(
-              selected: i == selected,
-              child: TextButton(
-                onPressed: () => onChanged(i),
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, AppScale.s36),
-                  padding: const EdgeInsets.symmetric(horizontal: AppScale.s16),
-                  shape: AppBorders.stadium,
-                  backgroundColor: i == selected
-                      ? ColorManager.accent
-                      : ColorManager.transparent,
-                  foregroundColor: i == selected
-                      ? ColorManager.white
-                      : ColorManager.muted,
-                  textStyle: AppTextStyles.semiBold(size: AppFontSize.s14),
-                ),
-                child: Text(labels[i]),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 const speeds = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
 
 String _rate(double r) => '${r == r.roundToDouble() ? r.toInt() : r}×';
