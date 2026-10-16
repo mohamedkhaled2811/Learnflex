@@ -1,5 +1,6 @@
 import 'package:learnflex/core/error/result.dart';
 import 'package:learnflex/core/sidecar/sidecar_client.dart';
+import 'package:learnflex/features/profiles/data/profiles_dto.dart';
 import 'package:learnflex/features/profiles/domain/entities/profile.dart';
 import 'package:learnflex/features/profiles/domain/repositories/profiles_repository.dart';
 
@@ -12,14 +13,10 @@ class ProfilesApiRepository implements ProfilesRepository {
   @override
   Future<Result<({List<Profile> all, int activeId})>> load() => attempt(
     () async {
-      final res = await _sidecar.send('GET', '/profiles');
-      return (
-        all: [
-          for (final p in res['profiles'] as List)
-            Profile.fromJson(p as Map<String, dynamic>),
-        ],
-        activeId: res['active_id'] as int,
+      final snapshot = ProfilesSnapshotDto.fromJson(
+        await _sidecar.send('GET', '/profiles'),
       );
+      return (all: snapshot.profiles, activeId: snapshot.activeId);
     },
   );
 
@@ -44,7 +41,7 @@ class ProfilesApiRepository implements ProfilesRepository {
       'level': level,
       'known_top_n': knownTopN,
     });
-    return Profile.fromJson(res);
+    return ProfileDto.fromJson(res).toDomain();
   });
 
   @override
@@ -52,6 +49,6 @@ class ProfilesApiRepository implements ProfilesRepository {
     final res = await _sidecar.send('POST', '/profiles/active/known-words', {
       'words': words,
     });
-    return res['added'] as int;
+    return KnownWordsAddedDto.fromJson(res).added;
   });
 }
