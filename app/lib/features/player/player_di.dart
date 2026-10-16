@@ -33,9 +33,11 @@ void registerPlayerFeature(GetIt sl) {
       () => PlayerPreferencesApiRepository(sl<SidecarClient>()),
     )
     ..registerLazySingleton<VideoFilePicker>(() => const VideoFilePickerImpl())
-    ..registerLazySingleton(() => SeekBy(sl<VideoPlayerRepository>()))
-    ..registerLazySingleton(() => ReplayLine(sl<VideoPlayerRepository>()))
     ..registerLazySingleton(() => SavePosition(sl<MediaRepository>()))
+    // The two per-visit helpers: one holds a subscription while a slow replay
+    // runs, so a visit gets its own rather than outliving the film.
+    ..registerFactory(() => SeekBy(sl<VideoPlayerRepository>()))
+    ..registerFactory(() => ReplayLine(sl<VideoPlayerRepository>()))
     // The two cubits belong to a visit, not to the container.
     ..registerFactory(
       () => PlaybackCubit(
@@ -43,6 +45,8 @@ void registerPlayerFeature(GetIt sl) {
         sl<MediaRepository>(),
         sl<PlayerPreferencesRepository>(),
         sl<SavePosition>(),
+        sl<SeekBy>(),
+        sl<ReplayLine>(),
       ),
     )
     ..registerFactory(() => ControlsCubit(sl<VideoPlayerRepository>()));

@@ -10,8 +10,11 @@ import 'package:learnflex/features/player/domain/entities/playback_snapshot.dart
 import 'package:learnflex/features/player/domain/repositories/media_repository.dart';
 import 'package:learnflex/features/player/domain/repositories/player_preferences_repository.dart';
 import 'package:learnflex/features/player/domain/repositories/video_player_repository.dart';
+import 'package:learnflex/features/player/domain/usecases/replay_line.dart';
 import 'package:learnflex/features/player/domain/usecases/save_position.dart';
+import 'package:learnflex/features/player/domain/usecases/seek_by.dart';
 import 'package:learnflex/features/player/presentation/cubit/playback_state.dart';
+import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
 
 /// The open file and the engine playing it: opening one, registering it with
 /// the sidecar, the offer to go on from where the learner stopped, saving that
@@ -26,7 +29,9 @@ class PlaybackCubit extends Cubit<PlaybackState> {
     this._player,
     this._media,
     this._preferences,
-    this._savePosition, {
+    this._savePosition,
+    this._seekBy,
+    this._replay, {
     Duration every = saveEvery,
   }) : super(const PlaybackState()) {
     _pauses = _player.state.listen(_onEngineState);
@@ -43,6 +48,8 @@ class PlaybackCubit extends Cubit<PlaybackState> {
   final MediaRepository _media;
   final PlayerPreferencesRepository _preferences;
   final SavePosition _savePosition;
+  final SeekBy _seekBy;
+  final ReplayLine _replay;
 
   late final StreamSubscription<PlaybackSnapshot> _pauses;
   late final StreamSubscription<String> _errors;
@@ -84,6 +91,23 @@ class PlaybackCubit extends Cubit<PlaybackState> {
     await _player.pause();
     await saveNow();
   }
+
+  /// The arrow keys: five seconds either way (SPEC › Keyboard shortcuts).
+  Future<void> seekBy(Duration by) => _seekBy(by);
+
+  /// R and S: back to the line being heard, which is the one [cues] puts
+  /// playback in, [offset] being how far the subtitles run ahead. Answers false
+  /// when no line has been heard yet.
+  bool replayLine({
+    required List<Cue> cues,
+    required Duration offset,
+    bool slow = false,
+  }) => _replay(
+    cues: cues,
+    position: _player.positionNow,
+    offset: offset,
+    slow: slow,
+  );
 
   /// Saves where playback is now, under the file that is open.
   Future<void> saveNow() => _save(state);
@@ -223,6 +247,7 @@ class PlaybackCubit extends Cubit<PlaybackState> {
   @override
   Future<void> close() async {
     _ticker.cancel();
+    _replay.stopSlowReplay();
     await _pauses.cancel();
     await _errors.cancel();
     await saveNow();

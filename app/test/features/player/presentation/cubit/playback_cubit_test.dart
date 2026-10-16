@@ -10,7 +10,9 @@ import 'package:learnflex/features/player/domain/entities/playback_snapshot.dart
 import 'package:learnflex/features/player/domain/entities/player_preferences.dart';
 import 'package:learnflex/features/player/domain/repositories/media_repository.dart';
 import 'package:learnflex/features/player/domain/repositories/player_preferences_repository.dart';
+import 'package:learnflex/features/player/domain/usecases/replay_line.dart';
 import 'package:learnflex/features/player/domain/usecases/save_position.dart';
+import 'package:learnflex/features/player/domain/usecases/seek_by.dart';
 import 'package:learnflex/features/player/presentation/cubit/playback_cubit.dart';
 import 'package:learnflex/features/player/presentation/cubit/playback_state.dart';
 import 'package:mocktail/mocktail.dart';
@@ -76,6 +78,8 @@ void main() {
         media,
         preferences,
         SavePosition(media),
+        SeekBy(player),
+        ReplayLine(player),
         every: every,
       );
 
