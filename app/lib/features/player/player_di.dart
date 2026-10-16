@@ -11,6 +11,8 @@ import 'package:learnflex/features/player/domain/repositories/video_player_repos
 import 'package:learnflex/features/player/domain/usecases/replay_line.dart';
 import 'package:learnflex/features/player/domain/usecases/save_position.dart';
 import 'package:learnflex/features/player/domain/usecases/seek_by.dart';
+import 'package:learnflex/features/player/presentation/cubit/controls_cubit.dart';
+import 'package:learnflex/features/player/presentation/cubit/playback_cubit.dart';
 
 /// Registers what the player reads and writes.
 ///
@@ -33,5 +35,15 @@ void registerPlayerFeature(GetIt sl) {
     ..registerLazySingleton<VideoFilePicker>(() => const VideoFilePickerImpl())
     ..registerLazySingleton(() => SeekBy(sl<VideoPlayerRepository>()))
     ..registerLazySingleton(() => ReplayLine(sl<VideoPlayerRepository>()))
-    ..registerLazySingleton(() => SavePosition(sl<MediaRepository>()));
+    ..registerLazySingleton(() => SavePosition(sl<MediaRepository>()))
+    // The two cubits belong to a visit, not to the container.
+    ..registerFactory(
+      () => PlaybackCubit(
+        sl<VideoPlayerRepository>(),
+        sl<MediaRepository>(),
+        sl<PlayerPreferencesRepository>(),
+        sl<SavePosition>(),
+      ),
+    )
+    ..registerFactory(() => ControlsCubit(sl<VideoPlayerRepository>()));
 }

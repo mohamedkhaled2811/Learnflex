@@ -1,0 +1,231 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:learnflex/core/error/result.dart';
+import 'package:learnflex/core/routing/routes.dart';
+import 'package:learnflex/features/player/domain/entities/loop_range.dart';
+import 'package:learnflex/features/player/domain/entities/media_probe.dart';
+import 'package:learnflex/features/player/domain/entities/playback_snapshot.dart';
+import 'package:learnflex/features/player/domain/repositories/media_repository.dart';
+import 'package:learnflex/features/player/domain/repositories/player_preferences_repository.dart';
+import 'package:learnflex/features/player/domain/repositories/video_player_repository.dart';
+import 'package:learnflex/features/player/domain/usecases/save_position.dart';
+import 'package:learnflex/features/player/presentation/cubit/playback_state.dart';
+
+/// The open file and the engine playing it: opening one, registering it with
+/// the sidecar, the offer to go on from where the learner stopped, saving that
+/// position, and noticing when playback has frozen.
+///
+/// It owns the session and not the engine's moment-to-moment values. What the
+/// timeline, the volume bar and the tracks menu show comes from
+/// [VideoPlayerRepository] directly, so a position tick or a volume change
+/// redraws one control instead of this state.
+class PlaybackCubit extends Cubit<PlaybackState> {
+  PlaybackCubit(
+    this._player,
+    this._media,
+    this._preferences,
+    this._savePosition, {
+    Duration every = saveEvery,
+  }) : super(const PlaybackState()) {
+    _pauses = _player.state.listen(_onEngineState);
+    _errors = _player.errors.listen(_onEngineError);
+    _ticker = Timer.periodic(every, (_) => _tick());
+    unawaited(loadPreferences());
+  }
+
+  /// Playback is saved this often while it is playing, which is often enough
+  /// that a crash costs a few seconds and rare enough to be free.
+  static const saveEvery = Duration(seconds: 5);
+
+  final VideoPlayerRepository _player;
+  final MediaRepository _media;
+  final PlayerPreferencesRepository _preferences;
+  final SavePosition _savePosition;
+
+  late final StreamSubscription<PlaybackSnapshot> _pauses;
+  late final StreamSubscription<String> _errors;
+  late final Timer _ticker;
+  Duration? _lastPosition;
+
+  /// Opens [request]'s file: the engine first, so the pre-watch screen has a
+  /// frame behind it, then the sidecar, which playback never waits for.
+  Future<void> open(PlayerRequest request) async {
+    // The file being left is saved under the id it was opened with, before the
+    // new one takes its place.
+    unawaited(_save(state));
+    _lastPosition = null;
+    final path = request.path;
+    emit(PlaybackState(path: path, prewatch: request.prewatch));
+    // mpv keeps its loop across files, so it is cleared rather than inherited.
+    unawaited(_player.setLoop(LoopRange.none));
+    unawaited(_player.open(path, play: false));
+    await _register(request);
+  }
+
+  /// The learner pressed Start watching, or Skip quiz: the pre-watch screen is
+  /// over and the film starts.
+  Future<void> startWatching() async {
+    emit(state.copyWith(prewatch: false));
+    await _player.play();
+  }
+
+  /// The learner answered the offer to resume.
+  Future<void> answerResume(bool resume) async {
+    final at = state.resumeOffer;
+    if (at == null) return;
+    emit(state.copyWith(resumeOffer: null));
+    if (resume) await seekWhenLoaded(at);
+  }
+
+  /// Stops playback and saves, for the way back to the library.
+  Future<void> pauseAndSave() async {
+    await _player.pause();
+    await saveNow();
+  }
+
+  /// Saves where playback is now, under the file that is open.
+  Future<void> saveNow() => _save(state);
+
+  /// The learner has read the error about this file.
+  void dismissError() => emit(state.copyWith(errorDismissed: true));
+
+  void togglePauseOnUnknown() {
+    final next = state.preferences.copyWith(
+      pauseOnUnknown: !state.preferences.pauseOnUnknown,
+    );
+    emit(state.copyWith(preferences: next));
+    unawaited(
+      _preferences.save(pauseOnUnknown: next.pauseOnUnknown).then(_reportSave),
+    );
+  }
+
+  void setWhisperModel(String size) {
+    emit(
+      state.copyWith(preferences: state.preferences.copyWith(whisperModel: size)),
+    );
+    unawaited(_preferences.save(whisperModel: size).then(_reportSave));
+  }
+
+  /// Reads the player's own settings. A sidecar that will not answer leaves the
+  /// defaults standing rather than stopping the player.
+  Future<void> loadPreferences() async {
+    final result = await _preferences.load();
+    if (isClosed) return;
+    switch (result) {
+      case Left(value: final failure):
+        debugPrint('settings: ${failure.message}');
+      case Right(value: final loaded):
+        emit(state.copyWith(preferences: loaded));
+    }
+  }
+
+  /// Seeks once the engine has read the file: a seek before that is lost.
+  Future<void> seekWhenLoaded(Duration to) async {
+    if (!_player.now.hasDuration) {
+      await _player.state.firstWhere((snapshot) => snapshot.hasDuration);
+    }
+    await _player.seek(to);
+  }
+
+  /// Tells the sidecar about the open file and answers what it knows about it.
+  Future<void> _register(PlayerRequest request) async {
+    final path = request.path;
+    emit(state.copyWith(registering: true));
+    final result = await _media.open(path);
+    // Another file was opened while the sidecar was answering, or the screen is
+    // gone: neither answer belongs to what is on screen.
+    if (isClosed || state.path != path) return;
+    switch (result) {
+      case Left(value: final failure):
+        debugPrint('media/open failed: ${failure.message}');
+        emit(state.copyWith(registering: false));
+      case Right(value: final session):
+        emit(state.copyWith(session: session, registering: false));
+        final start = request.resume;
+        if (session.resumable && start == true) {
+          await seekWhenLoaded(session.savedPosition);
+        } else if (session.resumable && start == null) {
+          emit(state.copyWith(resumeOffer: session.savedPosition));
+        }
+        // The library can ask for a film to play at once, which is what opening
+        // one from the library's Continue row does.
+        if (start != null && !request.prewatch) unawaited(_player.play());
+    }
+  }
+
+  void _onEngineState(PlaybackSnapshot snapshot) {
+    // Becoming paused is what a save is taken on, apart from the tick: leaving
+    // the screen, or the film ending, both pass through here.
+    final was = _wasPlaying;
+    _wasPlaying = snapshot.playing;
+    if (was && !snapshot.playing) unawaited(saveNow());
+  }
+
+  bool _wasPlaying = false;
+
+  void _tick() {
+    final engine = _player.now;
+    if (!engine.playing) return;
+    unawaited(saveNow());
+    // A damaged file can make mpv warn and then sit at one spot for the rest of
+    // the evening. Playing, not buffering, not finished, and the position
+    // unmoved since the last tick: the learner is watching a frozen frame.
+    final at = _player.positionNow;
+    if (at == _lastPosition &&
+        !engine.buffering &&
+        !engine.completed &&
+        state.error == null &&
+        !state.errorDismissed) {
+      emit(state.copyWith(error: StuckError(at)));
+    }
+    _lastPosition = at;
+  }
+
+  void _onEngineError(String text) {
+    final path = state.path;
+    if (path == null || state.error != null || state.errorDismissed) return;
+    emit(state.copyWith(error: EngineError(text)));
+    unawaited(_probe(path));
+  }
+
+  Future<void> _probe(String path) async {
+    final result = await _media.probe(path);
+    if (isClosed || state.path != path) return;
+    switch (result) {
+      case Left(value: final failure):
+        emit(state.copyWith(probe: MediaProbe.unreadable(failure.message)));
+      case Right(value: final probe):
+        emit(state.copyWith(probe: probe));
+    }
+  }
+
+  Future<void> _save(PlaybackState of) async {
+    final engine = _player.now;
+    final saved = await _savePosition(
+      mediaId: of.session?.mediaId,
+      duration: engine.duration,
+      position: _player.positionNow,
+      resumeOffered: of.resumeOffer != null,
+    );
+    if (saved case Left(value: final failure)) {
+      debugPrint('save position failed: ${failure.message}');
+    }
+  }
+
+  void _reportSave(Result<Unit> result) {
+    if (result case Left(value: final failure)) {
+      debugPrint('save setting failed: ${failure.message}');
+    }
+  }
+
+  @override
+  Future<void> close() async {
+    _ticker.cancel();
+    await _pauses.cancel();
+    await _errors.cancel();
+    await saveNow();
+    return super.close();
+  }
+}
