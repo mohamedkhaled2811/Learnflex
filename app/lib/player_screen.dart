@@ -36,6 +36,7 @@ import 'package:learnflex/features/subtitles/domain/entities/word_ref.dart';
 import 'package:learnflex/features/subtitles/domain/repositories/subtitle_repository.dart';
 import 'package:learnflex/features/subtitles/presentation/cubit/subtitles_cubit.dart';
 import 'package:learnflex/features/subtitles/presentation/subtitle_labels.dart';
+import 'package:learnflex/features/subtitles/presentation/widgets/subtitle_overlay.dart';
 import 'package:learnflex/features/vocabulary/domain/repositories/vocabulary_repository.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
@@ -47,7 +48,6 @@ import 'core/sidecar/sidecar_client.dart';
 import 'feed.dart';
 import 'glass.dart';
 import 'markers.dart';
-import 'overlay.dart';
 import 'prewatch.dart';
 import 'settings_screen.dart';
 import 'speech.dart';
@@ -1073,11 +1073,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   if (!prewatch) // the pre-watch panel would sit on top of the lines
                     SubtitleOverlay(
                       player: player,
-                      cues: sub.cues,
-                      native: sub.showNative ? sub.nativeCues : const [],
-                      nativeRtl: Languages.isRtl(learner.nativeLang),
-                      offset: sub.offset,
-                      blur: sub.blur,
                       selected: selectedWords.keys.toSet(),
                       onWord: onWord,
                     ),
