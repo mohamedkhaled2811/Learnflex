@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:learnflex/features/word_cards/data/word_card_dto.dart';
+import 'package:learnflex/features/word_cards/data/deck_dto.dart';
 import 'package:learnflex/features/word_cards/domain/entities/word_card.dart';
 
 import 'core/sidecar/sidecar_client.dart';
@@ -63,12 +63,12 @@ class Analysis extends ChangeNotifier {
     error = null;
     notifyListeners();
     try {
-      final r = await sidecar.send('POST', '/decks/start', {
-        'source_id': sourceId,
-      });
+      final started = DeckStartedDto.fromJson(
+        await sidecar.send('POST', '/decks/start', {'source_id': sourceId}),
+      );
       if (_closed) return;
-      id = r['deck_id'] as int;
-      if (r['status'] == 'preparing') _listen();
+      id = started.deckId;
+      if (started.isPreparing) _listen();
       await _load();
     } catch (e) {
       _fail('$e');
@@ -106,23 +106,19 @@ class Analysis extends ChangeNotifier {
   Future<void> _load() async {
     final all = await sidecar.send('GET', '/decks/$id/cards');
     if (_closed) return;
-    status = all['status'] as String;
-    progress = (all['progress'] as num).toDouble();
-    _add(_cardsOf(all['cards']));
-    if (all['comprehension'] case final Map<String, dynamic> c) {
-      _contentWords = c['total'] as int;
-      _rare = (c['unknown'] as Map).cast<String, int>();
+    final deck = DeckCardsDto.fromJson(all);
+    status = deck.status;
+    progress = deck.progress;
+    _add(deck.cards);
+    if (deck.comprehension case final ComprehensionDto comprehension) {
+      _contentWords = comprehension.total;
+      _rare = comprehension.unknown;
     }
     notifyListeners();
   }
 
   void _reload() =>
       _load().catchError((Object e) => debugPrint('analysis reload: $e'));
-
-  static List<WordCard> _cardsOf(Object? payload) => [
-    for (final c in (payload as List).cast<Map<String, dynamic>>())
-      WordCardDto.fromJson(c).toDomain(),
-  ];
 
   void _add(List<WordCard> more) {
     for (final c in more) {
@@ -142,18 +138,18 @@ class Analysis extends ChangeNotifier {
     cards.sort((a, b) => (a.firstCueIndex ?? 0).compareTo(b.firstCueIndex ?? 0));
   }
 
-  void _onEvent(Map<String, dynamic> e) {
+  void _onEvent(Map<String, dynamic> event) {
     if (_closed) return;
-    switch (e['type']) {
-      case 'progress':
-        progress = (e['progress'] as num).toDouble();
-      case 'cards':
-        _add(_cardsOf(e['cards']));
+    switch (DeckEventDto.fromJson(event)) {
+      case DeckProgressEventDto(progress: final progress):
+        this.progress = progress;
+      case DeckBatchEventDto(cards: final cards):
+        _add(cards);
         // The counts exist once the words step is saved.
         if (_contentWords == 0) _reload();
-      case 'status':
+      case DeckStatusEventDto(error: final error):
         // The deck's status (quiz after preparing, …) comes with the reload.
-        error = e['error'] as String?;
+        this.error = error;
         _reload(); // catch anything saved while the event stream was connecting
     }
     notifyListeners();
