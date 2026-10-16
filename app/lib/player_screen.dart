@@ -36,10 +36,11 @@ import 'package:learnflex/features/feed/presentation/widgets/feed_panel.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
 import 'package:learnflex/features/profiles/presentation/profile_picker.dart';
 import 'package:learnflex/features/profiles/presentation/widgets/profile_avatar.dart';
+import 'package:learnflex/features/subtitles/data/subtitle_dto.dart';
 import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
+import 'package:learnflex/features/subtitles/domain/entities/loaded_cues.dart';
 import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dart';
 import 'package:learnflex/features/subtitles/domain/entities/word_ref.dart';
-import 'package:learnflex/features/subtitles/domain/repositories/subtitle_repository.dart';
 import 'package:learnflex/features/subtitles/presentation/cubit/subtitles_cubit.dart';
 import 'package:learnflex/features/subtitles/presentation/subtitle_labels.dart';
 import 'package:learnflex/features/subtitles/presentation/widgets/subtitle_overlay.dart';
@@ -259,7 +260,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       if (start != null && !prewatch && mounted) player.play();
       final sources = [
         for (final j in media['subtitle_sources'] as List? ?? const [])
-          SubtitleSource.fromJson(j as Map<String, dynamic>),
+          SubtitleSourceDto.fromJson(j as Map<String, dynamic>).toDomain(),
       ];
       unawaited(
         followAnalysis(

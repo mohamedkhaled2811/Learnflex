@@ -32,16 +32,6 @@ class SubtitleSource extends Equatable {
     this.isImageBased = false,
   });
 
-  factory SubtitleSource.fromJson(Map<String, dynamic> j) => SubtitleSource(
-    kind: SubtitleSourceKind.fromWire(j['kind'] as String?),
-    locator: j['locator'] as String,
-    lang: j['lang'] as String?,
-    codec: j['codec'] as String?,
-    title: j['title'] as String?,
-    // The wire calls a picture track 'image'; the entity calls it what it is.
-    isImageBased: j['image'] == true,
-  );
-
   final SubtitleSourceKind kind;
 
   /// What the sidecar loads the track by: a path for a file, a track id for

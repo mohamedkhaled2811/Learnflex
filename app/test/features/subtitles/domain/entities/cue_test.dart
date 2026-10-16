@@ -29,17 +29,4 @@ void main() {
     expect(activeAt(abutting, s(2.5)).map((c) => c.index), [0]);
     expect(activeAt(abutting, s(3)).map((c) => c.index), [1]);
   });
-
-  test('fromJson reads the sidecar keys into durations', () {
-    final cue = Cue.fromJson({
-      'index': 4,
-      'start_ms': 1500,
-      'end_ms': 2750,
-      'text': 'a line',
-    });
-    expect(cue.index, 4);
-    expect(cue.start, const Duration(milliseconds: 1500));
-    expect(cue.end, const Duration(milliseconds: 2750));
-    expect(cue.text, 'a line');
-  });
 }

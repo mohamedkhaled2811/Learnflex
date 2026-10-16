@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:learnflex/features/subtitles/data/subtitle_dto.dart';
 import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dart';
 
 import 'core/sidecar/sidecar_client.dart';
@@ -68,7 +69,11 @@ class Speech extends ChangeNotifier {
 
   void _finish(Object? source) {
     _stop(null);
-    onDone(SubtitleSource.fromJson((source as Map).cast<String, dynamic>()));
+    onDone(
+      SubtitleSourceDto.fromJson(
+        (source as Map).cast<String, dynamic>(),
+      ).toDomain(),
+    );
   }
 
   void _stop(String? message) {

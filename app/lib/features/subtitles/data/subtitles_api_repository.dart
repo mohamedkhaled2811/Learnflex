@@ -1,5 +1,7 @@
 import 'package:learnflex/core/error/result.dart';
 import 'package:learnflex/core/sidecar/sidecar_client.dart';
+import 'package:learnflex/features/subtitles/data/subtitle_dto.dart';
+import 'package:learnflex/features/subtitles/domain/entities/loaded_cues.dart';
 import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dart';
 import 'package:learnflex/features/subtitles/domain/repositories/subtitle_repository.dart';
 
@@ -15,12 +17,6 @@ class SubtitlesApiRepository implements SubtitleRepository {
   final SidecarClient _sidecar;
 
   @override
-  List<SubtitleSource> sourcesFromOpenMedia(Map<String, dynamic> media) => [
-    for (final j in media['subtitle_sources'] as List? ?? const [])
-      SubtitleSource.fromJson(j as Map<String, dynamic>),
-  ];
-
-  @override
   Future<Result<LoadedCues>> loadCues({
     required String mediaId,
     required SubtitleSource source,
@@ -33,7 +29,7 @@ class SubtitlesApiRepository implements SubtitleRepository {
           'codec': source.codec,
           'lang': source.lang,
         })
-        .then(LoadedCues.fromJson),
+        .then((json) => LoadedCuesDto.fromJson(json).toDomain()),
   );
 
   @override
@@ -51,7 +47,7 @@ class SubtitlesApiRepository implements SubtitleRepository {
           'codec': codec,
           'lang': null,
         })
-        .then(LoadedCues.fromJson),
+        .then((json) => LoadedCuesDto.fromJson(json).toDomain()),
   );
 
   @override
