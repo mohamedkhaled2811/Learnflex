@@ -41,13 +41,23 @@ The managers in `app/lib/core/design/` are the single source of truth. Each owns
 | `AppBorders` | Every line: `BorderSide`, `Border`, input and shape borders |
 | `AppShadows` | Every `BoxShadow` and `Shadow` |
 | `AppBlur` | Every blur sigma, and the `ImageFilter` / `MaskFilter` it builds |
-| `AppMotion` | Durations |
+| `AppMotion` | Transition durations; a behaviour's own wait — a debounce, a timeout — stays with that behaviour |
 | `AssetDirectory`, `AssetPath`, `AppDataPath`, `SidecarPath`, `ThumbnailPath`, `ExportPath` | Asset and runtime paths |
 | `cinemaGlassTheme()` | The Material theme |
 
-A widget reads a **named** value from the manager that owns it. When none fits, add one: a `static const` on that manager, named for what it is for — "the hovered thumbnail's outline" — not for its number. A number, colour, glyph or path written into a widget is the defect; the named constant is the fix. Never enter any hard-coded values unless necessary.
+A widget reads a **named** value from the manager that owns it: a number, colour, glyph, path, duration or geometry written into a screen is the defect, and the named constant is the fix. Never enter a hard-coded value when a name can be had.
 
-Three kinds of literal stay at the call site, because their context is the only thing that gives them meaning: an alpha derived from a semantic colour (`ColorManager.accentSoft.withValues(alpha: .5)`), a gradient's own geometry, and a behaviour number (`maxLines`, a debounce delay). Each sits beside the token it derives from.
+Where a name lives follows one question: **who else needs the value, and does it change with the design system?**
+
+| Reached from | Home |
+| --- | --- |
+| Shared across the app, part of the design vocabulary | The core manager above |
+| Shared inside one feature | A group in the same manager file (`LibrarySize`, `LibraryGradients`) |
+| Meaningful only inside one widget, painter or algorithm | A named constant beside it (`static const _dashPeriod = 9`) |
+
+Every rung ends in a name; only the scope changes. A value one widget reads — `maxLines`, a debounce delay, a painter's dash pattern — stays with that widget, where its context explains it. A value two screens must agree on, or that should move when the palette or the type scale moves, goes to the manager. Pushing a one-widget value up to `core/design/` buys nothing and costs a global surface plus the context that justified the number.
+
+A derived colour is a colour like any other: when it names part of the palette — a tag's fill, the picked folder's fill — it lives in `ColorManager`, holding the finished colour and not the alpha. Arithmetic that appears once, beside the base token it derives from, stays at that site; it already reads in terms of that token.
 
 ## Copy, state, data, comments, commits
 
