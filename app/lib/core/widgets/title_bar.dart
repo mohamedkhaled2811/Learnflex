@@ -1,11 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:learnflex/core/design/assets_manager.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
+import 'package:learnflex/core/paths/asset_paths.dart';
 import 'package:learnflex/core/widgets/logo_mark.dart';
 import 'package:window_manager/window_manager.dart';
 

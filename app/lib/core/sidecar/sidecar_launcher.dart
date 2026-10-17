@@ -4,8 +4,8 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
-import 'package:learnflex/core/design/assets_manager.dart';
 import 'package:learnflex/core/error/failure.dart';
+import 'package:learnflex/core/paths/sidecar_paths.dart';
 import 'package:learnflex/core/sidecar/error/sidecar_startup_exception.dart';
 import 'package:learnflex/core/sidecar/sidecar_client.dart';
 import 'package:path_provider/path_provider.dart';

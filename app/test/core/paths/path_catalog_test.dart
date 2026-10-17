@@ -1,4 +1,4 @@
-/// The catalog in `assets_manager.dart` is only worth having if it points at
+/// The path catalog in `core/paths/` is only worth having if it points at
 /// things that are really there. A typo, or an asset that moved or was renamed,
 /// would otherwise stay invisible until the screen that draws it came up blank.
 ///
@@ -9,7 +9,11 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:learnflex/core/design/assets_manager.dart';
+import 'package:learnflex/core/paths/app_data_paths.dart';
+import 'package:learnflex/core/paths/asset_paths.dart';
+import 'package:learnflex/core/paths/export_paths.dart';
+import 'package:learnflex/core/paths/sidecar_paths.dart';
+import 'package:learnflex/core/paths/thumbnail_paths.dart';
 
 /// The bundled folders and files, by the name the code calls them. Spelled out
 /// because Dart cannot walk a class's members: a new constant gets its check by
@@ -67,6 +71,11 @@ Map<String, String> get allLocations => {..._bundled, ..._runtimeFragments};
 
 /// A string that begins at the bundle root — the value the catalog owns.
 final _assetLiteral = RegExp('''['"]assets(?:/|['"])''');
+
+/// The catalog itself, which is where the paths belong. Compared with '/' because
+/// a path from the filesystem carries the platform's separator.
+bool _isCatalog(String path) =>
+    path.replaceAll(r'\', '/').contains('/core/paths/');
 
 /// A line that carries no code: a line comment, or a continuation line inside a
 /// block or doc comment, which opens with `*`. The catalog's own doc comments
@@ -188,8 +197,7 @@ void main() {
     final offenders = <String>[];
     final files = Directory('lib').listSync(recursive: true).whereType<File>();
     for (final file in files) {
-      if (!file.path.endsWith('.dart') ||
-          file.path.endsWith('assets_manager.dart')) {
+      if (!file.path.endsWith('.dart') || _isCatalog(file.path)) {
         continue;
       }
       for (final (number, line) in file.readAsLinesSync().indexed) {

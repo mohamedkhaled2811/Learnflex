@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:learnflex/core/design/assets_manager.dart';
+import 'package:learnflex/core/paths/thumbnail_paths.dart';
 
 /// The thumbnail the desktop already made for [video], as the file manager
 /// shows it: the freedesktop cache, `~/.cache/thumbnails/<size>/` with the MD5
