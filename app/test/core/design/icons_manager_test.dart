@@ -144,7 +144,8 @@ void main() {
     expect(
       offenders,
       isEmpty,
-      reason: 'these name an icon by hand instead of through the catalog:\n'
+      reason:
+          'these name an icon by hand instead of through the catalog:\n'
           '${offenders.join('\n')}',
     );
   });

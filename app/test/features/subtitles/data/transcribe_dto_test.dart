@@ -17,16 +17,14 @@ void main() {
       'source': {...source},
     });
 
-    expect(started.isDone, isTrue);
+    expect(started.toDomain().done, isTrue);
     expect(started.source?.kind, SubtitleSourceKind.whisper);
   });
 
   test('one just started answers without a track, and the caller listens', () {
-    final started = TranscribeStartedDto.fromJson(const {
-      'status': 'queued',
-    });
+    final started = TranscribeStartedDto.fromJson(const {'status': 'queued'});
 
-    expect(started.isDone, isFalse);
+    expect(started.toDomain().done, isFalse);
     expect(started.source, isNull);
   });
 

@@ -35,10 +35,7 @@ Future<void> showClipDialog(BuildContext context, VocabEntry entry) =>
                     CtlButton(
                       label: context.l10n.close,
                       onPressed: () => Navigator.pop(context),
-                      child: const Icon(
-                        AppIcons.close,
-                        size: AppScale.s18,
-                      ),
+                      child: const Icon(AppIcons.close, size: AppScale.s18),
                     ),
                   ],
                 ),

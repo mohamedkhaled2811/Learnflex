@@ -58,7 +58,8 @@ void main() {
     });
 
     test('is empty, not a failure, when the sidecar sent no streams', () {
-      final probe = MediaProbeDto.fromJson(const {'container': 'MPEG-4'}).toDomain();
+      final probe = MediaProbeDto.fromJson(const {'container': 'MPEG-4'})
+          .toDomain();
 
       expect(probe.streams, isEmpty);
       expect(probe.container, 'MPEG-4');

@@ -158,9 +158,7 @@ class VocabRow extends StatelessWidget {
         horizontal: AppScale.s20,
         vertical: AppScale.s18,
       ),
-      decoration: BoxDecoration(
-        border: last ? null : AppBorders.betweenRows,
-      ),
+      decoration: BoxDecoration(border: last ? null : AppBorders.betweenRows),
       child: LayoutBuilder(
         builder: (context, box) => box.maxWidth < AppSize.breakpoint
             ? Column(

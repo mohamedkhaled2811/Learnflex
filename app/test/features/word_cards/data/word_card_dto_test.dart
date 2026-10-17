@@ -68,10 +68,7 @@ void main() {
     test('comes back the way it went out', () {
       final dto = WordCardDto.fromJson(json);
 
-      expect(
-        WordCardDto.fromJson(dto.toJson()).toDomain(),
-        dto.toDomain(),
-      );
+      expect(WordCardDto.fromJson(dto.toJson()).toDomain(), dto.toDomain());
     });
 
     test('the entity goes out the same way it came in', () {
@@ -106,7 +103,7 @@ void main() {
       expect(card.id, 7);
       expect(card.firstCueIndex, 12);
       expect(card.translated, isFalse);
-      expect(card.status, 'unknown');
+      expect(card.status, WordStatus.unknown);
       expect(card.occurrences, [
         const WordCardOccurrence(12, Duration(seconds: 24)),
         const WordCardOccurrence(90, Duration(seconds: 180)),
@@ -123,17 +120,17 @@ void main() {
     test('comes back the way it went out', () {
       final dto = WordCardDto.fromJson(json);
 
-      expect(
-        WordCardDto.fromJson(dto.toJson()).toDomain(),
-        dto.toDomain(),
-      );
+      expect(WordCardDto.fromJson(dto.toJson()).toDomain(), dto.toDomain());
     });
   });
 
   test('the milliseconds of the wire become the duration of a player', () {
     const dto = WordCardOccurrenceDto(cueIdx: 3, startMs: 1500);
 
-    expect(dto.toDomain(), const WordCardOccurrence(3, Duration(milliseconds: 1500)));
+    expect(
+      dto.toDomain(),
+      const WordCardOccurrence(3, Duration(milliseconds: 1500)),
+    );
     expect(
       WordCardOccurrenceDto.fromDomain(dto.toDomain()).toDomain(),
       dto.toDomain(),

@@ -31,8 +31,13 @@ class ProfileDto {
   /// A1 to C2, checked by the sidecar when the profile is written.
   final String level;
 
-  Profile toDomain() =>
-      Profile(id: id, name: name, nativeLang: nativeLang, targetLang: targetLang, level: level);
+  Profile toDomain() => Profile(
+    id: id,
+    name: name,
+    nativeLang: nativeLang,
+    targetLang: targetLang,
+    level: level,
+  );
 }
 
 /// `GET /profiles`: every learner, and the one the sidecar is answering for.

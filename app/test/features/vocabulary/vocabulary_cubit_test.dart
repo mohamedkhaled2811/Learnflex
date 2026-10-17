@@ -46,12 +46,9 @@ void main() {
         offset: any(named: 'offset'),
       ),
     ).thenAnswer((_) async => Right((entries: <VocabEntry>[], total: 0)));
-    when(
-      () => vocabulary.films(),
-    ).thenAnswer((_) async => Right(<Film>[]));
-    when(() => review.due(limit: any(named: 'limit'))).thenAnswer(
-      (_) async => Right((count: 0, entries: <VocabEntry>[])),
-    );
+    when(() => vocabulary.films()).thenAnswer((_) async => Right(<Film>[]));
+    when(() => review.due(limit: any(named: 'limit')))
+        .thenAnswer((_) async => Right((count: 0, entries: <VocabEntry>[])));
   });
 
   tearDown(() => cubit.close());
@@ -71,9 +68,8 @@ void main() {
       when(() => vocabulary.films()).thenAnswer(
         (_) async => Right([(mediaId: 'm1', title: 'Heat', count: 3)]),
       );
-      when(() => review.due(limit: any(named: 'limit'))).thenAnswer(
-        (_) async => Right((count: 2, entries: <VocabEntry>[])),
-      );
+      when(() => review.due(limit: any(named: 'limit')))
+          .thenAnswer((_) async => Right((count: 2, entries: <VocabEntry>[])));
 
       await cubit.load();
 
@@ -163,10 +159,8 @@ void main() {
         offset: any(named: 'offset'),
       ),
     ).thenAnswer(
-      (_) async => Right((
-        entries: [word(1, 'reckless'), word(2, 'bail')],
-        total: 2,
-      )),
+      (_) async =>
+          Right((entries: [word(1, 'reckless'), word(2, 'bail')], total: 2)),
     );
     await cubit.refresh();
     final first = cubit.state.entries.first;

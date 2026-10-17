@@ -1,6 +1,7 @@
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/features/library/domain/entities/library_video.dart';
-import 'package:learnflex/settings_screen.dart';
+import 'package:learnflex/features/settings/domain/entities/provider_settings.dart';
+import 'package:learnflex/features/settings/presentation/settings_labels.dart';
 
 /// "Episode 4" for an `S01E04` file, else the file's name.
 String videoTitle(AppLocalizations l10n, LibraryVideo v) =>
@@ -24,8 +25,8 @@ String? videoNote(AppLocalizations l10n, LibraryVideo v) => switch (v.status) {
 /// "Ollama · local": the provider's name and where it runs.
 String providerLabel(
   AppLocalizations l10n,
-  ({String preset, bool remote}) provider,
+  ({ProviderPreset preset, bool remote}) provider,
 ) {
-  final name = presets(l10n)[provider.preset]?.$1 ?? provider.preset;
+  final name = providerPresetLabel(l10n, provider.preset);
   return provider.remote ? l10n.providerRemote(name) : l10n.providerLocal(name);
 }

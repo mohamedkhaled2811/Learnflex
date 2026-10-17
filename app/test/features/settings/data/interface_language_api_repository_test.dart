@@ -6,7 +6,7 @@ import 'package:learnflex/core/sidecar/sidecar_client.dart';
 import 'package:learnflex/features/settings/data/interface_language_api_repository.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../support/settings_wire.dart';
+import '../../../support/settings_wire.dart';
 
 class FakeSidecar extends Mock implements SidecarClient {}
 

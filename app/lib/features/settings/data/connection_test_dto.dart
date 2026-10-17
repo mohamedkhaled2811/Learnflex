@@ -1,13 +1,15 @@
 /// `POST /llm/test`: what the server said when the app asked to talk to it.
 ///
 /// Four answers come back under one shape, and which one it is decides what the
-/// settings dialog draws — so they are told apart here rather than by each place
-/// that reads the keys.
+/// settings dialog draws — so they are told apart here rather than by each
+/// place that reads the keys.
 library;
 
+import 'package:learnflex/features/settings/domain/entities/connection_test.dart';
+
 /// Whether the server answered, and what it said.
-class LlmTestResultDto {
-  const LlmTestResultDto({
+class ConnectionTestDto {
+  const ConnectionTestDto({
     required this.ok,
     this.models = const [],
     this.hint,
@@ -15,8 +17,8 @@ class LlmTestResultDto {
     this.mode,
   });
 
-  factory LlmTestResultDto.fromJson(Map<String, dynamic> json) =>
-      LlmTestResultDto(
+  factory ConnectionTestDto.fromJson(Map<String, dynamic> json) =>
+      ConnectionTestDto(
         ok: json['ok'] as bool,
         // Absent when the request itself failed, so the model list is empty
         // rather than a cast that throws on the way to saying "no models".
@@ -47,4 +49,12 @@ class LlmTestResultDto {
 
   /// The JSON mode this model works in, saved by the sidecar for next time.
   final String? mode;
+
+  ConnectionTest toDomain() => ConnectionTest(
+    ok: ok,
+    models: models,
+    mode: mode,
+    hint: hint,
+    error: error,
+  );
 }

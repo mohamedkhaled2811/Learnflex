@@ -98,16 +98,37 @@ void main() {
       type: 'word',
       firstCueIndex: 12,
       translation: 'متهور',
-      status: 'unknown',
+      status: WordStatus.unknown,
       occurrences: [WordCardOccurrence(12, Duration(seconds: 24))],
     );
 
-    final known = card.copyWith(status: 'known');
+    final known = card.copyWith(status: WordStatus.known);
 
-    expect(known.status, 'known');
+    expect(known.status, WordStatus.known);
     expect(known.id, 7);
     expect(known.firstCueIndex, 12);
     expect(known.translation, 'متهور');
     expect(known.occurrences, card.occurrences);
+  });
+
+  group('a word status', () {
+    test('round-trips every name the sidecar stores', () {
+      for (final status in WordStatus.values) {
+        expect(WordStatus.fromWire(status.wire), status);
+      }
+    });
+
+    test('reads a name the app does not write as unknown', () {
+      expect(WordStatus.fromWire('nope'), WordStatus.unknown);
+    });
+
+    test('is absent, not unknown, when the sidecar said nothing', () {
+      // A card the sidecar has not answered about yet is unanswered, which is
+      // not the same as answered "I don't know this".
+      expect(
+        const WordCard(term: 'a', lemma: 'a', type: 'word').status,
+        isNull,
+      );
+    });
   });
 }

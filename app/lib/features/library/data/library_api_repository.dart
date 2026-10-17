@@ -5,6 +5,7 @@ import 'package:learnflex/features/library/data/library_folder_dto.dart';
 import 'package:learnflex/features/library/data/system_thumbnails.dart';
 import 'package:learnflex/features/library/domain/entities/library_folder.dart';
 import 'package:learnflex/features/library/domain/repositories/library_repository.dart';
+import 'package:learnflex/features/settings/domain/entities/provider_settings.dart';
 
 /// [LibraryRepository] over the sidecar's HTTP API, with each video's still from
 /// the desktop's thumbnail cache.
@@ -21,16 +22,21 @@ class LibraryApiRepository implements LibraryRepository {
     final res = await _sidecar.send('GET', uri);
     return res['path'] == null
         ? null
-        : LibraryFolderDto.fromJson(res, thumbnailOf: systemThumbnail).toDomain();
+        : LibraryFolderDto.fromJson(
+            res,
+            thumbnailOf: systemThumbnail,
+          ).toDomain();
   });
 
   @override
-  Future<Result<({String preset, bool remote})>> provider() => attempt(
-    () async {
-      final settings = MediaSettingsDto.fromJson(
-        await _sidecar.send('GET', '/settings'),
-      );
-      return (preset: settings.preset, remote: settings.remote);
-    },
-  );
+  Future<Result<({ProviderPreset preset, bool remote})>> provider() =>
+      attempt(() async {
+        final settings = MediaSettingsDto.fromJson(
+          await _sidecar.send('GET', '/settings'),
+        );
+        return (
+          preset: ProviderPreset.fromWire(settings.preset),
+          remote: settings.remote,
+        );
+      });
 }

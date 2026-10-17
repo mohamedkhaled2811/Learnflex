@@ -42,9 +42,8 @@ void main() {
     player = FakeVideoPlayer();
     media = FakeMedia();
     preferences = FakePreferences();
-    when(
-      () => media.open(any()),
-    ).thenAnswer((_) async => const Right(MediaSession(mediaId: 'm1')));
+    when(() => media.open(any()))
+        .thenAnswer((_) async => const Right(MediaSession(mediaId: 'm1')));
     when(
       () => media.savePosition(
         any(),
@@ -52,12 +51,11 @@ void main() {
         finished: any(named: 'finished'),
       ),
     ).thenAnswer((_) async => const Right(unit));
-    when(
-      () => media.probe(any()),
-    ).thenAnswer((_) async => const Right(MediaProbe(container: 'Matroska / WebM')));
-    when(
-      () => preferences.load(),
-    ).thenAnswer((_) async => const Right(PlayerPreferences()));
+    when(() => media.probe(any())).thenAnswer(
+      (_) async => const Right(MediaProbe(container: 'Matroska / WebM')),
+    );
+    when(() => preferences.load())
+        .thenAnswer((_) async => const Right(PlayerPreferences()));
     when(
       () => preferences.save(
         pauseOnUnknown: any(named: 'pauseOnUnknown'),
@@ -112,37 +110,43 @@ void main() {
       expect(player.seeks, isEmpty);
     });
 
-    test('a file the library asked to go on with seeks there and plays', () async {
-      when(() => media.open(any())).thenAnswer(
-        (_) async =>
-            const Right(MediaSession(mediaId: 'm1', savedPosition: halfway)),
-      );
-      player.snapshot = const PlaybackSnapshot(duration: hour);
-      build();
+    test(
+      'a file the library asked to go on with seeks there and plays',
+      () async {
+        when(() => media.open(any())).thenAnswer(
+          (_) async =>
+              const Right(MediaSession(mediaId: 'm1', savedPosition: halfway)),
+        );
+        player.snapshot = const PlaybackSnapshot(duration: hour);
+        build();
 
-      await cubit.open(
-        requestFor('/films/one.mkv', resume: true, prewatch: false),
-      );
+        await cubit.open(
+          requestFor('/films/one.mkv', resume: true, prewatch: false),
+        );
 
-      expect(cubit.state.resumeOffer, isNull);
-      expect(player.seeks, [halfway]);
-      expect(player.plays, 1);
-    });
+        expect(cubit.state.resumeOffer, isNull);
+        expect(player.seeks, [halfway]);
+        expect(player.plays, 1);
+      },
+    );
 
-    test('answering the offer seeks there, and answering no does not', () async {
-      when(() => media.open(any())).thenAnswer(
-        (_) async =>
-            const Right(MediaSession(mediaId: 'm1', savedPosition: halfway)),
-      );
-      player.snapshot = const PlaybackSnapshot(duration: hour);
-      build();
-      await cubit.open(requestFor('/films/one.mkv'));
+    test(
+      'answering the offer seeks there, and answering no does not',
+      () async {
+        when(() => media.open(any())).thenAnswer(
+          (_) async =>
+              const Right(MediaSession(mediaId: 'm1', savedPosition: halfway)),
+        );
+        player.snapshot = const PlaybackSnapshot(duration: hour);
+        build();
+        await cubit.open(requestFor('/films/one.mkv'));
 
-      await cubit.answerResume(true);
+        await cubit.answerResume(true);
 
-      expect(player.seeks, [halfway]);
-      expect(cubit.state.resumeOffer, isNull);
-    });
+        expect(player.seeks, [halfway]);
+        expect(cubit.state.resumeOffer, isNull);
+      },
+    );
 
     test('an answer for a file that is no longer open is dropped', () async {
       final first = Completer<Result<MediaSession>>();
@@ -164,15 +168,18 @@ void main() {
       expect(cubit.state.session?.mediaId, 'm2');
     });
 
-    test('starting to watch takes the pre-watch screen away and plays', () async {
-      build();
-      await cubit.open(requestFor('/films/one.mkv'));
+    test(
+      'starting to watch takes the pre-watch screen away and plays',
+      () async {
+        build();
+        await cubit.open(requestFor('/films/one.mkv'));
 
-      await cubit.startWatching();
+        await cubit.startWatching();
 
-      expect(cubit.state.prewatch, isFalse);
-      expect(player.plays, 1);
-    });
+        expect(cubit.state.prewatch, isFalse);
+        expect(player.plays, 1);
+      },
+    );
   });
 
   group('saving where playback is', () {
@@ -260,7 +267,10 @@ void main() {
       player.fail('Failed to open /films/one.mkv');
       await pumpEventQueue();
 
-      expect(cubit.state.error, const EngineError('Failed to open /films/one.mkv'));
+      expect(
+        cubit.state.error,
+        const EngineError('Failed to open /films/one.mkv'),
+      );
       expect(cubit.state.probe, const MediaProbe(container: 'Matroska / WebM'));
     });
 
@@ -282,8 +292,9 @@ void main() {
   group('the player’s own settings', () {
     test('load with the player, and a toggle is saved', () async {
       when(() => preferences.load()).thenAnswer(
-        (_) async =>
-            const Right(PlayerPreferences(pauseOnUnknown: true, whisperModel: 'medium')),
+        (_) async => const Right(
+          PlayerPreferences(pauseOnUnknown: true, whisperModel: 'medium'),
+        ),
       );
       build();
       await pumpEventQueue();
@@ -294,9 +305,8 @@ void main() {
       cubit.togglePauseOnUnknown();
 
       expect(cubit.state.preferences.pauseOnUnknown, isFalse);
-      verify(
-        () => preferences.save(pauseOnUnknown: false, whisperModel: null),
-      ).called(1);
+      verify(() => preferences.save(pauseOnUnknown: false, whisperModel: null))
+          .called(1);
     });
 
     test('a model size travels on its own', () async {

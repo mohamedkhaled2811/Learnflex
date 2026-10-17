@@ -72,7 +72,8 @@ void main() {
           Right((all: [profile(1, 'Me'), profile(2, 'Sara')], activeId: 1)),
     );
     when(() => profiles.activate(any())).thenAnswer(
-      (_) async => const Left(ServerFailure(status: 500, message: 'could not switch')),
+      (_) async =>
+          const Left(ServerFailure(status: 500, message: 'could not switch')),
     );
     await cubit.load();
 
@@ -82,9 +83,8 @@ void main() {
   });
 
   test('create appends the new profile and makes it the active one', () async {
-    when(() => profiles.load()).thenAnswer(
-      (_) async => Right((all: [profile(1, 'Me')], activeId: 1)),
-    );
+    when(() => profiles.load())
+        .thenAnswer((_) async => Right((all: [profile(1, 'Me')], activeId: 1)));
     when(
       () => profiles.create(
         name: any(named: 'name'),

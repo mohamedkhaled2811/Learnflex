@@ -56,7 +56,8 @@ void main() {
     expect(
       offenders,
       isEmpty,
-      reason: 'these draw a border by hand instead of through the manager:\n'
+      reason:
+          'these draw a border by hand instead of through the manager:\n'
           '${offenders.join('\n')}',
     );
   });

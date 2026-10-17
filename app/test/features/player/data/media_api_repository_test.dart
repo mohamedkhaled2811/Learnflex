@@ -60,9 +60,8 @@ void main() {
   });
 
   test('the open carries the path, and nothing else', () async {
-    when(
-      () => sidecar.send(any(), any(), any()),
-    ).thenAnswer((_) async => {'media_id': 'm1'});
+    when(() => sidecar.send(any(), any(), any()))
+        .thenAnswer((_) async => {'media_id': 'm1'});
 
     await media.open('/films/one.mkv');
 
@@ -72,9 +71,8 @@ void main() {
   });
 
   test('a file opened for the first time has nothing to resume', () async {
-    when(
-      () => sidecar.send(any(), any(), any()),
-    ).thenAnswer((_) async => {'media_id': 'm1', 'last_position_ms': 3000});
+    when(() => sidecar.send(any(), any(), any()))
+        .thenAnswer((_) async => {'media_id': 'm1', 'last_position_ms': 3000});
 
     final result = await media.open('/films/one.mkv');
 
@@ -85,9 +83,8 @@ void main() {
   });
 
   test('a save carries the position and whether the file finished', () async {
-    when(
-      () => sidecar.send(any(), any(), any()),
-    ).thenAnswer((_) async => <String, dynamic>{});
+    when(() => sidecar.send(any(), any(), any()))
+        .thenAnswer((_) async => <String, dynamic>{});
 
     final result = await media.savePosition(
       'm1',
@@ -104,37 +101,42 @@ void main() {
     ).called(1);
   });
 
-  test('a probe that cannot be made is a failure, not an empty probe', () async {
-    when(
-      () => sidecar.send('POST', '/media/probe', any()),
-    ).thenThrow(const SidecarException(503, 'the sidecar is not ready'));
+  test(
+    'a probe that cannot be made is a failure, not an empty probe',
+    () async {
+      when(() => sidecar.send('POST', '/media/probe', any()))
+          .thenThrow(const SidecarException(503, 'the sidecar is not ready'));
 
-    final result = await media.probe('/films/one.mkv');
+      final result = await media.probe('/films/one.mkv');
 
-    expect(
-      result,
-      const Left<Failure, MediaProbe>(
-        ServerFailure(status: 503, message: 'the sidecar is not ready'),
-      ),
-    );
-  });
+      expect(
+        result,
+        const Left<Failure, MediaProbe>(
+          ServerFailure(status: 503, message: 'the sidecar is not ready'),
+        ),
+      );
+    },
+  );
 
-  test('a probe is the container, its streams and ffprobe’s own words', () async {
-    when(() => sidecar.send(any(), any(), any())).thenAnswer(
-      (_) async => {
-        'container': 'Matroska / WebM',
-        'error': 'moov atom not found',
-        'streams': [
-          {'index': 0, 'type': 'video', 'codec': 'hevc', 'width': 3840},
-        ],
-      },
-    );
+  test(
+    'a probe is the container, its streams and ffprobe’s own words',
+    () async {
+      when(() => sidecar.send(any(), any(), any())).thenAnswer(
+        (_) async => {
+          'container': 'Matroska / WebM',
+          'error': 'moov atom not found',
+          'streams': [
+            {'index': 0, 'type': 'video', 'codec': 'hevc', 'width': 3840},
+          ],
+        },
+      );
 
-    final result = await media.probe('/films/one.mkv');
+      final result = await media.probe('/films/one.mkv');
 
-    final probe = (result as Right<Failure, MediaProbe>).value;
-    expect(probe.container, 'Matroska / WebM');
-    expect(probe.error, 'moov atom not found');
-    expect(probe.streams.single.width, 3840);
-  });
+      final probe = (result as Right<Failure, MediaProbe>).value;
+      expect(probe.container, 'Matroska / WebM');
+      expect(probe.error, 'moov atom not found');
+      expect(probe.streams.single.width, 3840);
+    },
+  );
 }

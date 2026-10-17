@@ -73,9 +73,7 @@ final _assetLiteral = RegExp('''['"]assets(?:/|['"])''');
 /// name assets, and prose is not a path.
 bool _isComment(String line) {
   final text = line.trimLeft();
-  return text.startsWith('//') ||
-      text.startsWith('/*') ||
-      text.startsWith('*');
+  return text.startsWith('//') || text.startsWith('/*') || text.startsWith('*');
 }
 
 /// The separator the resolvers join with. A resolver hands the directory it is
@@ -203,7 +201,8 @@ void main() {
     expect(
       offenders,
       isEmpty,
-      reason: 'these name an asset by hand instead of through the catalog:\n'
+      reason:
+          'these name an asset by hand instead of through the catalog:\n'
           '${offenders.join('\n')}',
     );
   });

@@ -49,7 +49,8 @@ void main() {
     expect(
       offenders,
       isEmpty,
-      reason: 'these build a shadow by hand instead of through the manager:\n'
+      reason:
+          'these build a shadow by hand instead of through the manager:\n'
           '${offenders.join('\n')}',
     );
   });

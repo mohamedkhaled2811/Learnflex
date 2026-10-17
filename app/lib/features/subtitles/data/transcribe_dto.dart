@@ -1,5 +1,6 @@
 import 'package:learnflex/features/subtitles/data/subtitle_dto.dart';
 import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dart';
+import 'package:learnflex/features/subtitles/domain/entities/transcription.dart';
 
 /// `POST /transcribe`, and the `POST /transcribe/{id}/events` stream beside it.
 ///
@@ -16,8 +17,9 @@ class TranscribeStartedDto {
       TranscribeStartedDto(
         status: json['status'] as String,
         source: switch (json['source']) {
-          final Map<String, dynamic> source =>
-            SubtitleSourceDto.fromJson(source).toDomain(),
+          final Map<String, dynamic> source => SubtitleSourceDto.fromJson(
+            source,
+          ).toDomain(),
           _ => null,
         },
       );
@@ -27,7 +29,8 @@ class TranscribeStartedDto {
   /// The track, when the recognition had already finished.
   final SubtitleSource? source;
 
-  bool get isDone => status == 'done';
+  TranscriptionStarted toDomain() =>
+      TranscriptionStarted(done: status == 'done', source: source);
 }
 
 /// One line of the transcription stream.
@@ -46,18 +49,19 @@ sealed class TranscribeEventDto {
           secondsLeft: json['seconds_left'] as int?,
         ),
         _ => switch (json['status']) {
-          'done' => TranscribeDoneEventDto(
-            switch (json['source']) {
-              final Map<String, dynamic> source =>
-                SubtitleSourceDto.fromJson(source).toDomain(),
-              _ => null,
-            },
-          ),
+          'done' => TranscribeDoneEventDto(switch (json['source']) {
+            final Map<String, dynamic> source => SubtitleSourceDto.fromJson(
+              source,
+            ).toDomain(),
+            _ => null,
+          }),
           'failed' => TranscribeFailedEventDto(json['error'] as String?),
           // Cancelled, or idle for this file: nothing was running either way.
           _ => const TranscribeStoppedEventDto(),
         },
       };
+
+  TranscriptionEvent toDomain();
 }
 
 /// A step is running.
@@ -75,15 +79,26 @@ final class TranscribeProgressEventDto extends TranscribeEventDto {
 
   /// Null when the step cannot say — there is no estimate for a download.
   final int? secondsLeft;
+
+  @override
+  TranscriptionProgress toDomain() => TranscriptionProgress(
+    step: TranscriptionStep.fromWire(step),
+    progress: progress,
+    secondsLeft: secondsLeft,
+  );
 }
 
-/// The recognition finished and made a track. [source] is null only if the
-/// sidecar said it was done without saying which track, which it does not do;
-/// reading it as "finished, nothing to load" beats failing on the cast.
+/// The recognition finished and made a track.
 final class TranscribeDoneEventDto extends TranscribeEventDto {
   const TranscribeDoneEventDto(this.source);
 
+  /// Null only if the sidecar said it was done without saying which track,
+  /// which it does not do; reading it as "finished, nothing to load" beats
+  /// failing on the cast.
   final SubtitleSource? source;
+
+  @override
+  TranscriptionSucceeded toDomain() => TranscriptionSucceeded(source);
 }
 
 /// The recognition could not finish.
@@ -92,9 +107,15 @@ final class TranscribeFailedEventDto extends TranscribeEventDto {
 
   /// Null when the sidecar failed without saying why.
   final String? error;
+
+  @override
+  TranscriptionFailed toDomain() => TranscriptionFailed(error);
 }
 
 /// Nothing is running for this file.
 final class TranscribeStoppedEventDto extends TranscribeEventDto {
   const TranscribeStoppedEventDto();
+
+  @override
+  TranscriptionStopped toDomain() => const TranscriptionStopped();
 }

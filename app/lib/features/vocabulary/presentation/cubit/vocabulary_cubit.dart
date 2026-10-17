@@ -73,20 +73,14 @@ class VocabularyCubit extends Cubit<VocabularyState> {
     if (isClosed) return;
     emit(
       state.copyWith(
-        films: films.fold(
-          (failure) {
-            debugPrint('vocabulary summary: $failure');
-            return state.films;
-          },
-          (films) => films,
-        ),
-        dueCount: due.fold(
-          (failure) {
-            debugPrint('vocabulary summary: $failure');
-            return state.dueCount;
-          },
-          (due) => due.count,
-        ),
+        films: films.fold((failure) {
+          debugPrint('vocabulary summary: $failure');
+          return state.films;
+        }, (films) => films),
+        dueCount: due.fold((failure) {
+          debugPrint('vocabulary summary: $failure');
+          return state.dueCount;
+        }, (due) => due.count),
       ),
     );
   }
@@ -100,25 +94,19 @@ class VocabularyCubit extends Cubit<VocabularyState> {
       lemma: entry.lemma,
       status: status,
     );
-    return result.fold(
-      (failure) {
-        _replace(entry.copyWith(status: before));
-        return failure.message;
-      },
-      (_) => null,
-    );
+    return result.fold((failure) {
+      _replace(entry.copyWith(status: before));
+      return failure.message;
+    }, (_) => null);
   }
 
   /// Saves a note on the entry. Null when it worked, else the message to show.
   Future<String?> saveNotes(VocabEntry entry, String notes) async {
     final result = await _vocabulary.saveNotes(entry.id, notes);
-    return result.fold(
-      (failure) => failure.message,
-      (saved) {
-        _replace(saved);
-        return null;
-      },
-    );
+    return result.fold((failure) => failure.message, (saved) {
+      _replace(saved);
+      return null;
+    });
   }
 
   /// Takes the entry out of the list, leaving [state.total] one lower. Returns

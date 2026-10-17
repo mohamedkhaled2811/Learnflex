@@ -34,10 +34,7 @@ class _Ban {
 }
 
 final _bans = <_Ban>[
-  _Ban(
-    'colour',
-    RegExp(r'Colors\.[a-z]|Color\(0x|Color\.from(?:ARGB|RGBO)\('),
-  ),
+  _Ban('colour', RegExp(r'Colors\.[a-z]|Color\(0x|Color\.from(?:ARGB|RGBO)\(')),
   _Ban('font weight', RegExp(r'FontWeight\.w\d')),
   _Ban('font size', RegExp(r'fontSize:\s*[\d.]')),
   _Ban(
@@ -85,7 +82,8 @@ void main() {
       expect(
         offenders,
         isEmpty,
-        reason: 'these write a ${ban.what} the design system owns:\n'
+        reason:
+            'these write a ${ban.what} the design system owns:\n'
             '${offenders.join('\n')}',
       );
     });

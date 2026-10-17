@@ -823,3 +823,132 @@ stopped two of them from being the same key, and changing a shortcut meant findi
   map of every name to the key it promises, a source scan that fails on a `LogicalKeyboardKey.` under
   `lib/` but the manager, and a check that no two player keys are the same, so a binding cannot be
   shadowed by another on the same screen.
+
+## 2026-10-17 · The provider settings are a feature
+
+`lib/settings_screen.dart` was the whole provider-settings feature: a `StatefulWidget` holding eleven
+mutable fields, calling `SidecarClient.send` itself for `GET /settings`, `POST /llm/test` and
+`PUT /settings`, casting the raw JSON, and re-rendering on every keystroke through a
+`TextEditingController` listener. The provider table and the local-host rule sat at the top of that
+file as a map and a function, so neither could be reached from a class that did not import
+`material.dart`. `lib/settings_screen.dart` is gone and the settings feature holds both halves.
+
+- **`ProviderPreset` and `ProviderSettings` in `features/settings/domain/entities/`.** The enum
+  carries the address it fills in and the name the sidecar stores it under, and a name the sidecar
+  does not use reads as `custom` rather than as nothing. `isRemoteBaseUrl` and `hostOf` are domain
+  functions because the rule is a fact about an address, not about a widget.
+- **`SettingsRepository` is the port** (`load`, `save`, `test`), each answering a `Result`.
+  `ConnectionTest` is the value for the third. A server that refused to answer is a
+  `ConnectionTest` with `ok: false` and not a `Left`, because the sidecar answers 200 for that and
+  the dialog shows the reason beside the models; only transport and non-200 answers fail.
+- **Two rules are load-bearing and both are tested.** An `api_key` field is sent only when a
+  non-empty key was typed: the sidecar stores the key per base URL and treats an empty one as a
+  delete, so an untouched key sends no field. A `model` is always sent on the test call, empty when
+  only the model's names are wanted, because that is how the two are told apart.
+- **`ProviderSettingsCubit`, not a bloc with events.** Nine events were asked for and eight cubits
+  already existed; a cubit is what the rest of the app reads. `open` loads and then lists the
+  models, and a load that failed says so instead, because there is no address to ask about.
+  `save` stores the state, then checks each distinct chosen model and answers false when one will
+  not work, which is what keeps the dialog open.
+- **The status line is copy, so it is not in the state.** `ProviderTestStatus` says what happened;
+  `settings_labels.dart` says what that reads, the same shape `subtitleStatusLine` already has. The
+  strings themselves are unchanged and are in both ARB files.
+- **The dialog keeps its two text controllers.** A `TextFormField` reads its value once and the
+  base URL arrives after the load answers, so the field has to be seeded from the state when the
+  cubit changes it. A `BlocConsumer` listener does that, and nothing else in the dialog calls
+  `setState`.
+- **`LlmTestResultDto` moved from `core/sidecar/wire/` to `features/settings/data/`** as
+  `ConnectionTestDto` with a `toDomain()`. It was the one wire shape in core that produced a
+  feature's value type, and the convention says such a shape belongs to the feature.
+  `MediaSettingsDto` stays: four features and the player read `GET /settings`.
+- **The library names the provider through the enum.** Its port, state and header label carried a
+  bare preset string and read the settings feature's map for the name; they carry `ProviderPreset`
+  now. A preset name the sidecar does not use reads as "Custom" instead of as the raw word, and the
+  library no longer imports a root app file for one lookup.
+- **The view is layout, and the copy is not copy.** `ConnectionHint` takes an `onCopy` callback;
+  the clipboard is written by `copyToClipboard` in the feature's `presentation/services/`, which is
+  the only place in the feature that names `flutter/services`. The dialog reads `state.remote` and
+  `state.remoteHost` rather than calling `isRemoteBaseUrl` itself, so the screen is not the only
+  place with an answer to whether the provider is local.
+- **`isExpanded` on both model pickers.** Material draws an unfocused input hint larger than the
+  field's label, so the "Test the connection to list models" hint needed about 549 px in a field the
+  560 px dialog leaves 484 px of, and both pickers overflowed the panel on every open. This is not
+  new behaviour from the refactor; it is what the pre-refactor dialog did too.
+- **Unchanged:** the copy, the tokens, the layout, the privacy notice for a remote host, and the
+  save-then-verify sequence. The gear in the player still pauses playback before the dialog opens;
+  it no longer needs a `SidecarClient` for it, and its catch-all `debugPrint` is gone because the
+  dialog reports its own failures.
+
+## 2026-10-17 · app/lib is down to the three files that belong there
+
+`app/lib/` held ten flat files. Four of them belonged to features and moved; the bootstrap split in
+two. What is left is `main.dart`, `app.dart`, `routes_manager.dart` and `app_lifecycle.dart`.
+
+- **The moves are by who reads the value, not by where the code started.**
+  `speech.dart` → `features/subtitles/presentation/` because it exists to hand back a
+  `SubtitleSource` and its DTO was already in that feature's `data/`. `analysis.dart` →
+  `features/word_cards/presentation/` because it holds `WordCard`s and reads `deck_dto.dart` from
+  that feature's `data/`. `prewatch.dart` → `features/player/presentation/widgets/pre_watch.dart`.
+  `player_screen.dart` → `features/player/presentation/`.
+- **`prewatch.dart` was moved whole, not split.** `_SpeechOffer` belongs to subtitles and the quiz
+  to word cards, but the widget is a composition of the two that only the player shows, and it
+  holds no state. Splitting it is for when something wants the offer without the pre-watch screen.
+  It is also renamed `pre_watch.dart`, matching `PreWatch` the way `app_lifecycle.dart` matches
+  `AppLifecycle`.
+- **`routes_manager.dart` stays because it cannot go anywhere else.** It imports every screen, so
+  `core/` may not hold it and no feature owns it. Same reason `app.dart` stays: it reaches the
+  library screen, the profile picker and the route generator.
+- **`main.dart` is the bootstrap and `app.dart` is the shell** (ARCH-050). `main()` was bringing
+  the app up *and* declaring which front door is showing, the locale, and the window's title bar.
+  Two jobs, one of which is not the entry point's. Nothing imported `main.dart`, so no caller
+  moved. The shell's `dispose` still calls `appShutdown`, and that call is still in the wrong place
+  — a widget disposing is not the app shutting down — but moving it is a behaviour change, not a
+  move.
+- **A sibling at `lib/` root is imported relatively**, a file inside `lib/`'s subtrees by package
+  path. `app.dart` reaches `routes_manager.dart` that way; the generated `l10n/` files are the only
+  other relative imports left in `lib/`.
+- **Why the moves were done before anything else:** `Analysis` and `Speech` are `ChangeNotifier`s
+  holding a raw `SidecarClient` and calling `/decks/*`, `/words/status` and `/transcribe*`
+  themselves — the last breach of "no screen sends HTTP". Converting them is real work with no
+  tests on any of the four files, so the moves went first as four commits that change nothing but
+  import paths, and the conversion after. Neither repository covers those calls yet:
+  `WordCardRepository` is the single card, `SubtitleRepository` is cues and offset.
+- **`PlayerScreen.sidecar` is now used in two places** — `Speech` and `Analysis`. Port those two
+  and the field goes, along with `routes_manager.dart` passing `sl<SidecarClient>()`.
+
+## 2026-10-17 · The last two ChangeNotifiers, and the sidecar out of the player
+
+`Analysis` and `Speech` were `ChangeNotifier`s holding a raw `SidecarClient` and calling nine
+endpoints between them. They are `DeckCubit` and `TranscriptionCubit` now, and `lib/` has no
+`ChangeNotifier` left in it.
+
+- **`POST /words/status` is `DeckRepository.answer(lemma, status)`, not a profiles call.** The
+  sidecar routes it to the learner data, but its one caller is a quiz card, and the quiz is the
+  word-cards feature's. One port, one feature, no new domain dependency between features.
+- **A status that is not in the enum stays absent where absent mattered.** A card the sidecar has
+  not answered about has no `WordStatus`, and a deck status event with no status of its own
+  leaves `DeckStatusChanged.status` null. Collapsing either into a default would drop a card out
+  of the quiz or invent a state the sidecar never sent.
+- **`DeckStatus.starting` is the app's own value** before anything has answered, which is why
+  there is a "listen before asking for anything" decision at all and why it has no wire name.
+- **A re-read after an event is best-effort, a read after a start is not.** `_snapshot` and
+  `_refresh` are two methods for that one difference: the deck is already saying what it is doing
+  through the stream, so a re-read that fails leaves the list a moment behind, while a failed
+  start has to stop the deck and say why.
+- **The recognition says it is done by putting the track in its state**, not through an `onDone`
+  callback the constructor was given. The player screen listens for it and loads the track. Its
+  progress is said under the title beside the subtitles' own status, which is what `Speech` was
+  doing with `notifyListeners`.
+- **`Speech` took an `AppLocalizations` because a `ChangeNotifier` has no `BuildContext`.** That
+  hack is gone: `transcriptionLabel(l10n, state)` sits beside `subtitleStatusLine`, and the
+  wording is unchanged.
+- **`PlayerScreen.sidecar` is gone.** The screen is handed `DeckRepository` and
+  `TranscriptionRepository` like every other port it takes. Every remaining mention of
+  `SidecarClient` under `lib/` is a DI module passing one into a `data/` class, or
+  `app_lifecycle.dart` closing it at shutdown.
+- **Each of the two is made by the screen and thrown away with what it belongs to** — a deck with
+  its subtitle source, a transcription with its file — so `_withDeckAndTranscription` gives the
+  tree whichever of them exists and builds the listeners that act on them with them.
+- **`pre_watch.dart` was left whole.** It reads the two states from context and takes the rest as
+  values and callbacks, which is the same shape it had; splitting `_SpeechOffer` out to subtitles
+  is still for when something wants it without the pre-watch screen.

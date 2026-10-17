@@ -46,19 +46,18 @@ class ProbeStreamDto {
     this.language,
   });
 
-  factory ProbeStreamDto.fromJson(Map<String, dynamic> json) =>
-      ProbeStreamDto(
-        index: json['index'] as int?,
-        // ffprobe calls it codec_type; the sheet says "type".
-        type: json['type'] as String?,
-        codec: json['codec'] as String?,
-        profile: json['profile'] as String?,
-        width: json['width'] as int?,
-        height: json['height'] as int?,
-        pixelFormat: json['pix_fmt'] as String?,
-        channels: json['channels'] as int?,
-        language: json['language'] as String?,
-      );
+  factory ProbeStreamDto.fromJson(Map<String, dynamic> json) => ProbeStreamDto(
+    index: json['index'] as int?,
+    // ffprobe calls it codec_type; the sheet says "type".
+    type: json['type'] as String?,
+    codec: json['codec'] as String?,
+    profile: json['profile'] as String?,
+    width: json['width'] as int?,
+    height: json['height'] as int?,
+    pixelFormat: json['pix_fmt'] as String?,
+    channels: json['channels'] as int?,
+    language: json['language'] as String?,
+  );
 
   final int? index;
 

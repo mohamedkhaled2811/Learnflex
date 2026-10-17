@@ -104,10 +104,7 @@ class _LibraryHeaderState extends State<LibraryHeader> {
           child: CtlButton(
             label: l10n.openAnotherFolder,
             onPressed: widget.onOpenFolder,
-            child: const Icon(
-              AppIcons.folder,
-              size: AppSize.controlIconSmall,
-            ),
+            child: const Icon(AppIcons.folder, size: AppSize.controlIconSmall),
           ),
         ),
         if (provider != null) ...[

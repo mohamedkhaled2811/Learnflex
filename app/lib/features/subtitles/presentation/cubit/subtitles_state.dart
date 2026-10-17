@@ -53,7 +53,7 @@ final class SubtitleShifted extends SubtitleStatus {
 }
 
 /// Speech recognition is running, and [label] is its progress line. The words are
-/// its own: `Speech` already reads them in the interface language.
+/// its own: the transcription has already had them read in the interface language.
 final class SubtitleSpeechRunning extends SubtitleStatus {
   const SubtitleSpeechRunning(this.label);
 

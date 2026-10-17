@@ -20,10 +20,7 @@ abstract final class AppBlur {
   static const glowSigma = AppScale.s6;
 
   /// The filter behind a glass surface, at [panelSigma].
-  static final panel = ImageFilter.blur(
-    sigmaX: panelSigma,
-    sigmaY: panelSigma,
-  );
+  static final panel = ImageFilter.blur(sigmaX: panelSigma, sigmaY: panelSigma);
 
   /// The filter that hides subtitle text, at [subtitleSigma].
   static final subtitle = ImageFilter.blur(

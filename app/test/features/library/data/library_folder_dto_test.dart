@@ -50,8 +50,13 @@ void main() {
       expect(folder.path, '/films/season 1');
       expect(folder.name, 'season 1');
       expect(folder.parent?.path, '/films');
-      expect(folder.parent?.count, 0, reason: 'the sidecar counts only the '
-          'siblings and the children, never the folder above');
+      expect(
+        folder.parent?.count,
+        0,
+        reason:
+            'the sidecar counts only the '
+            'siblings and the children, never the folder above',
+      );
       expect(folder.siblings.single.count, 2);
       expect(folder.children, isEmpty);
       expect(folder.videos, isEmpty);
@@ -60,9 +65,7 @@ void main() {
 
     test('counts the siblings it is given', () {
       final folder = LibraryFolderDto.fromJson(
-        folderJson(
-          parent: {'path': '/films', 'name': 'films'},
-        ),
+        folderJson(parent: {'path': '/films', 'name': 'films'}),
       ).toDomain();
 
       expect(folder.siblings, [
@@ -110,9 +113,10 @@ void main() {
 
     test('carries the analysis counts once there are any', () {
       final json = videoJson()..addAll({'known_pct': 40, 'new_words': 12});
-      final video = LibraryFolderDto.fromJson(
-        folderJson(videos: [json]),
-      ).toDomain().videos.single;
+      final video = LibraryFolderDto.fromJson(folderJson(videos: [json]))
+          .toDomain()
+          .videos
+          .single;
 
       expect(video.knownPercent, 40);
       expect(video.newWords, 12);
@@ -152,7 +156,11 @@ void main() {
                   'type': 'word',
                   'at_ms': 45000,
                 },
-                {'term': 'call it a day', 'type': 'phrasal_verb', 'at_ms': 60000},
+                {
+                  'term': 'call it a day',
+                  'type': 'phrasal_verb',
+                  'at_ms': 60000,
+                },
               ],
             },
           },
@@ -180,7 +188,11 @@ void main() {
                   'type': 'word',
                   'at_ms': 45000,
                 },
-                {'term': 'call it a day', 'type': 'phrasal_verb', 'at_ms': 60000},
+                {
+                  'term': 'call it a day',
+                  'type': 'phrasal_verb',
+                  'at_ms': 60000,
+                },
               ],
             },
           },
