@@ -44,6 +44,8 @@ class _FilmPickerDialogState extends State<FilmPickerDialog> {
         if (q.isEmpty || f.title.toLowerCase().contains(q)) f,
     ];
     return AlertDialog(
+      // No blur behind a dialog, so the glass fill would show the screen under it.
+      backgroundColor: ColorManager.menuSurface,
       title: SizedBox(
         height: AppSize.controlButton,
         child: Row(

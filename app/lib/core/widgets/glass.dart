@@ -210,9 +210,16 @@ class FilterPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            label,
-            style: AppTextStyles.medium(size: AppFontSize.s13_5, color: color),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.medium(
+                size: AppFontSize.s13_5,
+                color: color,
+              ),
+            ),
           ),
           if (menu) ...[
             const SizedBox(width: AppScale.s2),

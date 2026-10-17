@@ -1,6 +1,7 @@
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/icons_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
@@ -69,6 +70,8 @@ class _KnownWordsDialogState extends State<KnownWordsDialog> {
         builder: (context, state) {
           final n = words.length;
           return AlertDialog(
+            // No blur behind a dialog, so the glass fill would show the screen under it.
+            backgroundColor: ColorManager.menuSurface,
             title: Text(context.l10n.importKnownWords),
             content: SizedBox(
               width: AppScale.s460,
