@@ -1,10 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
-import 'package:learnflex/core/design/icons_manager.dart';
-import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
@@ -18,7 +15,11 @@ import 'package:learnflex/features/settings/domain/usecases/test_connection.dart
 import 'package:learnflex/features/settings/presentation/cubit/provider_settings_cubit.dart';
 import 'package:learnflex/features/settings/presentation/cubit/provider_settings_state.dart';
 import 'package:learnflex/features/settings/presentation/settings_labels.dart';
+import 'package:learnflex/features/settings/presentation/widgets/connection_hint.dart';
 import 'package:learnflex/features/settings/presentation/widgets/interface_language_picker.dart';
+import 'package:learnflex/features/settings/presentation/widgets/model_picker.dart';
+import 'package:learnflex/features/settings/presentation/widgets/preset_chips.dart';
+import 'package:learnflex/features/settings/presentation/widgets/remote_provider_notice.dart';
 
 /// Which server the app talks to: the interface's own language above it, then
 /// the provider, its key, and the two models.
@@ -87,17 +88,9 @@ class _ProviderSettingsDialogState extends State<ProviderSettingsDialog> {
                   style: AppTextStyles.semiBold(size: AppFontSize.s22),
                 ),
                 const SizedBox(height: AppScale.s16),
-                Wrap(
-                  spacing: AppScale.s8,
-                  runSpacing: AppScale.s8,
-                  children: [
-                    for (final p in ProviderPreset.values)
-                      ChoiceChip(
-                        label: Text(providerPresetLabel(context.l10n, p)),
-                        selected: state.preset == p,
-                        onSelected: (_) => cubit.selectPreset(p),
-                      ),
-                  ],
+                PresetChips(
+                  selected: state.preset,
+                  onSelected: cubit.selectPreset,
                 ),
                 const SizedBox(height: AppScale.s12),
                 TextField(
@@ -117,15 +110,13 @@ class _ProviderSettingsDialogState extends State<ProviderSettingsDialog> {
                   onChanged: cubit.apiKeyChanged,
                 ),
                 const SizedBox(height: AppScale.s12),
-                _modelPicker(
-                  context,
+                ModelPicker(
                   label: context.l10n.analysisModel,
                   value: state.analysisModel,
                   models: state.models,
                   onChanged: cubit.analysisModelChanged,
                 ),
-                _modelPicker(
-                  context,
+                ModelPicker(
                   label: context.l10n.chatModel,
                   value: state.chatModel,
                   models: state.models,
@@ -134,16 +125,7 @@ class _ProviderSettingsDialogState extends State<ProviderSettingsDialog> {
                 ),
                 if (remote) ...[
                   const SizedBox(height: AppScale.s16),
-                  Container(
-                    padding: const EdgeInsets.all(AppScale.s12),
-                    decoration: BoxDecoration(
-                      color: ColorManager.expression.withValues(alpha: .12),
-                      borderRadius: BorderRadius.circular(AppRadii.notice),
-                    ),
-                    child: Text(
-                      context.l10n.privacyNotice(hostOf(state.baseUrl)),
-                    ),
-                  ),
+                  RemoteProviderNotice(host: hostOf(state.baseUrl)),
                 ],
                 if (status.isNotEmpty) ...[
                   const SizedBox(height: AppScale.s16),
@@ -155,19 +137,7 @@ class _ProviderSettingsDialogState extends State<ProviderSettingsDialog> {
                   ),
                 ],
                 if (state.hint case final String hint)
-                  Row(
-                    children: [
-                      Expanded(
-                        child: SelectableText(hint, style: AppTextStyles.mono),
-                      ),
-                      CtlButton(
-                        label: context.l10n.copy,
-                        onPressed: () =>
-                            Clipboard.setData(ClipboardData(text: hint)),
-                        child: const Icon(AppIcons.copy, size: AppScale.s18),
-                      ),
-                    ],
-                  ),
+                  ConnectionHint(hint: hint),
                 const SizedBox(height: AppScale.s20),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
@@ -197,35 +167,6 @@ class _ProviderSettingsDialogState extends State<ProviderSettingsDialog> {
       );
     },
   );
-
-  /// The models a server offers. A saved model stays in the list before the
-  /// server can be reached, so a chosen model is not missing on open.
-  Widget _modelPicker(
-    BuildContext context, {
-    required String label,
-    required String value,
-    required List<String> models,
-    required ValueChanged<String> onChanged,
-    String? emptyLabel,
-  }) {
-    final options = {
-      if (emptyLabel != null) '',
-      ...models,
-      if (value.isNotEmpty) value,
-    };
-    return DropdownButtonFormField<String>(
-      initialValue: options.contains(value) ? value : null,
-      decoration: InputDecoration(labelText: label),
-      hint: Text(
-        models.isEmpty ? context.l10n.toChooseModel : context.l10n.chooseAModel,
-      ),
-      items: [
-        for (final m in options)
-          DropdownMenuItem(value: m, child: Text(m.isEmpty ? emptyLabel! : m)),
-      ],
-      onChanged: (m) => onChanged(m ?? ''),
-    );
-  }
 }
 
 /// Shows the dialog over a cubit of its own. The caller pauses playback first.
