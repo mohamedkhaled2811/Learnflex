@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:learnflex/core/design/borders_manager.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
@@ -10,6 +9,7 @@ import 'package:learnflex/core/design/icons_manager.dart';
 import 'package:learnflex/core/design/motion_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/shadows_manager.dart';
+import 'package:learnflex/core/design/shortcuts_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
@@ -63,8 +63,8 @@ class _VideoCardState extends State<VideoCard> {
         onShowHoverHighlight: (on) => setState(() => hover = on),
         onShowFocusHighlight: (on) => setState(() => focus = on),
         shortcuts: const {
-          SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
-          SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+          SingleActivator(AppKeys.openCard): ActivateIntent(),
+          SingleActivator(AppKeys.openCardAlt): ActivateIntent(),
         },
         actions: {
           ActivateIntent: CallbackAction<ActivateIntent>(

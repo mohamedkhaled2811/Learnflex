@@ -5,6 +5,11 @@ import 'package:learnflex/core/routing/routes.dart';
 import 'package:learnflex/core/sidecar/sidecar_client.dart';
 import 'package:learnflex/features/chat/presentation/cubit/chat_cubit.dart';
 import 'package:learnflex/features/feed/presentation/cubit/feed_cubit.dart';
+import 'package:learnflex/features/player/data/media_kit_video_player.dart';
+import 'package:learnflex/features/player/domain/repositories/video_file_picker.dart';
+import 'package:learnflex/features/player/domain/repositories/video_player_repository.dart';
+import 'package:learnflex/features/player/presentation/cubit/controls_cubit.dart';
+import 'package:learnflex/features/player/presentation/cubit/playback_cubit.dart';
 import 'package:learnflex/features/review/presentation/cubit/review_cubit.dart';
 import 'package:learnflex/features/review/presentation/review_screen.dart';
 import 'package:learnflex/features/subtitles/presentation/cubit/subtitles_cubit.dart';
@@ -35,13 +40,16 @@ abstract final class RouteGenerator {
                 BlocProvider(create: (_) => sl<SubtitlesCubit>()),
                 BlocProvider(create: (_) => sl<FeedCubit>()),
                 BlocProvider(create: (_) => sl<ChatCubit>()),
+                BlocProvider(create: (_) => sl<PlaybackCubit>()),
+                BlocProvider(create: (_) => sl<ControlsCubit>()),
               ],
               child: PlayerScreen(
+                request: request,
                 sidecar: sl<SidecarClient>(),
+                player: sl<VideoPlayerRepository>(),
+                surface: sl<MediaKitVideoPlayer>().surface,
+                picker: sl<VideoFilePicker>(),
                 vocabulary: sl<VocabularyRepository>(),
-                initialPath: request.path,
-                resume: request.resume,
-                prewatch: request.prewatch,
               ),
             );
           },

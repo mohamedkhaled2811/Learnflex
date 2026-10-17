@@ -1,3 +1,5 @@
+import 'package:learnflex/features/player/domain/entities/media_probe.dart';
+
 /// `POST /media/probe`: ffprobe's view of a file, shown when it will not play.
 ///
 /// The sidecar answers with a summary rather than ffprobe's own output
@@ -8,18 +10,12 @@ class MediaProbeDto {
 
   factory MediaProbeDto.fromJson(Map<String, dynamic> json) => MediaProbeDto(
     container: json['container'] as String?,
-    // ffprobe can read the streams and still call the file damaged, so an error
-    // is drawn under them rather than instead of them.
     error: json['error'] as String?,
     streams: [
       for (final stream in json['streams'] as List? ?? const [])
-        MediaProbeStreamDto.fromJson(stream as Map<String, dynamic>),
+        ProbeStreamDto.fromJson(stream as Map<String, dynamic>),
     ],
   );
-
-  /// A file the app cannot reach ffprobe at all — the sidecar is not answering,
-  /// or answered with something that is not a probe.
-  const MediaProbeDto.unreadable(String message) : container = null, error = message, streams = const [];
 
   /// "Matroska / WebM", as ffprobe names it.
   final String? container;
@@ -27,14 +23,20 @@ class MediaProbeDto {
   /// ffprobe's own words about what is wrong with the file.
   final String? error;
 
-  final List<MediaProbeStreamDto> streams;
+  final List<ProbeStreamDto> streams;
+
+  MediaProbe toDomain() => MediaProbe(
+    container: container,
+    error: error,
+    streams: [for (final stream in streams) stream.toDomain()],
+  );
 }
 
 /// One stream inside a file: what it is, and what it takes to decode.
-class MediaProbeStreamDto {
-  const MediaProbeStreamDto({
-    required this.index,
-    required this.type,
+class ProbeStreamDto {
+  const ProbeStreamDto({
+    this.index,
+    this.type,
     this.codec,
     this.profile,
     this.width,
@@ -44,8 +46,8 @@ class MediaProbeStreamDto {
     this.language,
   });
 
-  factory MediaProbeStreamDto.fromJson(Map<String, dynamic> json) =>
-      MediaProbeStreamDto(
+  factory ProbeStreamDto.fromJson(Map<String, dynamic> json) =>
+      ProbeStreamDto(
         index: json['index'] as int?,
         // ffprobe calls it codec_type; the sheet says "type".
         type: json['type'] as String?,
@@ -75,4 +77,16 @@ class MediaProbeStreamDto {
 
   /// The stream's own language tag, which is not always the file's language.
   final String? language;
+
+  ProbeStream toDomain() => ProbeStream(
+    index: index,
+    type: type,
+    codec: codec,
+    profile: profile,
+    width: width,
+    height: height,
+    pixelFormat: pixelFormat,
+    channels: channels,
+    language: language,
+  );
 }

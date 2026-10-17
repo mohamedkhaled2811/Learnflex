@@ -13,19 +13,26 @@ import 'package:flutter_test/flutter_test.dart';
 /// held here instead.
 void main() {
   test('the control bar builds no slider', () {
-    final at = [
-      for (final (number, line) in File('lib/glass.dart').readAsLinesSync().indexed)
-        if (RegExp(r'\bSlider\b\s*[.(]|\bSliderTheme\b').hasMatch(line))
-          '${number + 1}',
-    ];
+    final at = <String>[];
+    final widgets = Directory('lib/features/player/presentation/widgets')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((file) => file.path.endsWith('.dart'));
+    for (final file in widgets) {
+      for (final (number, line) in file.readAsLinesSync().indexed) {
+        if (RegExp(r'\bSlider\b\s*[.(]|\bSliderTheme\b').hasMatch(line)) {
+          at.add('${file.path}:${number + 1}');
+        }
+      }
+    }
 
     expect(
       at,
       isEmpty,
       reason:
-          'lib/glass.dart:${at.join(', lib/glass.dart:')} builds a Slider, and the player is a '
-          'pushed route. Draw a bar and give it Semantics(slider: true, onIncrease:, onDecrease:) '
-          'the way _Volume does.',
+          '${at.join(', ')} builds a Slider, and the player is a pushed route. '
+          'Draw a bar and give it Semantics(slider: true, onIncrease:, '
+          'onDecrease:) the way the volume bar does.',
     );
   });
 }

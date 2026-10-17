@@ -6,6 +6,7 @@ import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/icons_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
+import 'package:learnflex/core/design/shortcuts_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
@@ -31,17 +32,11 @@ class _ReviewScreenState extends State<ReviewScreen> {
   KeyEventResult onKey(FocusNode _, KeyEvent k) {
     if (k is! KeyDownEvent) return KeyEventResult.ignored;
     final key = k.logicalKey;
-    if (key == LogicalKeyboardKey.space || key == LogicalKeyboardKey.enter) {
+    if (key == AppKeys.reveal || key == AppKeys.revealAlt) {
       context.read<ReviewCubit>().reveal();
       return KeyEventResult.handled;
     }
-    const digits = [
-      LogicalKeyboardKey.digit1,
-      LogicalKeyboardKey.digit2,
-      LogicalKeyboardKey.digit3,
-      LogicalKeyboardKey.digit4,
-    ];
-    final i = digits.indexOf(key);
+    final i = AppKeys.grades.indexOf(key);
     if (i < 0) return KeyEventResult.ignored;
     saveGrade(grades(context.l10n)[i].rating);
     return KeyEventResult.handled;
