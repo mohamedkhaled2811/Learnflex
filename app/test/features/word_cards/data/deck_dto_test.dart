@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:learnflex/features/word_cards/data/deck_dto.dart';
+import 'package:learnflex/features/word_cards/domain/entities/deck.dart';
 import 'package:learnflex/features/word_cards/domain/entities/word_card.dart';
 
 Map<String, dynamic> cardJson(int id, String term) => {
@@ -24,14 +25,26 @@ void main() {
 
     test('is only still preparing while the words are being found', () {
       bool isPreparing(String status) =>
-          DeckStartedDto.fromJson({'deck_id': 1, 'status': status})
-              .isPreparing;
+          DeckStartedDto.fromJson({
+            'deck_id': 1,
+            'status': status,
+          }).toDomain().isPreparing;
 
       expect(isPreparing('preparing'), isTrue);
       // Everything else is already answered, so the cards can be asked for at once.
       for (final status in ['quiz', 'translating', 'done', 'failed']) {
         expect(isPreparing(status), isFalse, reason: status);
       }
+    });
+
+    test('reads the status as the value it names', () {
+      expect(
+        DeckStartedDto.fromJson(const {
+          'deck_id': 1,
+          'status': 'translating',
+        }).toDomain().status,
+        DeckStatus.translating,
+      );
     });
   });
 

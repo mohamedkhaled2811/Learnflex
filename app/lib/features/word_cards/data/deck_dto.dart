@@ -1,4 +1,5 @@
 import 'package:learnflex/features/word_cards/data/word_card_dto.dart';
+import 'package:learnflex/features/word_cards/domain/entities/deck.dart';
 import 'package:learnflex/features/word_cards/domain/entities/word_card.dart';
 
 /// The pre-watch analysis's wire shapes: `POST /decks/start`,
@@ -8,8 +9,8 @@ import 'package:learnflex/features/word_cards/domain/entities/word_card.dart';
 /// sidecar's `decks` table holds nothing else the app reads.
 ///
 /// None of these goes back out, so unlike [WordCardDto] they are not mappers:
-/// each one builds the domain values it carries on the way in, and is read once.
-/// That is why [DeckCardsDto.cards] is already a `List<WordCard>`.
+/// each one reads once and builds the value it carries on the way in, which is
+/// why [DeckCardsDto.cards] is already a `List<WordCard>`.
 
 /// `POST /decks/start`: the deck the learner is now working through.
 class DeckStartedDto {
@@ -25,9 +26,10 @@ class DeckStartedDto {
   /// Where the deck is: preparing, quiz, translating, done, failed, cancelled.
   final String status;
 
-  /// The one status that says to listen for events before asking for anything.
-  /// Every other one is already answered, so the cards can be loaded at once.
-  bool get isPreparing => status == 'preparing';
+  DeckStart toDomain() => DeckStart(
+    deckId: deckId,
+    status: DeckStatus.fromWire(status),
+  );
 }
 
 /// `GET /decks/{id}/cards`: what the pre-watch screen draws in one answer.
@@ -64,6 +66,13 @@ class DeckCardsDto {
   /// Null until the words step is saved — before that there is nothing to
   /// estimate comprehension from.
   final ComprehensionDto? comprehension;
+
+  DeckSnapshot toDomain() => DeckSnapshot(
+    status: DeckStatus.fromWire(status),
+    progress: progress,
+    cards: cards,
+    comprehension: comprehension?.toDomain(),
+  );
 }
 
 /// What the sidecar knows about how much of the film the learner understands:
@@ -90,6 +99,9 @@ class ComprehensionDto {
   /// Rare lemma to how many times it is heard. A lemma absent from here is not
   /// one of the rare words, so it is not counted against the learner.
   final Map<String, int> unknown;
+
+  Comprehension toDomain() =>
+      Comprehension(total: total, rare: unknown);
 }
 
 /// One `GET /decks/{id}/events` line, which says what kind of thing it is.
@@ -118,6 +130,8 @@ sealed class DeckEventDto {
       error: json['error'] as String?,
     ),
   };
+
+  DeckEvent toDomain();
 }
 
 /// How far the running step has got.
@@ -125,6 +139,9 @@ final class DeckProgressEventDto extends DeckEventDto {
   const DeckProgressEventDto({required this.progress});
 
   final double progress;
+
+  @override
+  DeckProgress toDomain() => DeckProgress(progress);
 }
 
 /// Cards the sidecar saved since the last batch.
@@ -132,6 +149,9 @@ final class DeckBatchEventDto extends DeckEventDto {
   const DeckBatchEventDto(this.cards);
 
   final List<WordCard> cards;
+
+  @override
+  DeckCardsSaved toDomain() => DeckCardsSaved(cards);
 }
 
 /// The deck has stopped: done, failed or cancelled.
@@ -142,4 +162,12 @@ final class DeckStatusEventDto extends DeckEventDto {
 
   /// Why it stopped, when it stopped badly.
   final String? error;
+
+  @override
+  DeckStatusChanged toDomain() => DeckStatusChanged(
+    // An idle deck's stream opens with a status and no status of its own, so an
+    // absent one stays absent rather than becoming a deck at its quiz.
+    status: status == null ? null : DeckStatus.fromWire(status),
+    error: error,
+  );
 }

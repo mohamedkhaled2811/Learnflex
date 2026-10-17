@@ -66,8 +66,8 @@ class Analysis extends ChangeNotifier {
         await sidecar.send('POST', '/decks/start', {'source_id': sourceId}),
       );
       if (_closed) return;
-      id = started.deckId;
-      if (started.isPreparing) _listen();
+      id = started.toDomain().deckId;
+      if (started.toDomain().isPreparing) _listen();
       await _load();
     } catch (e) {
       _fail('$e');
