@@ -915,3 +915,40 @@ two. What is left is `main.dart`, `app.dart`, `routes_manager.dart` and `app_lif
   `WordCardRepository` is the single card, `SubtitleRepository` is cues and offset.
 - **`PlayerScreen.sidecar` is now used in two places** — `Speech` and `Analysis`. Port those two
   and the field goes, along with `routes_manager.dart` passing `sl<SidecarClient>()`.
+
+## 2026-10-17 · The last two ChangeNotifiers, and the sidecar out of the player
+
+`Analysis` and `Speech` were `ChangeNotifier`s holding a raw `SidecarClient` and calling nine
+endpoints between them. They are `DeckCubit` and `TranscriptionCubit` now, and `lib/` has no
+`ChangeNotifier` left in it.
+
+- **`POST /words/status` is `DeckRepository.answer(lemma, status)`, not a profiles call.** The
+  sidecar routes it to the learner data, but its one caller is a quiz card, and the quiz is the
+  word-cards feature's. One port, one feature, no new domain dependency between features.
+- **A status that is not in the enum stays absent where absent mattered.** A card the sidecar has
+  not answered about has no `WordStatus`, and a deck status event with no status of its own
+  leaves `DeckStatusChanged.status` null. Collapsing either into a default would drop a card out
+  of the quiz or invent a state the sidecar never sent.
+- **`DeckStatus.starting` is the app's own value** before anything has answered, which is why
+  there is a "listen before asking for anything" decision at all and why it has no wire name.
+- **A re-read after an event is best-effort, a read after a start is not.** `_snapshot` and
+  `_refresh` are two methods for that one difference: the deck is already saying what it is doing
+  through the stream, so a re-read that fails leaves the list a moment behind, while a failed
+  start has to stop the deck and say why.
+- **The recognition says it is done by putting the track in its state**, not through an `onDone`
+  callback the constructor was given. The player screen listens for it and loads the track. Its
+  progress is said under the title beside the subtitles' own status, which is what `Speech` was
+  doing with `notifyListeners`.
+- **`Speech` took an `AppLocalizations` because a `ChangeNotifier` has no `BuildContext`.** That
+  hack is gone: `transcriptionLabel(l10n, state)` sits beside `subtitleStatusLine`, and the
+  wording is unchanged.
+- **`PlayerScreen.sidecar` is gone.** The screen is handed `DeckRepository` and
+  `TranscriptionRepository` like every other port it takes. Every remaining mention of
+  `SidecarClient` under `lib/` is a DI module passing one into a `data/` class, or
+  `app_lifecycle.dart` closing it at shutdown.
+- **Each of the two is made by the screen and thrown away with what it belongs to** — a deck with
+  its subtitle source, a transcription with its file — so `_withDeckAndTranscription` gives the
+  tree whichever of them exists and builds the listeners that act on them with them.
+- **`pre_watch.dart` was left whole.** It reads the two states from context and takes the rest as
+  values and callbacks, which is the same shape it had; splitting `_SpeechOffer` out to subtitles
+  is still for when something wants it without the pre-watch screen.
