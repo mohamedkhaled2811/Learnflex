@@ -173,5 +173,26 @@ void main() {
 
       expect(deckChanges, greaterThan(before));
     });
+
+    testWidgets('a track asked for again is loaded again', (tester) async {
+      await pump(tester, deck: deck, transcription: transcription);
+
+      await transcription.start();
+      events.add(Right(TranscriptionSucceeded(made)));
+      await tester.pump();
+      expect(transcribed, [made]);
+
+      // The sidecar already has this film's track, so a second ask finishes
+      // with the same source: it still has to be loaded.
+      await transcription.start();
+      events.add(Right(TranscriptionSucceeded(made)));
+      await tester.pump();
+      expect(transcribed, [made, made]);
+
+      // A stop after a track is not a new track.
+      await transcription.cancel();
+      await tester.pump();
+      expect(transcribed, [made, made]);
+    });
   });
 }

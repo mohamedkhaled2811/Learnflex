@@ -26,6 +26,12 @@ String subtitleStatusLine(AppLocalizations l10n, SubtitleStatus? status) =>
       SubtitleSpeechFailed(reason: final reason) => l10n.speechError(reason),
     };
 
+/// The line to show when the recognition could not finish, or null when it was
+/// stopped rather than failing. A failure with no reason of its own gets the
+/// generic one.
+String? transcriptionFailure(AppLocalizations l10n, TranscriptionState state) =>
+    state.failed ? (state.error ?? l10n.speechRecognitionFailed) : null;
+
 /// What the speech-recognition offer says it is doing, in the interface's
 /// language. A download has no estimate to give, so it says only what it is.
 String transcriptionLabel(AppLocalizations l10n, TranscriptionState state) {

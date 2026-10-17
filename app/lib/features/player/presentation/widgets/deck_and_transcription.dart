@@ -7,9 +7,9 @@ import 'package:learnflex/features/word_cards/presentation/cubit/deck_cubit.dart
 import 'package:learnflex/features/word_cards/presentation/cubit/deck_state.dart';
 
 /// Puts the deck and the speech recognition in the tree below, when they are
-/// there at all, and reports what they say: the recognition's progress and
-/// new track, and every deck change, which the screen draws its timeline
-/// markers from.
+/// there at all, and reports what they say: the recognition's progress and new
+/// track, and every deck change, which the screen draws its timeline markers
+/// from.
 ///
 /// The deck belongs to one subtitle source and the recognition to one file, so
 /// neither is there before a file is open and both are gone when it closes.
@@ -60,9 +60,10 @@ class DeckAndTranscription extends StatelessWidget {
       scope = MultiBlocListener(
         listeners: [
           // A finished track is the one thing here that changes the screen's
-          // shape, and it happens once per recognition.
+          // shape, and it happens once per recognition — the track is loaded
+          // again even when the recognition made the same one as before.
           BlocListener<TranscriptionCubit, TranscriptionState>(
-            listenWhen: (before, after) => before.source != after.source,
+            listenWhen: (before, after) => !before.finished && after.finished,
             listener: (_, state) {
               if (state.source case final source?) onTranscribed(source);
             },

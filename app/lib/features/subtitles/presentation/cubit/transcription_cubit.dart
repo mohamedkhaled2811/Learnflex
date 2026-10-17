@@ -33,6 +33,8 @@ class TranscriptionCubit extends Cubit<TranscriptionState> {
         progress: 0,
         secondsLeft: null,
         error: null,
+        failed: false,
+        finished: false,
       ),
     );
     final started = await _transcriptions.start(mediaId);
@@ -43,7 +45,7 @@ class TranscriptionCubit extends Cubit<TranscriptionState> {
       case Right():
         _listen();
       case Left(value: final failure):
-        _stop(failure.message);
+        _stop(failure.message, failed: true);
     }
   }
 
@@ -60,7 +62,7 @@ class TranscriptionCubit extends Cubit<TranscriptionState> {
         .events(mediaId)
         .listen(
           _onEvent,
-          onError: (Object error) => _stop('$error'),
+          onError: (Object error) => _stop('$error', failed: true),
           cancelOnError: true,
         );
   }
@@ -69,7 +71,7 @@ class TranscriptionCubit extends Cubit<TranscriptionState> {
     if (isClosed) return;
     switch (event) {
       case Left(value: final failure):
-        _stop(failure.message);
+        _stop(failure.message, failed: true);
       case Right(value: final value):
         switch (value) {
           case TranscriptionProgress(
@@ -87,7 +89,7 @@ class TranscriptionCubit extends Cubit<TranscriptionState> {
           case TranscriptionSucceeded(source: final source):
             _finish(source);
           case TranscriptionFailed(error: final error):
-            _stop(error);
+            _stop(error, failed: true);
           case TranscriptionStopped():
             _stop(null);
         }
@@ -98,14 +100,30 @@ class TranscriptionCubit extends Cubit<TranscriptionState> {
     if (isClosed) return;
     _events?.cancel();
     _events = null;
-    emit(state.copyWith(running: false, source: source));
+    emit(
+      state.copyWith(
+        running: false,
+        source: source,
+        failed: false,
+        finished: true,
+      ),
+    );
   }
 
-  void _stop(String? message) {
+  /// Stops it. [message] is why, when there is a reason; `failed` tells a
+  /// failure apart from a cancellation or an idle deck, which say nothing.
+  void _stop(String? message, {bool failed = false}) {
     if (isClosed) return;
     _events?.cancel();
     _events = null;
-    emit(state.copyWith(running: false, error: message));
+    emit(
+      state.copyWith(
+        running: false,
+        error: message,
+        failed: failed,
+        finished: false,
+      ),
+    );
   }
 
   @override

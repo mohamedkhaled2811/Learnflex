@@ -149,6 +149,40 @@ void main() {
     });
   });
 
+  group('the transcription failure line', () {
+    test('is nothing when it was stopped rather than failing', () {
+      expect(transcriptionFailure(en, const TranscriptionState()), isNull);
+      expect(
+        transcriptionFailure(
+          en,
+          const TranscriptionState(running: true, progress: 0.5),
+        ),
+        isNull,
+      );
+    });
+
+    test('says why when the sidecar said why', () {
+      expect(
+        transcriptionFailure(
+          en,
+          const TranscriptionState(failed: true, error: 'no model'),
+        ),
+        'no model',
+      );
+    });
+
+    test('has the generic wording when it failed without a reason', () {
+      expect(
+        transcriptionFailure(en, const TranscriptionState(failed: true)),
+        en.speechRecognitionFailed,
+      );
+      expect(
+        transcriptionFailure(ar, const TranscriptionState(failed: true)),
+        isNotEmpty,
+      );
+    });
+  });
+
   test('every line that has something to say has an Arabic wording too', () {
     for (final status in <SubtitleStatus>[
       const SubtitleLoading(),

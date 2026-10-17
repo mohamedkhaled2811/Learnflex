@@ -213,6 +213,7 @@ class _SpeechOffer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = transcription;
+    final failure = s == null ? null : transcriptionFailure(context.l10n, s);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -259,10 +260,10 @@ class _SpeechOffer extends StatelessWidget {
               ),
             ],
           ),
-        if (s?.error case final String e)
+        if (failure != null)
           Padding(
             padding: const EdgeInsets.only(top: AppScale.s6),
-            child: Text(e, style: AppTextStyles.error),
+            child: Text(failure, style: AppTextStyles.error),
           ),
       ],
     );

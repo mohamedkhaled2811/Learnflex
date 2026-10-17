@@ -286,9 +286,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// subtitles' own status: from the reader's side it is the same job.
   void onTranscriptionProgress(TranscriptionState state) {
     if (!mounted) return;
-    final error = state.error;
-    if (error != null) {
-      sub.speechFailed(error);
+    final failure = transcriptionFailure(context.l10n, state);
+    if (failure != null) {
+      sub.speechFailed(failure);
     } else if (state.running) {
       sub.speechRunning(transcriptionLabel(context.l10n, state));
     }

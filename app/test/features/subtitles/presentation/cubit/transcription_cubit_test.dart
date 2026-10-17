@@ -111,6 +111,8 @@ void main() {
 
       expect(cubit.state.running, isFalse);
       expect(cubit.state.source, made);
+      expect(cubit.state.finished, isTrue);
+      expect(cubit.state.failed, isFalse);
     },
   );
 
@@ -122,6 +124,18 @@ void main() {
 
     expect(cubit.state.running, isFalse);
     expect(cubit.state.error, 'no model for this size');
+    expect(cubit.state.failed, isTrue);
+    expect(cubit.state.finished, isFalse);
+  });
+
+  test('a failure that says nothing is still a failure', () async {
+    await cubit.start();
+
+    events.add(const Right(TranscriptionFailed(null)));
+    await pumpEventQueue();
+
+    expect(cubit.state.failed, isTrue);
+    expect(cubit.state.error, isNull);
   });
 
   test('being stopped leaves nothing to report', () async {
@@ -132,6 +146,8 @@ void main() {
 
     expect(cubit.state.running, isFalse);
     expect(cubit.state.error, isNull);
+    expect(cubit.state.failed, isFalse);
+    expect(cubit.state.finished, isFalse);
   });
 
   test('a stream that breaks stops it and says why', () async {
@@ -173,5 +189,22 @@ void main() {
     await cubit.start();
 
     expect(cubit.state.source, made);
+  });
+
+  test('starting again is a new run, whatever the last one left', () async {
+    when(() => transcriptions.start(any())).thenAnswer(
+      (_) async => Right(TranscriptionStarted(done: true, source: made)),
+    );
+    await cubit.start();
+    expect(cubit.state.finished, isTrue);
+
+    when(
+      () => transcriptions.start(any()),
+    ).thenAnswer((_) async => const Right(TranscriptionStarted(done: false)));
+    await cubit.start();
+
+    expect(cubit.state.running, isTrue);
+    expect(cubit.state.finished, isFalse);
+    expect(cubit.state.failed, isFalse);
   });
 }
