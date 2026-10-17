@@ -66,7 +66,7 @@ void main() {
       if (path.startsWith('/vocabulary/films')) {
         return {
           'films': [
-            {'media_id': 'm1', 'title': 'Heat', 'count': 2},
+            {'media_id': 'm1', 'title': 'Heat', 'count': 2, 'learning': 2, 'due': 1},
           ],
         };
       }

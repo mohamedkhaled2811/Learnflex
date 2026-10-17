@@ -15,6 +15,7 @@ import 'package:learnflex/core/strings/languages_manager.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
 import 'package:learnflex/features/profiles/presentation/widgets/known_words_dialog.dart';
+import 'package:learnflex/features/review/presentation/widgets/film_picker_dialog.dart';
 import 'package:learnflex/features/vocabulary/domain/entities/vocab_entry.dart';
 import 'package:learnflex/features/vocabulary/domain/vocabulary_filter.dart';
 import 'package:learnflex/features/vocabulary/presentation/cubit/vocabulary_cubit.dart';
@@ -151,15 +152,34 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
     if (choice == 'import') vocabulary.refresh();
   }
 
-  Future<void> review() async {
+  /// Reviews everything due, or the one film [film]. Answers whether the
+  /// learner asked to review another film when it ended.
+  Future<bool> review({String? film}) async {
     final vocabulary = cubit;
     final learner = context.read<ProfilesCubit>().state.activeOrNull;
-    await Navigator.of(context).pushNamed(
+    final again = await Navigator.of(context).pushNamed(
       Routes.review,
-      arguments: learner != null && Languages.isRtl(learner.nativeLang),
+      arguments: (
+        film: film,
+        nativeRtl: learner != null && Languages.isRtl(learner.nativeLang),
+      ),
     );
     vocabulary.refresh();
-    vocabulary.loadSummary();
+    await vocabulary.loadSummary();
+    return again == true;
+  }
+
+  /// Asks which film to review and reviews it, again for as long as the
+  /// learner asks for another film.
+  Future<void> reviewFilm() async {
+    while (true) {
+      if (!mounted) return;
+      final film = await showDialog<String>(
+        context: context,
+        builder: (_) => FilmPickerDialog(films: cubit.state.films),
+      );
+      if (film == null || !mounted || !await review(film: film)) return;
+    }
   }
 
   /// A filter pill that opens its choices ("Type: any ⌄").
@@ -198,19 +218,23 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
           child: const Icon(AppIcons.back),
         ),
         const SizedBox(width: AppScale.s6),
-        Text.rich(
-          TextSpan(
-            text: context.l10n.vocabulary,
-            style: AppTextStyles.semiBold(size: AppFontSize.s20),
-            children: [
-              TextSpan(
-                text: context.l10n.wordsTotal(state.total),
-                style: AppTextStyles.regular(
-                  size: AppFontSize.s14_5,
-                  color: ColorManager.muted,
+        Flexible(
+          child: Text.rich(
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            TextSpan(
+              text: context.l10n.vocabulary,
+              style: AppTextStyles.semiBold(size: AppFontSize.s20),
+              children: [
+                TextSpan(
+                  text: context.l10n.wordsTotal(state.total),
+                  style: AppTextStyles.regular(
+                    size: AppFontSize.s14_5,
+                    color: ColorManager.muted,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         const SizedBox(width: AppScale.s24),
@@ -249,6 +273,12 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
         PillButton(
           label: context.l10n.reviewDue(state.dueCount),
           onPressed: state.dueCount == 0 ? null : review,
+        ),
+        const SizedBox(width: AppScale.s12),
+        PillButton(
+          label: context.l10n.reviewAFilm,
+          ghost: true,
+          onPressed: state.films.isEmpty ? null : reviewFilm,
         ),
         const SizedBox(width: AppScale.s12),
         PopupMenuButton<String>(
