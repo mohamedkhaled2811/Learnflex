@@ -59,8 +59,8 @@ class DeckRepository:
     def save_picked_words(self, deck: Deck, chunks: list[tuple[int, int]], words: list[dict],
                           content_word_count: int, rare_lemmas: dict[str, int]):
         """Chunks, a pending card per word, and the counts for the comprehension estimate."""
-        self.session.add_all(DeckChunk(deck_id=deck.id, idx=i, first_cue_idx=first, end_cue_idx=end,
-                                       expressions_found=False) for i, (first, end) in enumerate(chunks))
+        self.session.add_all(DeckChunk(deck_id=deck.id, idx=i, first_cue_idx=first, end_cue_idx=end)
+                             for i, (first, end) in enumerate(chunks))
         self.session.add_all(DeckRareLemma(deck_id=deck.id, lemma=lemma, occurrence_count=n)
                              for lemma, n in rare_lemmas.items())
         deck.content_word_count = content_word_count
@@ -68,7 +68,7 @@ class DeckRepository:
             self.add_cards(deck.id, chunk_idx, [w for w in words if first <= w["cue"] < end])
 
     def add_cards(self, deck_id: int, chunk_idx: int, picked: list[dict]) -> list[Card]:
-        """Pending cards for picked words or found expressions ({lemma, term, cue, occurrences, type?})."""
+        """Pending cards for picked words ({lemma, term, cue, occurrences, type?})."""
         cards = []
         for p in picked:
             card = Card(deck_id=deck_id, chunk_idx=chunk_idx, term=p["term"], lemma=p["lemma"],
@@ -80,28 +80,9 @@ class DeckRepository:
             cards.append(card)
         return cards
 
-    def lemmas(self, deck_id: int) -> set[str]:
-        return set(self.session.scalars(select(Card.lemma).filter_by(deck_id=deck_id)))
-
-    # --- expressions, before the quiz
-
-    def chunk_count(self, deck_id: int) -> int:
-        return self.session.scalar(select(func.count()).select_from(DeckChunk).filter_by(deck_id=deck_id))
-
-    def chunks_without_expressions(self, deck_id: int) -> int:
-        return self.session.scalar(select(func.count()).select_from(DeckChunk)
-                                   .filter_by(deck_id=deck_id, expressions_found=False))
-
     def is_prepared(self, deck: Deck) -> bool:
-        """Words picked and expressions found everywhere: the quiz has every card."""
-        return deck.content_word_count is not None and self.chunks_without_expressions(deck.id) == 0
-
-    def next_chunk_without_expressions(self, deck_id: int, playhead_cue: int) -> DeckChunk | None:
-        return self._next_chunk(select(DeckChunk).filter_by(deck_id=deck_id, expressions_found=False),
-                                playhead_cue)
-
-    def mark_expressions_found(self, deck_id: int, chunk_idx: int):
-        self.session.get(DeckChunk, (deck_id, chunk_idx)).expressions_found = True
+        """Words picked: the quiz has every card."""
+        return deck.content_word_count is not None
 
     # --- translation, after the quiz
 
