@@ -13,6 +13,7 @@ import 'package:learnflex/features/player/domain/entities/loop_range.dart';
 import 'package:learnflex/features/player/domain/entities/marker.dart';
 import 'package:learnflex/features/player/domain/entities/playback_snapshot.dart';
 import 'package:learnflex/features/player/domain/repositories/video_player_repository.dart';
+import 'package:learnflex/features/player/domain/usecases/replay_line.dart';
 import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dart';
 
 import 'timeline.dart';
@@ -127,7 +128,7 @@ class ControlBar extends StatelessWidget {
                 label: context.l10n.replaySlowKey,
                 onPressed: onReplaySlow,
                 child: Text(
-                  '.75×',
+                  _rate(ReplayLine.slowRate),
                   style: AppTextStyles.bold(size: AppFontSize.s13),
                 ),
               ),

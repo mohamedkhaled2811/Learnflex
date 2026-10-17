@@ -5,6 +5,7 @@ import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/widgets/glass.dart';
+import 'package:learnflex/features/player/domain/entities/playback_snapshot.dart';
 import 'package:learnflex/features/player/domain/repositories/video_player_repository.dart';
 
 /// Mute button plus a short volume bar. The engine's volume runs 0–100.
@@ -19,17 +20,20 @@ class VolumeBar extends StatelessWidget {
 
   final VideoPlayerRepository player;
 
-  static const _max = 100.0;
   static const _step = 10.0;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final volume = player.now.volume.clamp(0, _max).toDouble();
-    double stepped(double by) => (volume + by).clamp(0, _max).toDouble();
+    final volume = player.now.volume
+        .clamp(0.0, PlaybackSnapshot.fullVolume)
+        .toDouble();
+    double stepped(double by) =>
+        (volume + by).clamp(0.0, PlaybackSnapshot.fullVolume).toDouble();
     String percent(double v) => l10n.volumePercent(v.round());
     void to(Offset p) => player.setVolume(
-      (p.dx / AppSize.sliderWidth).clamp(0.0, 1.0) * _max,
+      (p.dx / AppSize.sliderWidth).clamp(0.0, 1.0) *
+          PlaybackSnapshot.fullVolume,
     );
 
     return Row(
@@ -37,7 +41,8 @@ class VolumeBar extends StatelessWidget {
       children: [
         CtlButton(
           label: volume == 0 ? l10n.unmute : l10n.mute,
-          onPressed: () => player.setVolume(volume == 0 ? _max : 0),
+          onPressed: () =>
+              player.setVolume(volume == 0 ? PlaybackSnapshot.fullVolume : 0),
           child: Icon(
             volume == 0 ? AppIcons.volumeOff : AppIcons.volumeUp,
             size: AppSize.controlIconSmall,
@@ -65,7 +70,7 @@ class VolumeBar extends StatelessWidget {
                   height: AppSize.controlButton,
                   child: Center(
                     child: LinearProgressIndicator(
-                      value: volume / _max,
+                      value: volume / PlaybackSnapshot.fullVolume,
                       minHeight: AppSize.sliderTrackHeight,
                       backgroundColor: ColorManager.track,
                       valueColor: AlwaysStoppedAnimation(ColorManager.text),

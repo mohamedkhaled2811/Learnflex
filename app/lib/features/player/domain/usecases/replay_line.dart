@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:learnflex/features/player/domain/entities/playback_snapshot.dart';
 import 'package:learnflex/features/player/domain/repositories/video_player_repository.dart';
 import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
 
@@ -36,7 +37,9 @@ class ReplayLine {
     if (slow) {
       // S pressed while already slow: the rate to come back to is normal, not
       // the one being left.
-      final before = _player.now.rate == slowRate ? 1.0 : _player.now.rate;
+      final before = _player.now.rate == slowRate
+          ? PlaybackSnapshot.normalRate
+          : _player.now.rate;
       unawaited(_player.setRate(slowRate));
       _slow = _player.position.listen((p) {
         if (p < cue.end + offset) return;

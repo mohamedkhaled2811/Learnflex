@@ -27,10 +27,13 @@ class VideoStage extends StatelessWidget {
 
   final VoidCallback onPick;
 
+  /// The degrees one quarter turn is, which is what the picture is turned by.
+  static const _degreesPerQuarterTurn = 90;
+
   @override
   Widget build(BuildContext context) => opened
       ? RotatedBox(
-          quarterTurns: rotate ~/ 90,
+          quarterTurns: rotate ~/ _degreesPerQuarterTurn,
           child: Video(
             controller: controller,
             controls: NoVideoControls,

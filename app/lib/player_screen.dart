@@ -102,7 +102,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Speech? speech;
 
   /// The line playback was last in, so entering a new one is noticed once.
-  int lastCue = -1;
+  int lastCue = _noCue;
+
+  /// No line has been entered yet.
+  static const _noCue = -1;
   StreamSubscription<Duration>? lineWatch;
 
   PlaybackCubit get playback => context.read<PlaybackCubit>();
@@ -158,7 +161,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     setState(() {
       analysis = null;
       speech = null;
-      lastCue = -1;
+      lastCue = _noCue;
     });
     sub.clear();
     feed.clear();

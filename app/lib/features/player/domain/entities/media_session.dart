@@ -34,8 +34,11 @@ class MediaSession extends Equatable {
   /// Every subtitle track the file has, beside it and inside it.
   final List<SubtitleSource> sources;
 
+  /// A saved spot this close to the start is not worth offering.
+  static const resumeAfter = Duration(seconds: 5);
+
   /// Whether the saved position is far enough in to be worth offering.
-  bool get resumable => savedPosition > const Duration(seconds: 5);
+  bool get resumable => savedPosition > resumeAfter;
 
   @override
   List<Object?> get props => [

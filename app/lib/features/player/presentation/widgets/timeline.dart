@@ -223,7 +223,7 @@ class _TimelinePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final y = size.height / 2;
+    final y = size.center(Offset.zero).dy;
     if (loopA != null && loopB != null) {
       canvas.drawRect(
         Rect.fromLTRB(
@@ -316,7 +316,7 @@ class _TimelinePainter extends CustomPainter {
       ),
       textDirection: TextDirection.ltr,
     )..layout();
-    label.paint(canvas, at - Offset(label.width / 2, label.height / 2));
+    label.paint(canvas, at - label.size.center(Offset.zero));
   }
 
   // Clusters are rebuilt with every position tick anyway.

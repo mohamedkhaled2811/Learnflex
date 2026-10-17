@@ -1,6 +1,10 @@
 /// Timeline markers for unknown words (SPEC › Timeline): one per occurrence, merged when close.
 library;
+
 typedef Marker = ({Duration at, String term, bool expression});
+
+/// How near in pixels two markers may sit before they are drawn as one.
+const markerClusterGap = 8.0;
 
 /// Markers drawn as one: at [x] (the members' mean), with a count badge when there are several.
 class MarkerCluster {
@@ -21,7 +25,7 @@ List<MarkerCluster> clusterMarkers(
   List<Marker> markers,
   Duration total,
   double width, {
-  double gap = 8,
+  double gap = markerClusterGap,
 }) {
   if (total <= Duration.zero || width <= 0) return [];
   final sorted = [...markers]..sort((a, b) => a.at.compareTo(b.at));

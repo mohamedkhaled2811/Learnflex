@@ -142,6 +142,7 @@ class MediaKitVideoPlayer implements VideoPlayerRepository {
   }
 
   /// mpv takes an end as seconds, and 'no' for an end that is not set.
-  static String _loopEnd(Duration? at) =>
-      at == null ? 'no' : '${at.inMicroseconds / 1e6}';
+  static String _loopEnd(Duration? at) => at == null
+      ? 'no'
+      : '${at.inMicroseconds / Duration.microsecondsPerSecond}';
 }

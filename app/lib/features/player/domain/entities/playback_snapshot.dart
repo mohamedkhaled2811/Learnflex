@@ -12,10 +12,16 @@ class PlaybackSnapshot extends Equatable {
     this.completed = false,
     this.buffering = false,
     this.duration = Duration.zero,
-    this.volume = 100,
-    this.rate = 1,
+    this.volume = fullVolume,
+    this.rate = normalRate,
     this.audioTracks = const [],
   });
+
+  /// The engine's volume at its loudest, which is also the top of its scale.
+  static const fullVolume = 100.0;
+
+  /// The rate a file plays at unless someone changes it.
+  static const normalRate = 1.0;
 
   final bool playing;
 
