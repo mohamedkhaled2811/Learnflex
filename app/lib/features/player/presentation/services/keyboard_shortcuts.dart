@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:learnflex/core/design/shortcuts_manager.dart';
+import 'package:learnflex/core/input/shortcuts_manager.dart';
 import 'package:learnflex/features/feed/presentation/cubit/feed_cubit.dart';
 import 'package:learnflex/features/player/presentation/cubit/controls_cubit.dart';
 import 'package:learnflex/features/player/presentation/cubit/playback_cubit.dart';

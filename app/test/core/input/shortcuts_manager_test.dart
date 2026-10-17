@@ -19,7 +19,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:learnflex/core/design/shortcuts_manager.dart';
+import 'package:learnflex/core/input/shortcuts_manager.dart';
 
 /// Every name in the catalog, and the key it stands for. Spelled out because
 /// Dart cannot walk a class's members: a new constant gets its check by being
@@ -100,7 +100,7 @@ bool _isComment(String line) {
 /// The manager itself, which is where the keys belong. Compared with '/' because
 /// a path from the filesystem carries the platform's separator.
 bool _isCatalog(String path) =>
-    path.replaceAll(r'\', '/').endsWith('/design/shortcuts_manager.dart');
+    path.replaceAll(r'\', '/').endsWith('/input/shortcuts_manager.dart');
 
 /// A key written by hand: `LogicalKeyboardKey.` as a whole word.
 final _hardCoded = RegExp(r'\bLogicalKeyboardKey\.');
