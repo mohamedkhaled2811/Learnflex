@@ -29,48 +29,42 @@ abstract final class RouteGenerator {
   /// The generator [MaterialApp] is given. The player route takes a
   /// [PlayerRequest]; the review route takes whether the learner's language is
   /// written right to left.
-  static Route<void> onGenerateRoute(RouteSettings settings) =>
-      switch (settings.name) {
-        Routes.player => MaterialPageRoute<void>(
-          settings: settings,
-          builder: (_) {
-            final request = settings.arguments as PlayerRequest;
-            return MultiBlocProvider(
-              providers: [
-                BlocProvider(create: (_) => sl<SubtitlesCubit>()),
-                BlocProvider(create: (_) => sl<FeedCubit>()),
-                BlocProvider(create: (_) => sl<ChatCubit>()),
-                BlocProvider(create: (_) => sl<PlaybackCubit>()),
-                BlocProvider(create: (_) => sl<ControlsCubit>()),
-              ],
-child: PlayerScreen(
-              request: request,
-              player: sl<VideoPlayerRepository>(),
-              surface: sl<MediaKitVideoPlayer>().surface,
-              picker: sl<VideoFilePicker>(),
-              vocabulary: sl<VocabularyRepository>(),
-              decks: sl<DeckRepository>(),
-              transcriptions: sl<TranscriptionRepository>(),
-            ),
-            );
-          },
-        ),
-        Routes.vocabulary => MaterialPageRoute<void>(
-          settings: settings,
-          builder: (_) => BlocProvider(
-            create: (_) => sl<VocabularyCubit>()..load(),
-            child: const VocabularyScreen(),
+  static Route<void> onGenerateRoute(RouteSettings settings) => switch (settings.name) {
+    Routes.player => MaterialPageRoute<void>(
+      settings: settings,
+      builder: (_) {
+        final request = settings.arguments as PlayerRequest;
+        return MultiBlocProvider(
+          providers: [
+            BlocProvider(create: (_) => sl<SubtitlesCubit>()),
+            BlocProvider(create: (_) => sl<FeedCubit>()),
+            BlocProvider(create: (_) => sl<ChatCubit>()),
+            BlocProvider(create: (_) => sl<PlaybackCubit>()),
+            BlocProvider(create: (_) => sl<ControlsCubit>()),
+          ],
+          child: PlayerScreen(
+            request: request,
+            player: sl<VideoPlayerRepository>(),
+            surface: sl<MediaKitVideoPlayer>().surface,
+            picker: sl<VideoFilePicker>(),
+            vocabulary: sl<VocabularyRepository>(),
+            decks: sl<DeckRepository>(),
+            transcriptions: sl<TranscriptionRepository>(),
           ),
-        ),
-        Routes.review => MaterialPageRoute<void>(
-          settings: settings,
-          builder: (_) => BlocProvider(
-            create: (_) => sl<ReviewCubit>()..load(),
-            child: ReviewScreen(
-              nativeRtl: settings.arguments as bool? ?? false,
-            ),
-          ),
-        ),
-        _ => throw FlutterError('No route named ${settings.name}'),
-      };
+        );
+      },
+    ),
+    Routes.vocabulary => MaterialPageRoute<void>(
+      settings: settings,
+      builder: (_) => BlocProvider(create: (_) => sl<VocabularyCubit>()..load(), child: const VocabularyScreen()),
+    ),
+    Routes.review => MaterialPageRoute<void>(
+      settings: settings,
+      builder: (_) => BlocProvider(
+        create: (_) => sl<ReviewCubit>()..load(),
+        child: ReviewScreen(nativeRtl: settings.arguments as bool? ?? false),
+      ),
+    ),
+    _ => throw FlutterError('No route named ${settings.name}'),
+  };
 }
