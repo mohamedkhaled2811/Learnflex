@@ -23,6 +23,14 @@ class ReviewController:
             total, rows = VocabularyRepository(s).search(profile_id, due_by=int(time.time()), sort="review", limit=limit)
             return {"due_count": total, "entries": [entry_view(*row) for row in rows]}
 
+    def media(self, media_id: str, limit: int) -> dict:
+        """{total, entries}: one film's words still being learned, due or not, in the order the film says them."""
+        with self.sessions.begin() as s:
+            profile_id = ProfileRepository(s).active().id
+            total, rows = VocabularyRepository(s).search(profile_id, media_id=media_id, status="learning",
+                                                         sort="timeline", limit=limit)
+            return {"total": total, "entries": [entry_view(*row) for row in rows]}
+
     def grade(self, entry_id: int, rating: str) -> dict:
         """Schedules the next review. Again puts the word back to learning; Easy, or a memory FSRS expects to
         last three weeks, makes it known."""

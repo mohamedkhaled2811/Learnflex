@@ -81,3 +81,12 @@ def test_due_words_come_grouped_by_film_in_film_order(client, app, tmp_path):
     ids = [e["id"] for e in client.get("/review/due").json()["entries"]]
     assert ids == [careful["id"], reckless["id"], idiom["id"]]
 
+
+def test_reviewing_a_film_gives_its_learning_words_in_film_order(client, tmp_path):
+    media_a, (reckless, idiom), _ = two_films(client, tmp_path)
+    assert [e["id"] for e in client.get(f"/review/media/{media_a}").json()["entries"]] == [reckless["id"], idiom["id"]]
+
+    client.post(f"/review/{reckless['id']}", json={"rating": "easy"})  # known now
+    client.post(f"/review/{idiom['id']}", json={"rating": "good"})  # still learning, no longer due
+    shown = client.get(f"/review/media/{media_a}").json()
+    assert shown["total"] == 1 and shown["entries"][0]["id"] == idiom["id"]
