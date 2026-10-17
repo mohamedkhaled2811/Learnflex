@@ -823,3 +823,49 @@ stopped two of them from being the same key, and changing a shortcut meant findi
   map of every name to the key it promises, a source scan that fails on a `LogicalKeyboardKey.` under
   `lib/` but the manager, and a check that no two player keys are the same, so a binding cannot be
   shadowed by another on the same screen.
+
+## 2026-10-17 · The provider settings are a feature
+
+`lib/settings_screen.dart` was the whole provider-settings feature: a `StatefulWidget` holding eleven
+mutable fields, calling `SidecarClient.send` itself for `GET /settings`, `POST /llm/test` and
+`PUT /settings`, casting the raw JSON, and re-rendering on every keystroke through a
+`TextEditingController` listener. The provider table and the local-host rule sat at the top of that
+file as a map and a function, so neither could be reached from a class that did not import
+`material.dart`. `lib/settings_screen.dart` is gone and the settings feature holds both halves.
+
+- **`ProviderPreset` and `ProviderSettings` in `features/settings/domain/entities/`.** The enum
+  carries the address it fills in and the name the sidecar stores it under, and a name the sidecar
+  does not use reads as `custom` rather than as nothing. `isRemoteBaseUrl` and `hostOf` are domain
+  functions because the rule is a fact about an address, not about a widget.
+- **`SettingsRepository` is the port** (`load`, `save`, `test`), each answering a `Result`.
+  `ConnectionTest` is the value for the third. A server that refused to answer is a
+  `ConnectionTest` with `ok: false` and not a `Left`, because the sidecar answers 200 for that and
+  the dialog shows the reason beside the models; only transport and non-200 answers fail.
+- **Two rules are load-bearing and both are tested.** An `api_key` field is sent only when a
+  non-empty key was typed: the sidecar stores the key per base URL and treats an empty one as a
+  delete, so an untouched key sends no field. A `model` is always sent on the test call, empty when
+  only the model's names are wanted, because that is how the two are told apart.
+- **`ProviderSettingsCubit`, not a bloc with events.** Nine events were asked for and eight cubits
+  already existed; a cubit is what the rest of the app reads. `open` loads and then lists the
+  models, and a load that failed says so instead, because there is no address to ask about.
+  `save` stores the state, then checks each distinct chosen model and answers false when one will
+  not work, which is what keeps the dialog open.
+- **The status line is copy, so it is not in the state.** `ProviderTestStatus` says what happened;
+  `settings_labels.dart` says what that reads, the same shape `subtitleStatusLine` already has. The
+  strings themselves are unchanged and are in both ARB files.
+- **The dialog keeps its two text controllers.** A `TextFormField` reads its value once and the
+  base URL arrives after the load answers, so the field has to be seeded from the state when the
+  cubit changes it. A `BlocConsumer` listener does that, and nothing else in the dialog calls
+  `setState`.
+- **`LlmTestResultDto` moved from `core/sidecar/wire/` to `features/settings/data/`** as
+  `ConnectionTestDto` with a `toDomain()`. It was the one wire shape in core that produced a
+  feature's value type, and the convention says such a shape belongs to the feature.
+  `MediaSettingsDto` stays: four features and the player read `GET /settings`.
+- **The library names the provider through the enum.** Its port, state and header label carried a
+  bare preset string and read the settings feature's map for the name; they carry `ProviderPreset`
+  now. A preset name the sidecar does not use reads as "Custom" instead of as the raw word, and the
+  library no longer imports a root app file for one lookup.
+- **Unchanged:** the copy, the tokens, the layout, the privacy notice for a remote host, and the
+  save-then-verify sequence. The gear in the player still pauses playback before the dialog opens;
+  it no longer needs a `SidecarClient` for it, and its catch-all `debugPrint` is gone because the
+  dialog reports its own failures.
