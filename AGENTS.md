@@ -37,13 +37,13 @@ The managers in `app/lib/core/design/` are the single source of truth. Each owns
 | `FontConstants`, `FontWeightManager`, `AppFontSize`, `AppLineHeight`, `AppLetterSpacing` | Families, weights and the type scale |
 | `AppTextStyles` | Ready text styles |
 | `AppIcons` | Every glyph |
-| `AppKeys` | Every key a screen binds |
+| `AppKeys` (`core/input/`) | Every key a screen binds |
 | `AppGradients`, `LibraryGradients` | Gradients, their geometry included |
 | `AppBorders` | Every line: `BorderSide`, `Border`, input and shape borders |
 | `AppShadows` | Every `BoxShadow` and `Shadow` |
 | `AppBlur` | Every blur sigma, and the `ImageFilter` / `MaskFilter` it builds |
 | `AppMotion` | Transition durations; a behaviour's own wait — a debounce, a timeout — stays with that behaviour |
-| `AssetDirectory`, `AssetPath`, `AppDataPath`, `SidecarPath`, `ThumbnailPath`, `ExportPath` | Asset and runtime paths |
+| `AssetDirectory`, `AssetPath`, `AppDataPath`, `SidecarPath`, `ThumbnailPath`, `ExportPath` (`core/paths/`) | Asset and runtime paths |
 | `cinemaGlassTheme()` | The Material theme |
 
 A widget reads a **named** value from the manager that owns it: a number, colour, glyph, path, duration or geometry written into a screen is the defect, and the named constant is the fix. Never enter a hard-coded value when a name can be had.
@@ -71,6 +71,6 @@ A derived colour is a colour like any other: when it names part of the palette �
 
 ## Verify
 
-The guards under `test/core/design/` — the design tokens, the icons, the borders, the shadows, the blurs, the asset paths — plus `test/core/architecture_test.dart` and `test/l10n/arb_test.dart` fail the build on a hand-written colour, font weight, font size, size/radius/inset, icon, border, shadow, blur or asset path, on a feature import from `core/`, and on an ARB file that drifted. They do not cover everything: an inline `TextStyle`, a quoted string, `EdgeInsets.all(16)`, a size taken from the wrong manager all pass them. Those are yours to notice — before the guards name a value, the manager should.
+The guards under `test/core/design/` — the design tokens, the icons, the borders, the shadows, the blurs — and `test/core/input/` and `test/core/paths/` — the keys and the paths — plus `test/core/architecture_test.dart` and `test/l10n/arb_test.dart` fail the build on a hand-written colour, font weight, font size, size/radius/inset, icon, border, shadow, blur or asset path, on a feature import from `core/`, and on an ARB file that drifted. They do not cover everything: an inline `TextStyle`, a quoted string, `EdgeInsets.all(16)`, a size taken from the wrong manager all pass them. Those are yours to notice — before the guards name a value, the manager should.
 
 Finish when, from `app/`, `flutter analyze` and `flutter test` are both green, and — when the sidecar changed — `uv run pytest` is green in `sidecar/`.

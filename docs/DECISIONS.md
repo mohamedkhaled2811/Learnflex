@@ -952,3 +952,15 @@ endpoints between them. They are `DeckCubit` and `TranscriptionCubit` now, and `
 - **`pre_watch.dart` was left whole.** It reads the two states from context and takes the rest as
   values and callbacks, which is the same shape it had; splitting `_SpeechOffer` out to subtitles
   is still for when something wants it without the pre-watch screen.
+
+## Core folders: design, input, paths
+
+- `core/design/` holds only what is a design value: colour, type, sizes, radii, borders, shadows,
+  blur, gradients, icons, motion and the theme. Nothing else in it names a design.
+- `AppKeys` moved to `core/input/shortcuts_manager.dart`. It names the keys a screen binds, not a
+  look, and its guard test lives in `test/core/input/`.
+- `assets_manager.dart` is split in `core/paths/` by what each family locates: `AssetPath` for the
+  bundled files, `AppDataPath`, `SidecarPath`, `ThumbnailPath` and `ExportPath`. The shared
+  `joinPath` sits in `path_join.dart`. Each caller imports only the family it reads.
+- The path guard in `test/core/paths/path_catalog_test.dart` skips `core/paths/` itself, where the
+  paths are written, and fails on a bundle path written by hand anywhere else under `lib/`.
