@@ -129,7 +129,7 @@ class Analysis extends ChangeNotifier {
         continue;
       }
       cards.add(c);
-      if (c.status case final String s) statuses[c.lemma] = s;
+      if (c.status case final WordStatus s) statuses[c.lemma] = s.wire;
     }
     // Every card in a deck names the line it was found in, so the key is there;
     // the fallback is what keeps a card without one from sorting ahead of all

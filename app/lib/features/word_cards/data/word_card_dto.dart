@@ -75,7 +75,7 @@ class WordCardDto {
     example: card.example,
     saved: card.saved,
     translated: card.translated,
-    status: card.status,
+    status: card.status?.wire,
     occurrences: [
       for (final occurrence in card.occurrences)
         WordCardOccurrenceDto.fromDomain(occurrence),
@@ -134,7 +134,10 @@ class WordCardDto {
     example: example,
     saved: saved,
     translated: translated,
-    status: status,
+    status: switch (status) {
+      final String status => WordStatus.fromWire(status),
+      _ => null,
+    },
     occurrences: [for (final o in occurrences) o.toDomain()],
   );
 }

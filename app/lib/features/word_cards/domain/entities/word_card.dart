@@ -1,6 +1,26 @@
 import 'package:equatable/equatable.dart';
 import 'package:learnflex/core/state/unset.dart';
 
+/// What the learner says about a word: they know it, they are learning it, or
+/// they have not met it. The quiz only ever writes [known] or [unknown]; the
+/// sidecar is what answers [learning].
+enum WordStatus {
+  unknown,
+  learning,
+  known;
+
+  /// A status the app does not write is read as [unknown]: no answer is no
+  /// knowledge, which is what an unanswered card means anyway.
+  static WordStatus fromWire(String? wire) => switch (wire) {
+    'known' => WordStatus.known,
+    'learning' => WordStatus.learning,
+    _ => WordStatus.unknown,
+  };
+
+  /// The name the sidecar stores this status under.
+  String get wire => name;
+}
+
 /// One word card: the term as it is used, its translation and the sentences
 /// around it. A card comes either from a deck — the pre-watch analysis found
 /// the word and asks about it — or from the single-card call made when the
@@ -53,8 +73,8 @@ class WordCard extends Equatable {
   /// Whether the deck has translated this card yet.
   final bool translated;
 
-  /// The learner's word status: known, learning or unknown, when it has one.
-  final String? status;
+  /// The learner's word status, when it has one.
+  final WordStatus? status;
 
   /// The lines the term is heard in, for a deck card.
   final List<WordCardOccurrence> occurrences;
@@ -96,7 +116,7 @@ class WordCard extends Equatable {
     example: example,
     saved: identical(saved, unset) ? this.saved : saved as bool,
     translated: translated,
-    status: identical(status, unset) ? this.status : status as String?,
+    status: identical(status, unset) ? this.status : status as WordStatus?,
     occurrences: occurrences,
   );
 

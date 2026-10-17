@@ -106,7 +106,7 @@ void main() {
       expect(card.id, 7);
       expect(card.firstCueIndex, 12);
       expect(card.translated, isFalse);
-      expect(card.status, 'unknown');
+      expect(card.status, WordStatus.unknown);
       expect(card.occurrences, [
         const WordCardOccurrence(12, Duration(seconds: 24)),
         const WordCardOccurrence(90, Duration(seconds: 180)),
