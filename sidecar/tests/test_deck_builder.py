@@ -19,23 +19,18 @@ class Crash(Exception):
 
 
 def fake_model(crash_on: int | None = None, never_translate: str | None = None):
-    """Finds "call it a day" (plus one invented idiom) and writes a card for every request. Raises Crash on
-    call number `crash_on`; never returns a card for `never_translate`."""
+    """Writes a card for every request. Raises Crash on call number `crash_on`; never returns a card for
+    `never_translate`."""
     calls = []
 
     def handle(request):
         calls.append(request)
         if len(calls) == crash_on:
             raise Crash
-        system, user = (m["content"] for m in json.loads(request.content)["messages"][:2])
-        if "Find idioms" in system:
-            lines = [line.split("] ", 1) for line in user.splitlines()]
-            items = [{"cue": int(i[1:]), "text": t, "type": "idiom"}
-                     for i, line in lines for t in ("call it a day", "kick the bucket") if "call it" in line]
-        else:
-            items = [{"id": r["id"], "term": r["term"], "lemma": r["term"], "type": "word", "translation": "t",
-                      "meaning_in_context": "m", "explanation": "e", "register": "neutral", "difficulty": "B2"}
-                     for r in json.loads(user) if r["term"] != never_translate]
+        user = json.loads(request.content)["messages"][1]["content"]
+        items = [{"id": r["id"], "term": r["term"], "lemma": r["term"], "type": "word", "translation": "t",
+                  "meaning_in_context": "m", "explanation": "e", "register": "neutral", "difficulty": "B2"}
+                 for r in json.loads(user) if r["term"] != never_translate]
         return json_reply({"items": items})
 
     return handle, calls
@@ -43,12 +38,7 @@ def fake_model(crash_on: int | None = None, never_translate: str | None = None):
 
 def card_requests(calls) -> list[list[str]]:
     """The terms of each card-translation call, in order."""
-    out = []
-    for c in calls:
-        system, user = (m["content"] for m in json.loads(c.content)["messages"][:2])
-        if "Find idioms" not in system:
-            out.append([r["term"] for r in json.loads(user)])
-    return out
+    return [[r["term"] for r in json.loads(json.loads(c.content)["messages"][1]["content"])] for c in calls]
 
 
 @pytest.fixture
@@ -88,7 +78,7 @@ def translated(sessions, deck_id):
     return [c["term"] for c in deck_cards(sessions, deck_id) if c["translated"]]
 
 
-ALL = ["scoundrel", "call it a day", "reluctant", "ruthless", "perfidious", "serendipity"]
+ALL = ["scoundrel", "reluctant", "ruthless", "perfidious", "serendipity"]
 
 
 def test_prepare_sends_every_card_untranslated_and_waits_for_the_quiz(sessions):
@@ -96,49 +86,41 @@ def test_prepare_sends_every_card_untranslated_and_waits_for_the_quiz(sessions):
     handle, calls = fake_model()
     events = []
     run(sessions, deck_id, "prepare", handle, events)
-    assert card_requests(calls) == []  # nothing translated before the quiz
-    assert len(calls) == 2  # one expression search per chunk
+    assert calls == []  # no model call before the quiz
     cards = deck_cards(sessions, deck_id)
-    assert [c["term"] for c in cards] == ALL  # "kick the bucket" is invented
+    assert [c["term"] for c in cards] == ALL
     assert not any(c["translated"] for c in cards)
     assert cards[0]["occurrences"][1] == {"cue_idx": 60, "start_ms": 120_000}  # time from the cue
     published = [c["term"] for e in events if e["type"] == "cards" for c in e["cards"]]
     assert sorted(published) == sorted(ALL)
-    assert events[-1] == {"type": "progress", "step": "expressions", "progress": 1}
+    assert events[-1] == {"type": "progress", "step": "words", "progress": 1}
     with sessions.begin() as s:
         assert DeckRepository(s).get(deck_id).status == "quiz"
-
-
-def test_quiz_answers_given_so_far_hide_expressions_found_later(sessions):
-    answer(sessions, "known", "call it a day")
-    deck_id = new_deck(sessions)
-    run(sessions, deck_id, "prepare", fake_model()[0])
-    assert "call it a day" not in [c["term"] for c in deck_cards(sessions, deck_id)]
 
 
 def test_cards_say_whether_their_word_is_already_saved(sessions):
     deck_id = new_deck(sessions)
     run(sessions, deck_id, "prepare", fake_model()[0])
     with sessions.begin() as s:
-        VocabularyRepository(s).add(profile_id=1, lang="en", lemma="call it a day", term="call it a day",
-                                    kind="idiom", translation="t", explanation="e", sentence="s")
+        VocabularyRepository(s).add(profile_id=1, lang="en", lemma="scoundrel", term="scoundrel",
+                                    kind="word", translation="t", explanation="e", sentence="s")
     saved = {c["term"]: c["saved"] for c in deck_cards(sessions, deck_id)}
-    assert saved["call it a day"] is True
-    assert not any(v for term, v in saved.items() if term != "call it a day")
+    assert saved["scoundrel"] is True
+    assert not any(v for term, v in saved.items() if term != "scoundrel")
 
 
 def test_translate_sends_only_the_cards_marked_unknown(sessions):
     deck_id = new_deck(sessions)
     run(sessions, deck_id, "prepare", fake_model()[0])
-    answer(sessions, "unknown", "scoundrel", "call it a day", "serendipity")
+    answer(sessions, "unknown", "scoundrel", "serendipity")
     answer(sessions, "known", "ruthless")  # "reluctant" and "perfidious" never answered
     handle, calls = fake_model()
     events = []
     run(sessions, deck_id, "translate", handle, events)
-    assert card_requests(calls) == [["scoundrel", "call it a day"], ["serendipity"]]
-    assert translated(sessions, deck_id) == ["scoundrel", "call it a day", "serendipity"]
+    assert card_requests(calls) == [["scoundrel"], ["serendipity"]]
+    assert translated(sessions, deck_id) == ["scoundrel", "serendipity"]
     published = [c["term"] for e in events if e["type"] == "cards" for c in e["cards"]]
-    assert published == ["scoundrel", "call it a day", "serendipity"]
+    assert published == ["scoundrel", "serendipity"]
     with sessions.begin() as s:
         assert DeckRepository(s).get(deck_id).status == "done"
 
@@ -161,7 +143,7 @@ def test_translation_starts_at_the_playhead(sessions):
     run(sessions, deck_id, "translate", handle)
     assert card_requests(calls) == [
         ["reluctant", "ruthless", "perfidious", "serendipity"],  # chunk 1 first
-        ["scoundrel", "call it a day"],  # then the chunk before it
+        ["scoundrel"],  # then the chunk before it
     ]
 
 
@@ -174,23 +156,17 @@ def test_the_subtitle_offset_is_taken_off_the_playhead(sessions):
     answer(sessions, "unknown", *ALL)
     handle, calls = fake_model()
     run(sessions, deck_id, "translate", handle)
-    assert card_requests(calls)[0] == ["scoundrel", "call it a day"]
+    assert card_requests(calls)[0] == ["scoundrel"]
 
 
 def test_after_a_crash_only_untranslated_cards_are_sent_again(sessions):
     deck_id = new_deck(sessions)
-    handle, _ = fake_model(crash_on=2)  # dies finding chunk 1's expressions, after chunk 0's are saved
-    with pytest.raises(Crash):
-        run(sessions, deck_id, "prepare", handle)
-    handle, calls = fake_model()
-    run(sessions, deck_id, "prepare", handle)
-    assert len(calls) == 1  # only chunk 1 is searched again
-
+    run(sessions, deck_id, "prepare", fake_model()[0])
     answer(sessions, "unknown", *ALL)
     handle, _ = fake_model(crash_on=2)  # dies on chunk 1's cards, after chunk 0's are saved
     with pytest.raises(Crash):
         run(sessions, deck_id, "translate", handle)
-    assert translated(sessions, deck_id) == ["scoundrel", "call it a day"]
+    assert translated(sessions, deck_id) == ["scoundrel"]
     handle, calls = fake_model()
     run(sessions, deck_id, "translate", handle)
     assert card_requests(calls) == [["reluctant", "ruthless", "perfidious", "serendipity"]]
@@ -243,7 +219,7 @@ def test_api_prepares_the_quiz_then_translates_after_it(app, client, sessions, m
         deck_id = client.post("/decks/start", json={"source_id": 1}).json()["deck_id"]
         assert events_of(client, deck_id)[-1] == {"type": "status", "status": "done"}
         body = client.get(f"/decks/{deck_id}/cards").json()
-        assert body["status"] == "quiz" and body["progress"] == 1 and len(body["cards"]) == 6
+        assert body["status"] == "quiz" and body["progress"] == 1 and len(body["cards"]) == 5
         assert client.post("/decks/start", json={"source_id": 1}).json() == {"deck_id": deck_id, "status": "quiz"}
 
         client.post("/words/status", json={"lemma": "ruthless", "status": "unknown"})
@@ -297,6 +273,6 @@ def test_quiz_answers_set_word_status_and_the_comprehension_counts(app, client, 
         assert client.post("/words/status", json={"lemma": "x", "status": "maybe"}).status_code == 422
         after = client.get(f"/decks/{deck_id}/cards").json()
         assert {c["lemma"]: c["status"] for c in after["cards"]} == {
-            "scoundrel": "known", "call it a day": None, "reluctant": None, "ruthless": "unknown",
+            "scoundrel": "known", "reluctant": None, "ruthless": "unknown",
             "perfidious": None, "serendipity": None}
         assert "scoundrel" not in after["comprehension"]["unknown"]

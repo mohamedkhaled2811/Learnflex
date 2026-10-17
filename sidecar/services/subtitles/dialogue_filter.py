@@ -1,4 +1,4 @@
-"""Hides what isn't speech, so word picking and expression finding see dialogue only."""
+"""Hides what isn't speech, so word picking sees dialogue only."""
 
 import re
 

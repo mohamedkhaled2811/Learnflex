@@ -21,7 +21,7 @@ class Deck(Base):
 
 
 class DeckChunk(Base):
-    """A run of consecutive cues; the deck builder finds expressions and translates one chunk at a time."""
+    """A run of consecutive cues; the deck builder translates one chunk at a time."""
 
     __tablename__ = "deck_chunks"
 
@@ -29,7 +29,6 @@ class DeckChunk(Base):
     idx: Mapped[int] = mapped_column(primary_key=True)
     first_cue_idx: Mapped[int]
     end_cue_idx: Mapped[int]  # exclusive
-    expressions_found: Mapped[bool] = mapped_column(default=False)
 
 
 class Card(Base):
