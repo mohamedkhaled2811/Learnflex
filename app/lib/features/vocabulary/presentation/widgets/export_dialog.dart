@@ -2,6 +2,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/design/assets_manager.dart';
+import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/strings/l10n.dart';
@@ -73,6 +74,8 @@ class _ExportDialogState extends State<ExportDialog> {
   Widget build(BuildContext context) {
     final films = context.watch<VocabularyCubit>().state.films;
     return AlertDialog(
+      // No blur behind a dialog, so the glass fill would show the screen under it.
+      backgroundColor: ColorManager.menuSurface,
       title: Text(
         csv ? context.l10n.exportAsCsv : context.l10n.exportAsObsidian,
       ),

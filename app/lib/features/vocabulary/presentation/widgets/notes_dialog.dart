@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/widgets/glass.dart';
@@ -37,6 +38,8 @@ class _NotesDialogState extends State<_NotesDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+    // No blur behind a dialog, so the glass fill would show the screen under it.
+    backgroundColor: ColorManager.menuSurface,
     title: Text(context.l10n.noteOn(widget.term)),
     content: SizedBox(
       width: AppScale.s420,

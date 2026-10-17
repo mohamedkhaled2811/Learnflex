@@ -182,26 +182,39 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
     }
   }
 
+  /// How wide a filter pill may grow before its choice is cut short, so a long
+  /// film title does not push the other filters onto a second line.
+  static const _pillMaxWidth = AppScale.s260;
+
   /// A filter pill that opens its choices ("Type: any ⌄").
+  ///
+  /// The menu carries each choice's place, not the choice itself: a menu that
+  /// closes on a null value reads as dismissed, so "Any" could never be picked.
   Widget _menu<T>(
     String label,
     T value,
     Map<T, String> options,
     ValueChanged<T> onSelected,
-  ) => PopupMenuButton<T>(
-    tooltip: label,
-    initialValue: value,
-    onSelected: onSelected,
-    borderRadius: BorderRadius.circular(AppRadii.pill),
-    itemBuilder: (_) => [
-      for (final MapEntry(:key, :value) in options.entries)
-        PopupMenuItem(value: key, child: Text(value)),
-    ],
-    child: FilterPill(
-      context.l10n.filterLabel(label, options[value] ?? ''),
-      menu: true,
-    ),
-  );
+  ) {
+    final keys = options.keys.toList();
+    return PopupMenuButton<int>(
+      tooltip: label,
+      initialValue: keys.indexOf(value),
+      onSelected: (i) => onSelected(keys[i]),
+      borderRadius: BorderRadius.circular(AppRadii.pill),
+      itemBuilder: (_) => [
+        for (final (i, text) in options.values.indexed)
+          PopupMenuItem(value: i, child: Text(text)),
+      ],
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: _pillMaxWidth),
+        child: FilterPill(
+          context.l10n.filterLabel(label, options[value] ?? ''),
+          menu: true,
+        ),
+      ),
+    );
+  }
 
   Widget _header(VocabularyState state) => Padding(
     padding: const EdgeInsets.fromLTRB(
