@@ -8,8 +8,8 @@ import 'package:learnflex/features/subtitles/presentation/cubit/transcription_st
 ///
 /// [SubtitleStatus] says what happened; this says what to write about it. The
 /// cubit has no `BuildContext` to read the words from, and the one string that
-/// comes in already written â€” speech recognition's progress line â€” comes in as
-/// a string because `Speech` reads its own words the same way.
+/// comes in already written — speech recognition's progress line — comes in as
+/// a string because [transcriptionLabel] reads its own words the same way.
 String subtitleStatusLine(AppLocalizations l10n, SubtitleStatus? status) =>
     switch (status) {
       null => '',

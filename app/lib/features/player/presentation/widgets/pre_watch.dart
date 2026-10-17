@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/design/borders_manager.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
@@ -10,40 +11,65 @@ import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
-import 'package:learnflex/features/subtitles/presentation/speech.dart';
+import 'package:learnflex/features/subtitles/domain/entities/transcription.dart';
+import 'package:learnflex/features/subtitles/presentation/cubit/transcription_cubit.dart';
+import 'package:learnflex/features/subtitles/presentation/cubit/transcription_state.dart';
+import 'package:learnflex/features/subtitles/presentation/subtitle_labels.dart';
+import 'package:learnflex/features/word_cards/domain/entities/deck.dart';
 import 'package:learnflex/features/word_cards/domain/entities/word_card.dart';
-import 'package:learnflex/features/word_cards/presentation/analysis.dart';
+import 'package:learnflex/features/word_cards/presentation/cubit/deck_cubit.dart';
+import 'package:learnflex/features/word_cards/presentation/cubit/deck_state.dart';
 
 /// The pre-watch screen (SPEC › Player UI): analysis progress, the quiz one card at a time,
 /// the comprehension estimate, and the way out (Skip quiz, Start watching).
+///
+/// Reads the deck and the transcription from context when the screen has them:
+/// both belong to the one file that is open, and the player provides them while
+/// this is on screen.
 class PreWatch extends StatelessWidget {
   const PreWatch({
     super.key,
-    required this.analysis,
     required this.cues,
     required this.onAnswer,
     required this.onStart,
     required this.onSettings,
-    required this.speech,
+    required this.onRestartAnalysis,
+    required this.onStartTranscription,
+    required this.onCancelTranscription,
     required this.whisperModel,
     required this.onWhisperModel,
   });
 
-  final Analysis? analysis; // null: no subtitles to analyze
-  final Speech? speech; // null until the file is known to the sidecar
-  final String whisperModel;
-  final ValueChanged<String> onWhisperModel;
   final List<Cue> cues;
   final void Function(WordCard card, bool known) onAnswer;
   final VoidCallback onStart;
   final VoidCallback onSettings;
 
+  /// Starts the analysis again after it stopped badly.
+  final VoidCallback onRestartAnalysis;
+
+  final VoidCallback onStartTranscription;
+  final VoidCallback onCancelTranscription;
+
+  final String whisperModel;
+  final ValueChanged<String> onWhisperModel;
+
   @override
   Widget build(BuildContext context) {
-    final a = analysis;
+    final deck = context.watch<DeckCubit?>()?.state;
+    final transcription = context.watch<TranscriptionCubit?>()?.state;
+    return _body(context, deck, transcription);
+  }
+
+  Widget _body(
+    BuildContext context,
+    DeckState? deck,
+    TranscriptionState? transcription,
+  ) {
+    final a = deck;
     final next = a?.unanswered.firstOrNull;
     final left = a?.unanswered.length ?? 0;
-    final estimate = a?.comprehension;
+    final estimate = a?.comprehensionEstimate;
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: AppSize.dialogMaxWidth),
       child: GlassPanel(
@@ -59,15 +85,17 @@ class PreWatch extends StatelessWidget {
             const SizedBox(height: AppScale.s4),
             if (a == null)
               _SpeechOffer(
-                speech: speech,
+                transcription: transcription,
                 model: whisperModel,
                 onModel: onWhisperModel,
+                onStart: onStartTranscription,
+                onCancel: onCancelTranscription,
               )
             else ...[
               if (a.preparing) ...[
                 const SizedBox(height: AppScale.s8),
                 LinearProgressIndicator(
-                  value: a.status == 'starting' ? null : a.progress,
+                  value: a.status == DeckStatus.starting ? null : a.progress,
                   minHeight: AppScale.s3,
                 ),
                 const SizedBox(height: AppScale.s6),
@@ -79,7 +107,7 @@ class PreWatch extends StatelessWidget {
                   style: AppTextStyles.muted,
                 ),
               ],
-              if (a.status == 'failed') ...[
+              if (a.status == DeckStatus.failed) ...[
                 Text(
                   a.error ?? context.l10n.analysisStopped,
                   style: AppTextStyles.error,
@@ -88,7 +116,7 @@ class PreWatch extends StatelessWidget {
                   spacing: AppScale.s8,
                   children: [
                     TextButton(
-                      onPressed: a.start,
+                      onPressed: onRestartAnalysis,
                       child: Text(context.l10n.tryAgain),
                     ),
                     if (a.error?.contains('Settings') ?? false)
@@ -166,18 +194,25 @@ class PreWatch extends StatelessWidget {
 /// No subtitles in the target language: offer to make them from the audio.
 class _SpeechOffer extends StatelessWidget {
   const _SpeechOffer({
-    required this.speech,
+    required this.transcription,
     required this.model,
     required this.onModel,
+    required this.onStart,
+    required this.onCancel,
   });
 
-  final Speech? speech;
+  /// Null until the file is known to the sidecar; then it is the recognition's
+  /// own state.
+  final TranscriptionState? transcription;
+
   final String model;
   final ValueChanged<String> onModel;
+  final VoidCallback onStart;
+  final VoidCallback onCancel;
 
   @override
   Widget build(BuildContext context) {
-    final s = speech;
+    final s = transcription;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -185,21 +220,26 @@ class _SpeechOffer extends StatelessWidget {
         const SizedBox(height: AppScale.s14),
         if (s != null && s.running) ...[
           LinearProgressIndicator(
-            value: s.step == 'download' ? null : s.progress,
+            value: s.step == TranscriptionStep.download ? null : s.progress,
             minHeight: AppScale.s3,
           ),
           const SizedBox(height: AppScale.s6),
           Row(
             children: [
-              Expanded(child: Text(s.label, style: AppTextStyles.muted)),
-              TextButton(onPressed: s.cancel, child: Text(context.l10n.cancel)),
+              Expanded(
+                child: Text(
+                  transcriptionLabel(context.l10n, s),
+                  style: AppTextStyles.muted,
+                ),
+              ),
+              TextButton(onPressed: onCancel, child: Text(context.l10n.cancel)),
             ],
           ),
         ] else
           Row(
             children: [
               OutlinedButton.icon(
-                onPressed: s?.start,
+                onPressed: s == null ? null : onStart,
                 icon: const Icon(AppIcons.graphicEq, size: AppScale.s18),
                 label: Text(context.l10n.makeSubtitles),
               ),

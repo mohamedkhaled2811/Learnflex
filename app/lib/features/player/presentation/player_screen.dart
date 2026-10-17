@@ -21,7 +21,6 @@ import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/error/result.dart';
 import 'package:learnflex/core/routing/routes.dart';
-import 'package:learnflex/core/sidecar/sidecar_client.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/strings/languages_manager.dart';
 import 'package:learnflex/core/widgets/glass.dart';
@@ -52,32 +51,33 @@ import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
 import 'package:learnflex/features/subtitles/domain/entities/loaded_cues.dart';
 import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dart';
 import 'package:learnflex/features/subtitles/domain/entities/word_ref.dart';
+import 'package:learnflex/features/subtitles/domain/repositories/transcription_repository.dart';
 import 'package:learnflex/features/subtitles/presentation/cubit/subtitles_cubit.dart';
-import 'package:learnflex/features/subtitles/presentation/speech.dart';
+import 'package:learnflex/features/subtitles/presentation/cubit/transcription_cubit.dart';
+import 'package:learnflex/features/subtitles/presentation/cubit/transcription_state.dart';
 import 'package:learnflex/features/subtitles/presentation/subtitle_labels.dart';
 import 'package:learnflex/features/subtitles/presentation/widgets/subtitle_overlay.dart';
 import 'package:learnflex/features/vocabulary/domain/repositories/vocabulary_repository.dart';
+import 'package:learnflex/features/word_cards/domain/entities/deck.dart';
 import 'package:learnflex/features/word_cards/domain/entities/word_card.dart';
-import 'package:learnflex/features/word_cards/presentation/analysis.dart';
+import 'package:learnflex/features/word_cards/domain/repositories/deck_repository.dart';
+import 'package:learnflex/features/word_cards/presentation/cubit/deck_cubit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 class PlayerScreen extends StatefulWidget {
   const PlayerScreen({
-    super.key,
-    required this.request,
-    required this.sidecar,
-    required this.player,
-    required this.surface,
-    required this.picker,
-    required this.vocabulary,
-  });
+super.key,
+      required this.request,
+      required this.player,
+      required this.surface,
+      required this.picker,
+      required this.vocabulary,
+      required this.decks,
+      required this.transcriptions,
+    });
 
   /// The file to open, and how the library asked for it to start.
   final PlayerRequest request;
-
-  /// Read by the provider settings dialog, which still posts to the sidecar
-  /// itself; everything else this screen needs goes through a port.
-  final SidecarClient sidecar;
 
   final VideoPlayerRepository player;
 
@@ -86,6 +86,11 @@ class PlayerScreen extends StatefulWidget {
 
   final VideoFilePicker picker;
   final VocabularyRepository vocabulary;
+
+  /// The pre-watch analysis of a source, and the speech recognition that can
+  /// make one. The screen makes a cubit of each and hands it its port.
+  final DeckRepository decks;
+  final TranscriptionRepository transcriptions;
 
   @override
   State<PlayerScreen> createState() => _PlayerScreenState();
@@ -96,9 +101,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
   late final KeyboardShortcuts shortcuts;
 
   /// The pre-watch analysis of the loaded source, and the speech recognition
-  /// that can make one. Both are the deck's, not the session's.
-  Analysis? analysis;
-  Speech? speech;
+  /// that can make one. Each belongs to one source or one file, so the screen
+  /// makes it, hands the tree below, and throws it away with that source or
+  /// that file.
+  DeckCubit? deck;
+  TranscriptionCubit? transcription;
 
   /// The line playback was last in, so entering a new one is noticed once.
   int lastCue = _noCue;
@@ -140,9 +147,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void dispose() {
     shortcuts.unregister();
     lineWatch?.cancel();
-    analysis?.close();
-    speech?.cancel();
-    speech?.dispose();
+    unawaited(deck?.close());
+    unawaited(transcription?.cancel());
+    unawaited(transcription?.close());
     super.dispose();
   }
 
@@ -154,12 +161,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// Opens a file. Everything the last one left goes, and the session starts;
   /// the sidecar's answer comes back as [PlaybackState.session].
   void open(PlayerRequest request) {
-    analysis?.close();
-    speech?.cancel();
-    speech?.dispose();
+    unawaited(deck?.close());
+    unawaited(transcription?.cancel());
+    unawaited(transcription?.close());
     setState(() {
-      analysis = null;
-      speech = null;
+      deck = null;
+      transcription = null;
       lastCue = _noCue;
     });
     sub.clear();
@@ -173,15 +180,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void onSession(MediaSession session) {
     final learner = context.read<ProfilesCubit>().state.active;
     setState(() {
-      speech = Speech(
-        widget.sidecar,
-        session.mediaId,
-        context.l10n,
-        onSpeechDone,
-      )..addListener(onSpeechProgress);
+      transcription = TranscriptionCubit(
+        widget.transcriptions,
+        mediaId: session.mediaId,
+      );
     });
     unawaited(
-      followAnalysis(
+      followDeck(
         sub.sourcesLoaded(
           session.sources,
           offset: session.subtitleOffset,
@@ -195,46 +200,45 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// Throws away the analysis of the source that is no longer on screen: its
   /// quiz, its cards and its timeline markers all belong to one source.
-  void closeAnalysis() {
-    final a = analysis;
-    if (a == null) return;
-    a.close();
-    setState(() => analysis = null);
+  void closeDeck() {
+    final d = deck;
+    if (d == null) return;
+    unawaited(d.close());
+    setState(() => deck = null);
   }
 
   /// Keeps the pre-watch analysis with the main line: what it throws away now,
   /// and what it starts when the cues arrive. [pending] answers null when
   /// nothing was loaded or the reply was stale, and then nothing is started.
-  Future<void> followAnalysis(Future<LoadedCues?> pending) async {
-    closeAnalysis();
+  Future<void> followDeck(Future<LoadedCues?> pending) async {
+    closeDeck();
     final loaded = await pending;
     if (!mounted || loaded == null || loaded.cues.isEmpty) return;
-    startAnalysis(loaded.sourceId);
+    startDeck(loaded.sourceId);
   }
 
   /// Analyses the cues that have just arrived, unless they are stale by the time
   /// this runs — another source chosen, or the file closed.
-  void startAnalysis(int sourceId) {
+  void startDeck(int sourceId) {
     if (sub.state.sourceId != sourceId) return;
-    final a = Analysis(widget.sidecar, sourceId);
-    a.addListener(() {
-      if (mounted) setState(() {});
-    });
-    setState(() => analysis = a);
+    final d = DeckCubit(widget.decks, sourceId: sourceId);
+    setState(() => deck = d);
     // Started past the pre-watch screen: the quiz is over, so translate as
     // Start watching would have.
-    a.start().then((_) {
-      if (!playback.state.prewatch && a.status != 'done') a.translate();
+    d.start().then((_) {
+      if (!playback.state.prewatch && d.state.status != DeckStatus.done) {
+        unawaited(d.translate());
+      }
     });
   }
 
   /// A marker at every occurrence of every card whose word isn't known, at player time.
   List<Marker> get markers {
-    final a = analysis;
-    if (a == null) return const [];
+    final shown = deck?.state.shown;
+    if (shown == null) return const [];
     final offset = sub.state.offset;
     return [
-      for (final c in a.shown)
+      for (final c in shown)
         for (final o in c.occurrences)
           (at: o.start + offset, term: c.term, expression: c.expression),
     ];
@@ -258,9 +262,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// First time a card's word is heard: the full card. Later occurrences: a "seen again" chip.
   /// Each occurrence is posted once, so seeking back over a scene doesn't repeat it.
   void reachLine(Cue cue) {
-    final a = analysis;
-    if (a == null) return;
-    final here = a.shown.where((card) => card.occursIn(cue.index));
+    final shown = deck?.state.shown;
+    if (shown == null) return;
+    final here = shown.where((card) => card.occursIn(cue.index));
     // A line with a word the learner does not know is worth stopping on, even
     // when every one of them has been posted already.
     if (here.isEmpty) return;
@@ -272,18 +276,20 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   /// New speech-recognition subtitles: load them as the main line, which also
-  /// lists them in the tracks menu.
-  void onSpeechDone(SubtitleSource s) =>
-      unawaited(followAnalysis(sub.selectSource(s, mediaId: mediaId)));
+  /// lists them in the tracks menu. The recognition says it is done by putting
+  /// the track in its own state, so this is the only thing watching for it.
+  void onTranscribed(SubtitleSource source) =>
+      unawaited(followDeck(sub.selectSource(source, mediaId: mediaId)));
 
-  void onSpeechProgress() {
-    final s = speech;
-    if (!mounted || s == null) return;
-    final error = s.error;
+  /// What the recognition is doing is said under the title, beside the
+  /// subtitles' own status: from the reader's side it is the same job.
+  void onTranscriptionProgress(TranscriptionState state) {
+    if (!mounted) return;
+    final error = state.error;
     if (error != null) {
       sub.speechFailed(error);
-    } else if (s.running) {
-      sub.speechRunning(s.label);
+    } else if (state.running) {
+      sub.speechRunning(transcriptionLabel(context.l10n, state));
     }
   }
 
@@ -296,13 +302,20 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// Answer a quiz card: true for "I know this", false for "I don't".
   void answerQuiz(WordCard card, bool known) =>
-      analysis?.setStatus(card.lemma, known ? 'known' : 'unknown');
+      unawaited(deck?.answer(card.lemma, _statusOf(known)));
+
+  /// "I know this" from the feed's card, where only the word is in hand.
+  void markKnown(String lemma) =>
+      unawaited(deck?.answer(lemma, WordStatus.known));
+
+  static WordStatus _statusOf(bool known) =>
+      known ? WordStatus.known : WordStatus.unknown;
 
   /// The K and D keys, and the arrows, while the pre-watch screen is up: the
   /// next card the learner has not answered. Answers false when the quiz is
   /// over, so the key is left to the screen behind the screen.
   bool answerQuizKey(bool known) {
-    final next = analysis?.unanswered.firstOrNull;
+    final next = deck?.state.unanswered.firstOrNull;
     if (next == null) return false;
     answerQuiz(next, known);
     return true;
@@ -311,12 +324,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// Start watching or Skip quiz: either way the quiz is over, so the words marked unknown
   /// get translated and nothing else.
   void startWatching() {
-    analysis?.translate();
+    unawaited(deck?.translate());
     unawaited(playback.startWatching());
   }
 
   /// Asks the OS for a subtitle file and loads it. Cancelling changes nothing.
-  Future<void> loadSubtitleFile() => followAnalysis(
+  Future<void> loadSubtitleFile() => followDeck(
     sub.loadExternalSubtitleFile((
       subtitles: context.l10n.subtitles,
       allFiles: context.l10n.allFiles,
@@ -325,7 +338,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// The tracks menu's main line, or null for none at all.
   Future<void> selectSource(SubtitleSource? s) =>
-      followAnalysis(sub.selectSource(s, mediaId: mediaId));
+      followDeck(sub.selectSource(s, mediaId: mediaId));
 
   /// The tracks menu's second line, which never touches the status line and
   /// never starts an analysis.
@@ -516,7 +529,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       onAskMore: askAboutCard,
       onRetry: feed.loadCard,
       onSave: saveCard,
-      onKnown: (lemma) => analysis?.setStatus(lemma, 'known'),
+      onKnown: markKnown,
     );
     return BlocListener<PlaybackCubit, PlaybackState>(
       listenWhen: (before, after) => before.session != after.session,
@@ -524,7 +537,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         final session = state.session;
         if (session != null) onSession(session);
       },
-      child: Scaffold(
+      child: _withDeckAndTranscription(Scaffold(
         body: MouseRegion(
           onHover: (_) => context.read<ControlsCubit>().wake(),
           child: Stack(
@@ -631,12 +644,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   child: Center(
                     child: SingleChildScrollView(
                       child: PreWatch(
-                        analysis: analysis,
                         cues: sub.cues,
                         onAnswer: answerQuiz,
                         onStart: startWatching,
                         onSettings: openSettings,
-                        speech: speech,
+                        onRestartAnalysis: () => unawaited(deck?.start()),
+                        onStartTranscription: () =>
+                            unawaited(transcription?.start()),
+                        onCancelTranscription: () =>
+                            unawaited(transcription?.cancel()),
                         whisperModel: session.preferences.whisperModel,
                         onWhisperModel: playback.setWhisperModel,
                       ),
@@ -739,9 +755,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         source: sub.source,
                         onSource: selectSource,
                         onLoadFile: loadSubtitleFile,
-                        onSpeech: speech == null || speech!.running
+                        onSpeech: transcription == null || transcription!.state.running
                             ? null
-                            : () => speech!.start(),
+                            : () => unawaited(transcription?.start()),
                         nativeSource: sub.nativeSource,
                         onNative: selectNative,
                         blur: sub.blur,
@@ -781,6 +797,45 @@ class _PlayerScreenState extends State<PlayerScreen> {
             ],
           ),
         ),
+      ),
+      ),
+    );
+  }
+
+  /// Gives the tree below [child] whichever of the two per-source holders
+  /// exists, and the two listeners that act on them.
+  ///
+  /// The deck belongs to one subtitle source and the recognition to one file,
+  /// so neither is there before a file is open and both are gone when it
+  /// closes. Building the providers here is what lets the pre-watch screen ask
+  /// for a state it may or may not be given.
+  Widget _withDeckAndTranscription(Widget child) {
+    final deck = this.deck;
+    final transcription = this.transcription;
+    return MultiBlocProvider(
+      providers: [
+        if (deck != null) BlocProvider<DeckCubit>.value(value: deck),
+        if (transcription != null)
+          BlocProvider<TranscriptionCubit>.value(value: transcription),
+      ],
+      child: MultiBlocListener(
+        listeners: [
+          // A finished track is the one thing here that changes the screen's
+          // shape, and it happens once per recognition.
+          BlocListener<TranscriptionCubit, TranscriptionState>(
+            listenWhen: (before, after) => before.source != after.source,
+            listener: (_, state) {
+              if (state.source case final source?) onTranscribed(source);
+            },
+          ),
+          // The recognition's progress is said under the title, beside the
+          // subtitles' own status.
+          BlocListener<TranscriptionCubit, TranscriptionState>(
+            listenWhen: (before, after) => before != after,
+            listener: (context, state) => onTranscriptionProgress(state),
+          ),
+        ],
+        child: child,
       ),
     );
   }
