@@ -137,7 +137,7 @@ def test_films_lists_each_film_with_its_word_count(client, tmp_path):
     media_id, source_id = open_with_subtitles(client, tmp_path, SRT)
     save(client, source_id, 0, RECKLESS)
     save(client, source_id, 1, IDIOM)
-    assert client.get("/vocabulary/films").json() == {"films": [{"media_id": media_id, "title": "Movie", "count": 2}]}
+    assert client.get("/vocabulary/films").json() == {"films": [{"media_id": media_id, "title": "Movie", "count": 2, "learning": 2, "due": 2}]}
 
 
 def test_export_to_a_missing_folder_is_rejected(client, tmp_path):

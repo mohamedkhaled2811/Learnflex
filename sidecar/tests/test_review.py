@@ -90,3 +90,11 @@ def test_reviewing_a_film_gives_its_learning_words_in_film_order(client, tmp_pat
     client.post(f"/review/{idiom['id']}", json={"rating": "good"})  # still learning, no longer due
     shown = client.get(f"/review/media/{media_a}").json()
     assert shown["total"] == 1 and shown["entries"][0]["id"] == idiom["id"]
+
+
+def test_films_count_what_is_left_to_learn_and_what_is_due(client, tmp_path):
+    media_a, (reckless, idiom), _ = two_films(client, tmp_path)
+    client.post(f"/review/{reckless['id']}", json={"rating": "easy"})  # known, not due
+    client.post(f"/review/{idiom['id']}", json={"rating": "good"})  # learning, not due
+    film = next(f for f in client.get("/vocabulary/films").json()["films"] if f["media_id"] == media_a)
+    assert (film["count"], film["learning"], film["due"]) == (2, 1, 0)

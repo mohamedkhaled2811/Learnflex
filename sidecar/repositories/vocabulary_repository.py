@@ -1,6 +1,6 @@
 import time
 
-from sqlalchemy import and_, delete, func, or_, select
+from sqlalchemy import and_, case, delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from database.tables import Media, ReviewLog, VocabularyEntry, WordStatus
@@ -67,10 +67,14 @@ class VocabularyRepository:
         rows = self.session.execute(query.order_by(*SORTS[sort]).limit(limit).offset(offset)).all()
         return total, [tuple(r) for r in rows]
 
-    def films(self, profile_id: int) -> list[tuple[Media, int]]:
-        """Each film the learner saved words from, with how many, by title."""
+    def films(self, profile_id: int, due_by: int) -> list[tuple[Media, int, int, int]]:
+        """Each film the learner saved words from, by title: (film, saved, still learning, due by `due_by`)."""
+        learning = func.count(case((STATUS == "learning", 1)))
+        due = func.count(case((or_(V.due_at.is_(None), V.due_at <= due_by), 1)))
         rows = self.session.execute(
-            select(Media, func.count(V.id)).join(V, V.media_id == Media.id)
+            select(Media, func.count(V.id), learning, due).join(V, V.media_id == Media.id)
+            .outerjoin(WordStatus, and_(WordStatus.profile_id == V.profile_id, WordStatus.lang == V.lang,
+                                        WordStatus.lemma == V.lemma))
             .where(V.profile_id == profile_id).group_by(Media.id).order_by(func.lower(Media.title)))
         return [tuple(r) for r in rows]
 
