@@ -4,9 +4,12 @@ import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dar
 import 'package:learnflex/features/subtitles/presentation/cubit/transcription_cubit.dart';
 import 'package:learnflex/features/subtitles/presentation/cubit/transcription_state.dart';
 import 'package:learnflex/features/word_cards/presentation/cubit/deck_cubit.dart';
+import 'package:learnflex/features/word_cards/presentation/cubit/deck_state.dart';
 
 /// Puts the deck and the speech recognition in the tree below, when they are
-/// there at all, and reports the two things the recognition says.
+/// there at all, and reports what they say: the recognition's progress and
+/// new track, and every deck change, which the screen draws its timeline
+/// markers from.
 ///
 /// The deck belongs to one subtitle source and the recognition to one file, so
 /// neither is there before a file is open and both are gone when it closes.
@@ -19,6 +22,7 @@ class DeckAndTranscription extends StatelessWidget {
     required this.transcription,
     required this.onTranscribed,
     required this.onProgress,
+    required this.onDeckChanged,
     required this.child,
   });
 
@@ -32,6 +36,10 @@ class DeckAndTranscription extends StatelessWidget {
   /// reader's, so they are written where they can be read from.
   final ValueChanged<TranscriptionState> onProgress;
 
+  /// The deck changed: whatever the screen draws from it — the timeline's
+  /// markers — is read again.
+  final VoidCallback onDeckChanged;
+
   final Widget child;
 
   @override
@@ -42,6 +50,12 @@ class DeckAndTranscription extends StatelessWidget {
     if (deck == null && transcription == null) return child;
 
     Widget scope = child;
+    if (deck != null) {
+      scope = BlocListener<DeckCubit, DeckState>(
+        listener: (_, _) => onDeckChanged(),
+        child: scope,
+      );
+    }
     if (transcription != null) {
       scope = MultiBlocListener(
         listeners: [

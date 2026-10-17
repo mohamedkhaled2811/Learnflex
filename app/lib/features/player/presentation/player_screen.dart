@@ -543,6 +543,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         transcription: transcription,
         onTranscribed: onTranscribed,
         onProgress: onTranscriptionProgress,
+        onDeckChanged: () => setState(() {}),
         child: Scaffold(
           body: MouseRegion(
             onHover: (_) => context.read<ControlsCubit>().wake(),

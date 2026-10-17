@@ -10,6 +10,7 @@ import 'package:learnflex/features/subtitles/domain/entities/transcription.dart'
 import 'package:learnflex/features/subtitles/domain/repositories/transcription_repository.dart';
 import 'package:learnflex/features/subtitles/presentation/cubit/transcription_cubit.dart';
 import 'package:learnflex/features/subtitles/presentation/cubit/transcription_state.dart';
+import 'package:learnflex/features/word_cards/domain/entities/word_card.dart';
 import 'package:learnflex/features/word_cards/domain/repositories/deck_repository.dart';
 import 'package:learnflex/features/word_cards/presentation/cubit/deck_cubit.dart';
 import 'package:mocktail/mocktail.dart';
@@ -44,6 +45,7 @@ void main() {
   late TranscriptionCubit transcription;
   final transcribed = <SubtitleSource>[];
   final progress = <TranscriptionState>[];
+  var deckChanges = 0;
 
   setUp(() {
     decks = FakeDeck();
@@ -51,6 +53,10 @@ void main() {
     events = StreamController<Result<TranscriptionEvent>>.broadcast();
     transcribed.clear();
     progress.clear();
+    deckChanges = 0;
+    registerFallbackValue(WordStatus.unknown);
+    when(() => decks.answer(any(), any()))
+        .thenAnswer((_) async => const Right(unit));
     when(
       () => transcriptions.start(any()),
     ).thenAnswer((_) async => const Right(TranscriptionStarted(done: false)));
@@ -76,6 +82,7 @@ void main() {
         transcription: transcription,
         onTranscribed: transcribed.add,
         onProgress: progress.add,
+        onDeckChanged: () => deckChanges++,
         child: const Scaffold(body: Text('player')),
       ),
     ),
@@ -155,6 +162,16 @@ void main() {
       // The start itself says 0; the step is what moved.
       expect(progress.last.progress, 0.5);
       expect(progress.map((s) => s.running), everyElement(isTrue));
+    });
+
+    testWidgets('a deck change is reported', (tester) async {
+      await pump(tester, deck: deck, transcription: transcription);
+      final before = deckChanges;
+
+      await deck.answer('reckless', WordStatus.known);
+      await tester.pump();
+
+      expect(deckChanges, greaterThan(before));
     });
   });
 }
