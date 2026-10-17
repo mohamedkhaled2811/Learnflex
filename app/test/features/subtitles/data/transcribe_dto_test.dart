@@ -17,7 +17,7 @@ void main() {
       'source': {...source},
     });
 
-    expect(started.isDone, isTrue);
+    expect(started.toDomain().done, isTrue);
     expect(started.source?.kind, SubtitleSourceKind.whisper);
   });
 
@@ -26,7 +26,7 @@ void main() {
       'status': 'queued',
     });
 
-    expect(started.isDone, isFalse);
+    expect(started.toDomain().done, isFalse);
     expect(started.source, isNull);
   });
 

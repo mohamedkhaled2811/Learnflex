@@ -34,9 +34,9 @@ class Speech extends ChangeNotifier {
     try {
       final started = TranscribeStartedDto.fromJson(
         await sidecar.send('POST', '/transcribe', {'media_id': mediaId}),
-      );
+      ).toDomain();
       final made = started.source;
-      if (started.isDone && made != null) return _finish(made);
+      if (started.done && made != null) return _finish(made);
       _events = sidecar
           .events('/transcribe/$mediaId/events')
           .listen(
