@@ -344,5 +344,28 @@ void main() {
 
       expect(cubit.state.comprehensionEstimate, 1);
     });
+
+    test('is kept when a re-read comes back without the counts', () async {
+      when(() => deck.snapshot(any())).thenAnswer(
+        (_) async => const Right(
+          DeckSnapshot(
+            status: DeckStatus.quiz,
+            progress: 1,
+            comprehension: Comprehension(total: 100, rare: {'reckless': 30}),
+          ),
+        ),
+      );
+      await cubit.start();
+      expect(cubit.state.comprehensionEstimate, 0.7);
+
+      when(() => deck.snapshot(any())).thenAnswer(
+        (_) async =>
+            const Right(DeckSnapshot(status: DeckStatus.done, progress: 1)),
+      );
+      events.add(const Right(DeckStatusChanged()));
+      await pumpEventQueue();
+
+      expect(cubit.state.comprehensionEstimate, 0.7);
+    });
   });
 }

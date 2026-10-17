@@ -154,7 +154,7 @@ class DeckCubit extends Cubit<DeckState> {
         answers: folded.answers,
         // Null until the words step is saved; before that there is nothing to
         // estimate comprehension from, so what is held stands.
-        comprehension: snapshot.comprehension,
+        comprehension: snapshot.comprehension ?? state.comprehension,
       ),
     );
   }
