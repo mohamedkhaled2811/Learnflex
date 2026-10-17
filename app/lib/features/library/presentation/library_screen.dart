@@ -79,7 +79,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final learner = context.read<ProfilesCubit>().state.activeOrNull;
     await Navigator.of(context).pushNamed(
       Routes.review,
-      arguments: learner != null && Languages.isRtl(learner.nativeLang),
+      arguments: (
+        film: null,
+        nativeRtl: learner != null && Languages.isRtl(learner.nativeLang),
+      ),
     );
   }
 
