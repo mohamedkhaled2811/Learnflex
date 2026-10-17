@@ -20,15 +20,15 @@ void main() {
   });
 
   test('start asks for the deck of one source', () async {
-    when(() => sidecar.send(any(), any(), any())).thenAnswer(
-      (_) async => {'deck_id': 7, 'status': 'preparing'},
-    );
+    when(() => sidecar.send(any(), any(), any()))
+        .thenAnswer((_) async => {'deck_id': 7, 'status': 'preparing'});
 
     expect(
       await deck.start(3),
       const Right(DeckStart(deckId: 7, status: DeckStatus.preparing)),
     );
-    verify(() => sidecar.send('POST', '/decks/start', {'source_id': 3})).called(1);
+    verify(() => sidecar.send('POST', '/decks/start', {'source_id': 3}))
+        .called(1);
   });
 
   test('snapshot carries the status, the progress and the cards', () async {
@@ -44,24 +44,32 @@ void main() {
       },
     );
 
-    expect(await deck.snapshot(7), const Right(
-      DeckSnapshot(
-        status: DeckStatus.quiz,
-        progress: 0.5,
-        comprehension: Comprehension(total: 120, rare: {'reckless': 2}),
+    expect(
+      await deck.snapshot(7),
+      const Right(
+        DeckSnapshot(
+          status: DeckStatus.quiz,
+          progress: 0.5,
+          comprehension: Comprehension(total: 120, rare: {'reckless': 2}),
+        ),
       ),
-    ));
+    );
     verify(() => sidecar.send('GET', '/decks/7/cards')).called(1);
   });
 
   test('a snapshot with no comprehension is still a snapshot', () async {
     when(() => sidecar.send(any(), any())).thenAnswer(
-      (_) async => {'status': 'preparing', 'progress': 0.0, 'cards': <Map<String, dynamic>>[]},
+      (_) async => {
+        'status': 'preparing',
+        'progress': 0.0,
+        'cards': <Map<String, dynamic>>[],
+      },
     );
 
-    expect(await deck.snapshot(7), const Right(
-      DeckSnapshot(status: DeckStatus.preparing, progress: 0),
-    ));
+    expect(
+      await deck.snapshot(7),
+      const Right(DeckSnapshot(status: DeckStatus.preparing, progress: 0)),
+    );
   });
 
   group('events', () {
@@ -73,15 +81,10 @@ void main() {
         ]),
       );
 
-      expect(
-        await deck.events(7).toList(),
-        const [
-          Right<Failure, DeckEvent>(DeckProgress(0.25)),
-          Right<Failure, DeckEvent>(
-            DeckStatusChanged(status: DeckStatus.done),
-          ),
-        ],
-      );
+      expect(await deck.events(7).toList(), const [
+        Right<Failure, DeckEvent>(DeckProgress(0.25)),
+        Right<Failure, DeckEvent>(DeckStatusChanged(status: DeckStatus.done)),
+      ]);
     });
 
     test('a status event with no status of its own keeps it absent', () async {
@@ -96,20 +99,28 @@ void main() {
       ]);
     });
 
-    test('a stream that breaks is a failure on the stream, not a throw', () async {
-      when(() => sidecar.events(any())).thenAnswer(
-        (_) => Stream<Map<String, dynamic>>.multi((stream) {
-          stream.add(const {'type': 'progress', 'progress': 0.1});
-          stream.addError(const SidecarException(503, 'the sidecar is not ready'));
-          stream.close();
-        }),
-      );
+    test(
+      'a stream that breaks is a failure on the stream, not a throw',
+      () async {
+        when(() => sidecar.events(any())).thenAnswer(
+          (_) => Stream<Map<String, dynamic>>.multi((stream) {
+            stream.add(const {'type': 'progress', 'progress': 0.1});
+            stream.addError(
+              const SidecarException(503, 'the sidecar is not ready'),
+            );
+            stream.close();
+          }),
+        );
 
-      final answers = await deck.events(7).toList();
+        final answers = await deck.events(7).toList();
 
-      expect(answers.first, const Right<Failure, DeckEvent>(DeckProgress(0.1)));
-      expect(answers.last, isA<Left<Failure, DeckEvent>>());
-    });
+        expect(
+          answers.first,
+          const Right<Failure, DeckEvent>(DeckProgress(0.1)),
+        );
+        expect(answers.last, isA<Left<Failure, DeckEvent>>());
+      },
+    );
   });
 
   test('translate asks the sidecar to translate the unknown cards', () async {
@@ -139,9 +150,8 @@ void main() {
   });
 
   test('a sidecar error arrives as a Failure', () async {
-    when(() => sidecar.send(any(), any(), any())).thenThrow(
-      const SidecarException(500, 'Internal Server Error'),
-    );
+    when(() => sidecar.send(any(), any(), any()))
+        .thenThrow(const SidecarException(500, 'Internal Server Error'));
 
     expect(
       await deck.start(3),

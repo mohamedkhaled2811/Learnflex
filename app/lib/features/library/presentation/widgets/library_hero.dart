@@ -259,13 +259,14 @@ class _HeroText extends StatelessWidget {
           header: true,
           child: Text(
             title,
-            style: AppTextStyles.bold(
-              size: titleSize,
-              color: ColorManager.white,
-            ).copyWith(
-              height: AppLineHeight.single,
-              letterSpacing: AppLetterSpacing.display * titleSize,
-            ),
+            style:
+                AppTextStyles.bold(
+                  size: titleSize,
+                  color: ColorManager.white,
+                ).copyWith(
+                  height: AppLineHeight.single,
+                  letterSpacing: AppLetterSpacing.display * titleSize,
+                ),
           ),
         ),
         if (v != null) ...[
@@ -530,9 +531,7 @@ class _ComingUp extends StatelessWidget {
             for (final w in resume.words)
               Container(
                 padding: const EdgeInsets.symmetric(vertical: AppScale.s10),
-                decoration: const BoxDecoration(
-                  border: AppBorders.aboveRow,
-                ),
+                decoration: const BoxDecoration(border: AppBorders.aboveRow),
                 child: Row(
                   children: [
                     Container(

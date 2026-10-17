@@ -49,8 +49,12 @@ class CueDto {
   final int endMs;
   final String text;
 
-  Cue toDomain() =>
-      Cue(index, Duration(milliseconds: startMs), Duration(milliseconds: endMs), text);
+  Cue toDomain() => Cue(
+    index,
+    Duration(milliseconds: startMs),
+    Duration(milliseconds: endMs),
+    text,
+  );
 }
 
 /// One subtitle track as the sidecar names it.
@@ -64,16 +68,17 @@ class SubtitleSourceDto {
     this.image = false,
   });
 
-  factory SubtitleSourceDto.fromJson(Map<String, dynamic> json) =>
-      SubtitleSourceDto(
-        kind: json['kind'] as String?,
-        locator: json['locator'] as String,
-        lang: json['lang'] as String?,
-        codec: json['codec'] as String?,
-        title: json['title'] as String?,
-        // The wire calls a picture track 'image'; the entity calls it what it is.
-        image: json['image'] == true,
-      );
+  factory SubtitleSourceDto.fromJson(
+    Map<String, dynamic> json,
+  ) => SubtitleSourceDto(
+    kind: json['kind'] as String?,
+    locator: json['locator'] as String,
+    lang: json['lang'] as String?,
+    codec: json['codec'] as String?,
+    title: json['title'] as String?,
+    // The wire calls a picture track 'image'; the entity calls it what it is.
+    image: json['image'] == true,
+  );
 
   /// The kind as the sidecar names it, or null for a file beside the film.
   final String? kind;

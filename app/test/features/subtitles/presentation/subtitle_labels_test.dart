@@ -141,10 +141,7 @@ void main() {
     test('has an Arabic wording too', () {
       for (final state in const [
         TranscriptionState(running: true, progress: 0.5),
-        TranscriptionState(
-          running: true,
-          step: TranscriptionStep.download,
-        ),
+        TranscriptionState(running: true, step: TranscriptionStep.download),
         TranscriptionState(error: 'no model'),
       ]) {
         expect(transcriptionLabel(ar, state), isNotEmpty, reason: '$state');

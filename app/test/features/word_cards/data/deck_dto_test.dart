@@ -25,10 +25,9 @@ void main() {
 
     test('is only still preparing while the words are being found', () {
       bool isPreparing(String status) =>
-          DeckStartedDto.fromJson({
-            'deck_id': 1,
-            'status': status,
-          }).toDomain().isPreparing;
+          DeckStartedDto.fromJson({'deck_id': 1, 'status': status})
+              .toDomain()
+              .isPreparing;
 
       expect(isPreparing('preparing'), isTrue);
       // Everything else is already answered, so the cards can be asked for at once.
@@ -39,10 +38,9 @@ void main() {
 
     test('reads the status as the value it names', () {
       expect(
-        DeckStartedDto.fromJson(const {
-          'deck_id': 1,
-          'status': 'translating',
-        }).toDomain().status,
+        DeckStartedDto.fromJson(const {'deck_id': 1, 'status': 'translating'})
+            .toDomain()
+            .status,
         DeckStatus.translating,
       );
     });
@@ -111,8 +109,7 @@ void main() {
           'step': 'prepare',
           'progress': 0.5,
         }),
-        isA<DeckProgressEventDto>()
-            .having((e) => e.progress, 'progress', 0.5),
+        isA<DeckProgressEventDto>().having((e) => e.progress, 'progress', 0.5),
       );
     });
 
@@ -122,10 +119,9 @@ void main() {
           'type': 'cards',
           'cards': [cardJson(3, 'ruthless')],
         }),
-        isA<DeckBatchEventDto>()
-            .having((e) => e.cards, 'cards', [
-              isA<WordCard>().having((c) => c.term, 'term', 'ruthless'),
-            ]),
+        isA<DeckBatchEventDto>().having((e) => e.cards, 'cards', [
+          isA<WordCard>().having((c) => c.term, 'term', 'ruthless'),
+        ]),
       );
     });
 
@@ -148,22 +144,22 @@ void main() {
       );
       expect(
         failed,
-        isA<DeckStatusEventDto>()
-            .having((e) => e.error, 'error', 'the model is not ready'),
+        isA<DeckStatusEventDto>().having(
+          (e) => e.error,
+          'error',
+          'the model is not ready',
+        ),
       );
     });
 
-    test(
-      'is read as a status when the sidecar sends a kind this app does not know',
-      () {
-        // The screen reloads on a status and draws nothing from it, so an event
-        // the sidecar grows is harmless rather than a crash.
-        expect(
-          DeckEventDto.fromJson(const {'type': 'elephants', 'progress': 1}),
-          isA<DeckStatusEventDto>().having((e) => e.status, 'status', isNull),
-        );
-      },
-    );
+    test('is read as a status when the sidecar sends a kind this app does not know', () {
+      // The screen reloads on a status and draws nothing from it, so an event
+      // the sidecar grows is harmless rather than a crash.
+      expect(
+        DeckEventDto.fromJson(const {'type': 'elephants', 'progress': 1}),
+        isA<DeckStatusEventDto>().having((e) => e.status, 'status', isNull),
+      );
+    });
 
     test('an idle deck opens its stream with a status of its own', () {
       final event = DeckEventDto.fromJson(const {

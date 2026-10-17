@@ -28,19 +28,16 @@ void main() {
   setUp(() {
     review = FakeReview();
     cubit = ReviewCubit(review);
-    when(
-      () => review.preview(any()),
-    ).thenAnswer((_) async => Right({'good': 259200}));
+    when(() => review.preview(any()))
+        .thenAnswer((_) async => Right({'good': 259200}));
   });
 
   tearDown(() => cubit.close());
 
   test('load fills the queue with what is due', () async {
     when(() => review.due(limit: any(named: 'limit'))).thenAnswer(
-      (_) async => Right((
-        count: 2,
-        entries: [word(1, 'reckless'), word(2, 'bail')],
-      )),
+      (_) async =>
+          Right((count: 2, entries: [word(1, 'reckless'), word(2, 'bail')])),
     );
 
     await cubit.load();
@@ -64,10 +61,8 @@ void main() {
 
   test('a grade moves on and puts the answer away', () async {
     when(() => review.due(limit: any(named: 'limit'))).thenAnswer(
-      (_) async => Right((
-        count: 2,
-        entries: [word(1, 'reckless'), word(2, 'bail')],
-      )),
+      (_) async =>
+          Right((count: 2, entries: [word(1, 'reckless'), word(2, 'bail')])),
     );
     when(() => review.grade(any(), any())).thenAnswer((_) async => Right(unit));
     await cubit.load();

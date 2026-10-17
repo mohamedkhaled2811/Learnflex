@@ -134,7 +134,9 @@ class PlaybackCubit extends Cubit<PlaybackState> {
 
   void setWhisperModel(String size) {
     emit(
-      state.copyWith(preferences: state.preferences.copyWith(whisperModel: size)),
+      state.copyWith(
+        preferences: state.preferences.copyWith(whisperModel: size),
+      ),
     );
     unawaited(_preferences.save(whisperModel: size).then(_reportSave));
   }

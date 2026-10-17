@@ -67,15 +67,15 @@ import 'package:media_kit_video/media_kit_video.dart';
 
 class PlayerScreen extends StatefulWidget {
   const PlayerScreen({
-super.key,
-      required this.request,
-      required this.player,
-      required this.surface,
-      required this.picker,
-      required this.vocabulary,
-      required this.decks,
-      required this.transcriptions,
-    });
+    super.key,
+    required this.request,
+    required this.player,
+    required this.surface,
+    required this.picker,
+    required this.vocabulary,
+    required this.decks,
+    required this.transcriptions,
+  });
 
   /// The file to open, and how the library asked for it to start.
   final PlayerRequest request;
@@ -539,272 +539,275 @@ class _PlayerScreenState extends State<PlayerScreen> {
         if (session != null) onSession(session);
       },
       child: DeckAndTranscription(
-          deck: deck,
-          transcription: transcription,
-          onTranscribed: onTranscribed,
-          onProgress: onTranscriptionProgress,
-          child: Scaffold(
-        body: MouseRegion(
-          onHover: (_) => context.read<ControlsCubit>().wake(),
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: VideoStage(
-                  controller: widget.surface,
-                  rotate: session.session?.rotate ?? 0,
-                  opened: session.path != null,
-                  onPick: pick,
+        deck: deck,
+        transcription: transcription,
+        onTranscribed: onTranscribed,
+        onProgress: onTranscriptionProgress,
+        child: Scaffold(
+          body: MouseRegion(
+            onHover: (_) => context.read<ControlsCubit>().wake(),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: VideoStage(
+                    controller: widget.surface,
+                    rotate: session.session?.rotate ?? 0,
+                    opened: session.path != null,
+                    onPick: pick,
+                  ),
                 ),
-              ),
-              Positioned(
-                top: inset,
-                left: AppSize.layoutInset,
-                right: panel.panelOpen
-                    ? besidePanel
-                    : inset + AppSize.controlButton + AppScale.s14,
-                child: Row(
-                  children: [
-                    GlassPanel(
+                Positioned(
+                  top: inset,
+                  left: AppSize.layoutInset,
+                  right: panel.panelOpen
+                      ? besidePanel
+                      : inset + AppSize.controlButton + AppScale.s14,
+                  child: Row(
+                    children: [
+                      GlassPanel(
+                        radius: AppRadii.control,
+                        child: CtlButton(
+                          label: context.l10n.backToLibrary,
+                          onPressed: backToLibrary,
+                          child: const Icon(AppIcons.back),
+                        ),
+                      ),
+                      const SizedBox(width: AppScale.s8),
+                      GlassPanel(
+                        radius: AppRadii.control,
+                        child: CtlButton(
+                          label: context.l10n.settings,
+                          onPressed: openSettings,
+                          child: const Icon(
+                            AppIcons.tune,
+                            size: AppSize.controlIconSmall,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppScale.s8),
+                      GlassPanel(
+                        radius: AppRadii.control,
+                        child: CtlButton(
+                          label: context.l10n.vocabulary,
+                          onPressed: openVocabulary,
+                          child: const Icon(
+                            AppIcons.bookmarks,
+                            size: AppSize.controlIconSmall,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppScale.s8),
+                      GlassPanel(
+                        radius: AppRadii.control,
+                        child: CtlButton(
+                          label: context.l10n.profileLabel(learner.name),
+                          onPressed: switchProfile,
+                          child: ProfileAvatar(profile: learner),
+                        ),
+                      ),
+                      const SizedBox(width: AppScale.s14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              session.title.isEmpty
+                                  ? context.l10n.noFileOpen
+                                  : session.title,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.semiBold(
+                                size: AppFontSize.s20,
+                                color: ColorManager.white,
+                              ),
+                            ),
+                            if (status.isNotEmpty)
+                              Text(
+                                status,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTextStyles.muted,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (session.resumeOffer case final offered?)
+                  Positioned(
+                    left: AppSize.layoutInset,
+                    top: AppScale.s100,
+                    child: ResumePrompt(
+                      at: offered,
+                      onAnswer: (resume) =>
+                          unawaited(playback.answerResume(resume)),
+                    ),
+                  ),
+                if (session.prewatch && session.path != null)
+                  Positioned.fill(
+                    left: AppSize.layoutInset,
+                    right: besidePanel,
+                    child: Center(
+                      child: SingleChildScrollView(
+                        child: PreWatch(
+                          cues: sub.cues,
+                          onAnswer: answerQuiz,
+                          onStart: startWatching,
+                          onSettings: openSettings,
+                          onRestartAnalysis: () => unawaited(deck?.start()),
+                          onStartTranscription: () =>
+                              unawaited(transcription?.start()),
+                          onCancelTranscription: () =>
+                              unawaited(transcription?.cancel()),
+                          whisperModel: session.preferences.whisperModel,
+                          onWhisperModel: playback.setWhisperModel,
+                        ),
+                      ),
+                    ),
+                  ),
+                if (session.error case final error?
+                    when !session.errorDismissed)
+                  Positioned.fill(
+                    right: besidePanel,
+                    child: Center(
+                      child: PlaybackErrorView(
+                        error: error,
+                        probe: session.probe,
+                        onOpenOther: pick,
+                        onDismiss: playback.dismissError,
+                      ),
+                    ),
+                  ),
+                // Beside the panel, above the control bar: never covered.
+                Positioned(
+                  left: AppSize.layoutInset,
+                  right: besidePanel,
+                  bottom: AppSize.subtitleBottom,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (panel.selected.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: AppScale.s10),
+                          child: GlassPanel(
+                            radius: AppRadii.control,
+                            padding: const EdgeInsets.fromLTRB(
+                              AppScale.s6,
+                              AppScale.s2,
+                              AppScale.s2,
+                              AppScale.s2,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                TextButton.icon(
+                                  onPressed: askAboutSelection,
+                                  icon: const Icon(
+                                    AppIcons.chat,
+                                    size: AppScale.s18,
+                                  ),
+                                  label: Text(context.l10n.askAboutThis),
+                                ),
+                                TextButton.icon(
+                                  onPressed: translateSelection,
+                                  icon: const Icon(
+                                    AppIcons.translate,
+                                    size: AppScale.s18,
+                                  ),
+                                  label: Text(context.l10n.translateSelection),
+                                ),
+                                CtlButton(
+                                  label: context.l10n.clearSelection,
+                                  onPressed: feed.clearSelection,
+                                  child: const Icon(
+                                    AppIcons.close,
+                                    size: AppScale.s18,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      if (!session.prewatch) // the pre-watch panel would sit on top of the lines
+                        SubtitleOverlay(
+                          player: widget.player,
+                          selected: panel.selected.keys.toSet(),
+                          onWord: onWord,
+                        ),
+                    ],
+                  ),
+                ),
+                Positioned(
+                  left: AppSize.layoutInset,
+                  right: besidePanel,
+                  bottom: AppSize.layoutInset,
+                  child: MouseRegion(
+                    onEnter: (_) => context.read<ControlsCubit>().over(true),
+                    onExit: (_) => context.read<ControlsCubit>().over(false),
+                    child: AnimatedOpacity(
+                      opacity: controls.visible ? 1 : 0,
+                      duration: AppMotion.quick,
+                      child: IgnorePointer(
+                        ignoring: !controls.visible,
+                        child: ControlBar(
+                          player: widget.player,
+                          loop: controls.loop,
+                          fullscreen: controls.fullscreen,
+                          onAbLoop: context.read<ControlsCubit>().cycleLoop,
+                          onFrameStep: stepFrame,
+                          onFullscreen: () => unawaited(
+                            context.read<ControlsCubit>().toggleFullscreen(),
+                          ),
+                          sources: sub.sources,
+                          source: sub.source,
+                          onSource: selectSource,
+                          onLoadFile: loadSubtitleFile,
+                          onSpeech:
+                              transcription == null ||
+                                  transcription!.state.running
+                              ? null
+                              : () => unawaited(transcription?.start()),
+                          nativeSource: sub.nativeSource,
+                          onNative: selectNative,
+                          blur: sub.blur,
+                          onBlur: context.read<SubtitlesCubit>().toggleBlur,
+                          onReplay: replayLine,
+                          onReplaySlow: () => replayLine(slow: true),
+                          onTranslateLine: translateLine,
+                          markers: markers,
+                          pauseOnUnknown: session.preferences.pauseOnUnknown,
+                          onPauseOnUnknown: playback.togglePauseOnUnknown,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                if (!panel.panelOpen)
+                  Positioned(
+                    top: inset,
+                    right: inset,
+                    child: GlassPanel(
                       radius: AppRadii.control,
                       child: CtlButton(
-                        label: context.l10n.backToLibrary,
-                        onPressed: backToLibrary,
+                        label: context.l10n.showPanel,
+                        onPressed: feed.togglePanel,
                         child: const Icon(AppIcons.back),
                       ),
                     ),
-                    const SizedBox(width: AppScale.s8),
-                    GlassPanel(
-                      radius: AppRadii.control,
-                      child: CtlButton(
-                        label: context.l10n.settings,
-                        onPressed: openSettings,
-                        child: const Icon(
-                          AppIcons.tune,
-                          size: AppSize.controlIconSmall,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AppScale.s8),
-                    GlassPanel(
-                      radius: AppRadii.control,
-                      child: CtlButton(
-                        label: context.l10n.vocabulary,
-                        onPressed: openVocabulary,
-                        child: const Icon(
-                          AppIcons.bookmarks,
-                          size: AppSize.controlIconSmall,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AppScale.s8),
-                    GlassPanel(
-                      radius: AppRadii.control,
-                      child: CtlButton(
-                        label: context.l10n.profileLabel(learner.name),
-                        onPressed: switchProfile,
-                        child: ProfileAvatar(profile: learner),
-                      ),
-                    ),
-                    const SizedBox(width: AppScale.s14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            session.title.isEmpty
-                                ? context.l10n.noFileOpen
-                                : session.title,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyles.semiBold(
-                              size: AppFontSize.s20,
-                              color: ColorManager.white,
-                            ),
-                          ),
-                          if (status.isNotEmpty)
-                            Text(
-                              status,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTextStyles.muted,
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (session.resumeOffer case final offered?)
-                Positioned(
-                  left: AppSize.layoutInset,
-                  top: AppScale.s100,
-                  child: ResumePrompt(
-                    at: offered,
-                    onAnswer: (resume) =>
-                        unawaited(playback.answerResume(resume)),
                   ),
-                ),
-              if (session.prewatch && session.path != null)
-                Positioned.fill(
-                  left: AppSize.layoutInset,
-                  right: besidePanel,
-                  child: Center(
-                    child: SingleChildScrollView(
-                      child: PreWatch(
-                        cues: sub.cues,
-                        onAnswer: answerQuiz,
-                        onStart: startWatching,
-                        onSettings: openSettings,
-                        onRestartAnalysis: () => unawaited(deck?.start()),
-                        onStartTranscription: () =>
-                            unawaited(transcription?.start()),
-                        onCancelTranscription: () =>
-                            unawaited(transcription?.cancel()),
-                        whisperModel: session.preferences.whisperModel,
-                        onWhisperModel: playback.setWhisperModel,
-                      ),
-                    ),
+                if (panel.panelOpen)
+                  Positioned(
+                    top: inset,
+                    right: inset,
+                    bottom: inset,
+                    width: AppSize.panelWidth,
+                    child: FeedPanel(actions: feedActions, onAsk: askQuestion),
                   ),
-                ),
-              if (session.error case final error? when !session.errorDismissed)
-                Positioned.fill(
-                  right: besidePanel,
-                  child: Center(
-                    child: PlaybackErrorView(
-                      error: error,
-                      probe: session.probe,
-                      onOpenOther: pick,
-                      onDismiss: playback.dismissError,
-                    ),
-                  ),
-                ),
-              // Beside the panel, above the control bar: never covered.
-              Positioned(
-                left: AppSize.layoutInset,
-                right: besidePanel,
-                bottom: AppSize.subtitleBottom,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (panel.selected.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: AppScale.s10),
-                        child: GlassPanel(
-                          radius: AppRadii.control,
-                          padding: const EdgeInsets.fromLTRB(
-                            AppScale.s6,
-                            AppScale.s2,
-                            AppScale.s2,
-                            AppScale.s2,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              TextButton.icon(
-                                onPressed: askAboutSelection,
-                                icon: const Icon(
-                                  AppIcons.chat,
-                                  size: AppScale.s18,
-                                ),
-                                label: Text(context.l10n.askAboutThis),
-                              ),
-                              TextButton.icon(
-                                onPressed: translateSelection,
-                                icon: const Icon(
-                                  AppIcons.translate,
-                                  size: AppScale.s18,
-                                ),
-                                label: Text(context.l10n.translateSelection),
-                              ),
-                              CtlButton(
-                                label: context.l10n.clearSelection,
-                                onPressed: feed.clearSelection,
-                                child: const Icon(
-                                  AppIcons.close,
-                                  size: AppScale.s18,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    if (!session.prewatch) // the pre-watch panel would sit on top of the lines
-                      SubtitleOverlay(
-                        player: widget.player,
-                        selected: panel.selected.keys.toSet(),
-                        onWord: onWord,
-                      ),
-                  ],
-                ),
-              ),
-              Positioned(
-                left: AppSize.layoutInset,
-                right: besidePanel,
-                bottom: AppSize.layoutInset,
-                child: MouseRegion(
-                  onEnter: (_) => context.read<ControlsCubit>().over(true),
-                  onExit: (_) => context.read<ControlsCubit>().over(false),
-                  child: AnimatedOpacity(
-                    opacity: controls.visible ? 1 : 0,
-                    duration: AppMotion.quick,
-                    child: IgnorePointer(
-                      ignoring: !controls.visible,
-                      child: ControlBar(
-                        player: widget.player,
-                        loop: controls.loop,
-                        fullscreen: controls.fullscreen,
-                        onAbLoop: context.read<ControlsCubit>().cycleLoop,
-                        onFrameStep: stepFrame,
-                        onFullscreen: () => unawaited(
-                          context.read<ControlsCubit>().toggleFullscreen(),
-                        ),
-                        sources: sub.sources,
-                        source: sub.source,
-                        onSource: selectSource,
-                        onLoadFile: loadSubtitleFile,
-                        onSpeech: transcription == null || transcription!.state.running
-                            ? null
-                            : () => unawaited(transcription?.start()),
-                        nativeSource: sub.nativeSource,
-                        onNative: selectNative,
-                        blur: sub.blur,
-                        onBlur: context.read<SubtitlesCubit>().toggleBlur,
-                        onReplay: replayLine,
-                        onReplaySlow: () => replayLine(slow: true),
-                        onTranslateLine: translateLine,
-                        markers: markers,
-                        pauseOnUnknown: session.preferences.pauseOnUnknown,
-                        onPauseOnUnknown: playback.togglePauseOnUnknown,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              if (!panel.panelOpen)
-                Positioned(
-                  top: inset,
-                  right: inset,
-                  child: GlassPanel(
-                    radius: AppRadii.control,
-                    child: CtlButton(
-                      label: context.l10n.showPanel,
-                      onPressed: feed.togglePanel,
-                      child: const Icon(AppIcons.back),
-                    ),
-                  ),
-                ),
-              if (panel.panelOpen)
-                Positioned(
-                  top: inset,
-                  right: inset,
-                  bottom: inset,
-                  width: AppSize.panelWidth,
-                  child: FeedPanel(actions: feedActions, onAsk: askQuestion),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
-        ),
     );
   }
 }

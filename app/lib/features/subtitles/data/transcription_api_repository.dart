@@ -24,7 +24,9 @@ class TranscriptionApiRepository implements TranscriptionRepository {
   @override
   Stream<Result<TranscriptionEvent>> events(String mediaId) async* {
     try {
-      await for (final event in _sidecar.events('/transcribe/$mediaId/events')) {
+      await for (final event in _sidecar.events(
+        '/transcribe/$mediaId/events',
+      )) {
         yield Right(TranscribeEventDto.fromJson(event).toDomain());
       }
     } catch (error) {

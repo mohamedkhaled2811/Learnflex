@@ -28,10 +28,7 @@ String subtitleStatusLine(AppLocalizations l10n, SubtitleStatus? status) =>
 
 /// What the speech-recognition offer says it is doing, in the interface's
 /// language. A download has no estimate to give, so it says only what it is.
-String transcriptionLabel(
-  AppLocalizations l10n,
-  TranscriptionState state,
-) {
+String transcriptionLabel(AppLocalizations l10n, TranscriptionState state) {
   if (state.step == TranscriptionStep.download) return l10n.speechDownloading;
   final left = state.secondsLeft;
   final remaining = left == null

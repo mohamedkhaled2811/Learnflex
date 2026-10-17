@@ -20,17 +20,15 @@ void main() {
   });
 
   test('start asks for one film', () async {
-    when(() => sidecar.send(any(), any(), any())).thenAnswer(
-      (_) async => {'status': 'queued'},
-    );
+    when(() => sidecar.send(any(), any(), any()))
+        .thenAnswer((_) async => {'status': 'queued'});
 
     expect(
       await transcriptions.start('m1'),
       const Right(TranscriptionStarted(done: false)),
     );
-    verify(
-      () => sidecar.send('POST', '/transcribe', {'media_id': 'm1'}),
-    ).called(1);
+    verify(() => sidecar.send('POST', '/transcribe', {'media_id': 'm1'}))
+        .called(1);
   });
 
   test('a film recognized before answers with its track', () async {
@@ -61,42 +59,39 @@ void main() {
 
     expect(await transcriptions.events('m1').toList(), [
       const Right<Failure, TranscriptionEvent>(
-        TranscriptionProgress(
-          step: TranscriptionStep.recognize,
-          progress: 0.5,
-        ),
+        TranscriptionProgress(step: TranscriptionStep.recognize, progress: 0.5),
       ),
       // A done with no track of its own is "finished, nothing to load".
       const Right<Failure, TranscriptionEvent>(TranscriptionSucceeded(null)),
     ]);
   });
 
-  test('a stream that breaks is a failure on the stream, not a throw', () async {
-    when(() => sidecar.events(any())).thenAnswer(
-      (_) => Stream<Map<String, dynamic>>.multi((stream) {
-        stream.addError(const SidecarException(503, 'the sidecar went away'));
-        stream.close();
-      }),
-    );
+  test(
+    'a stream that breaks is a failure on the stream, not a throw',
+    () async {
+      when(() => sidecar.events(any())).thenAnswer(
+        (_) => Stream<Map<String, dynamic>>.multi((stream) {
+          stream.addError(const SidecarException(503, 'the sidecar went away'));
+          stream.close();
+        }),
+      );
 
-    expect(await transcriptions.events('m1').toList(), [
-      isA<Left<Failure, TranscriptionEvent>>(),
-    ]);
-  });
+      expect(await transcriptions.events('m1').toList(), [
+        isA<Left<Failure, TranscriptionEvent>>(),
+      ]);
+    },
+  );
 
   test('cancel stops the job and nothing else', () async {
     when(() => sidecar.send(any(), any())).thenAnswer((_) async => {});
 
     expect(await transcriptions.cancel('m1'), const Right(unit));
-    verify(
-      () => sidecar.send('POST', '/transcribe/m1/cancel'),
-    ).called(1);
+    verify(() => sidecar.send('POST', '/transcribe/m1/cancel')).called(1);
   });
 
   test('a sidecar error arrives as a Failure', () async {
-    when(() => sidecar.send(any(), any(), any())).thenThrow(
-      const SidecarException(500, 'Internal Server Error'),
-    );
+    when(() => sidecar.send(any(), any(), any()))
+        .thenThrow(const SidecarException(500, 'Internal Server Error'));
 
     expect(
       await transcriptions.start('m1'),

@@ -216,11 +216,7 @@ class FilterPill extends StatelessWidget {
           ),
           if (menu) ...[
             const SizedBox(width: AppScale.s2),
-            Icon(
-              AppIcons.expand,
-              size: AppScale.s18,
-              color: color,
-            ),
+            Icon(AppIcons.expand, size: AppScale.s18, color: color),
           ],
         ],
       ),

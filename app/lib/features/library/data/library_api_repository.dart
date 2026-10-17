@@ -22,19 +22,21 @@ class LibraryApiRepository implements LibraryRepository {
     final res = await _sidecar.send('GET', uri);
     return res['path'] == null
         ? null
-        : LibraryFolderDto.fromJson(res, thumbnailOf: systemThumbnail).toDomain();
+        : LibraryFolderDto.fromJson(
+            res,
+            thumbnailOf: systemThumbnail,
+          ).toDomain();
   });
 
   @override
-  Future<Result<({ProviderPreset preset, bool remote})>> provider() => attempt(
-    () async {
-      final settings = MediaSettingsDto.fromJson(
-        await _sidecar.send('GET', '/settings'),
-      );
-      return (
-        preset: ProviderPreset.fromWire(settings.preset),
-        remote: settings.remote,
-      );
-    },
-  );
+  Future<Result<({ProviderPreset preset, bool remote})>> provider() =>
+      attempt(() async {
+        final settings = MediaSettingsDto.fromJson(
+          await _sidecar.send('GET', '/settings'),
+        );
+        return (
+          preset: ProviderPreset.fromWire(settings.preset),
+          remote: settings.remote,
+        );
+      });
 }

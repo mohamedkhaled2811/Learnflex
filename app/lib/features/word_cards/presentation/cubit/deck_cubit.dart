@@ -101,9 +101,7 @@ class DeckCubit extends Cubit<DeckState> {
             emit(state.copyWith(progress: progress));
           case DeckCardsSaved(cards: final more):
             final folded = _fold(state.cards, state.answers, more);
-            emit(
-              state.copyWith(cards: folded.cards, answers: folded.answers),
-            );
+            emit(state.copyWith(cards: folded.cards, answers: folded.answers));
             // The counts exist once the words step is saved.
             if (state.comprehension == null) unawaited(_refresh());
           case DeckStatusChanged(error: final error):
@@ -194,8 +192,6 @@ class DeckCubit extends Cubit<DeckState> {
   // Every card in a deck names the line it was found in, so the key is there;
   // the fallback is what keeps a card without one from sorting ahead of all of
   // them rather than ending the sort.
-  merged.sort(
-    (a, b) => (a.firstCueIndex ?? 0).compareTo(b.firstCueIndex ?? 0),
-  );
+  merged.sort((a, b) => (a.firstCueIndex ?? 0).compareTo(b.firstCueIndex ?? 0));
   return (cards: merged, answers: mergedAnswers);
 }

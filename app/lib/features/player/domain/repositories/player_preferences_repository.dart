@@ -8,8 +8,5 @@ abstract interface class PlayerPreferencesRepository {
 
   /// Saves the fields that are given and leaves the rest as they are, so one
   /// toggle does not have to know about the other.
-  Future<Result<Unit>> save({
-    bool? pauseOnUnknown,
-    String? whisperModel,
-  });
+  Future<Result<Unit>> save({bool? pauseOnUnknown, String? whisperModel});
 }

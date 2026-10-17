@@ -44,12 +44,11 @@ class LibraryCubit extends Cubit<LibraryState> {
   /// without either, so a failure is logged and left out.
   Future<void> loadProvider() async {
     final result = await _library.provider();
-    result.fold(
-      (failure) => debugPrint('library provider: $failure'),
-      (provider) {
-        if (!isClosed) emit(state.copyWith(provider: provider));
-      },
-    );
+    result.fold((failure) => debugPrint('library provider: $failure'), (
+      provider,
+    ) {
+      if (!isClosed) emit(state.copyWith(provider: provider));
+    });
   }
 
   void filterBy(LibraryFilter filter) => emit(state.copyWith(filter: filter));

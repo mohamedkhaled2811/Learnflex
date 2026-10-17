@@ -60,7 +60,8 @@ void main() {
     });
 
     test('shifts the clip by the film\'s subtitle offset', () {
-      final entry = VocabEntryDto.fromJson(entryJson(offsetMs: 2000)).toDomain();
+      final entry = VocabEntryDto.fromJson(entryJson(offsetMs: 2000))
+          .toDomain();
 
       expect(entry.offset, const Duration(seconds: 2));
       expect(entry.clipFrom, const Duration(seconds: 24));
@@ -83,9 +84,8 @@ void main() {
     });
 
     test('reads when it was saved out of whole seconds', () {
-      final entry = VocabEntryDto.fromJson(
-        entryJson(createdAt: 1791547200),
-      ).toDomain();
+      final entry = VocabEntryDto.fromJson(entryJson(createdAt: 1791547200))
+          .toDomain();
 
       // Local time, not UTC: this is a date the learner reads, and the sidecar
       // sends the instant.

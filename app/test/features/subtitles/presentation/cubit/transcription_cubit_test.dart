@@ -26,11 +26,12 @@ void main() {
   setUp(() {
     transcriptions = FakeTranscriptions();
     events = StreamController<Result<TranscriptionEvent>>.broadcast();
-    when(() => transcriptions.start(any())).thenAnswer(
-      (_) async => const Right(TranscriptionStarted(done: false)),
-    );
+    when(
+      () => transcriptions.start(any()),
+    ).thenAnswer((_) async => const Right(TranscriptionStarted(done: false)));
     when(() => transcriptions.events(any())).thenAnswer((_) => events.stream);
-    when(() => transcriptions.cancel(any())).thenAnswer((_) async => const Right(unit));
+    when(() => transcriptions.cancel(any()))
+        .thenAnswer((_) async => const Right(unit));
     cubit = TranscriptionCubit(transcriptions, mediaId: 'm1');
   });
 
@@ -52,17 +53,20 @@ void main() {
     verify(() => transcriptions.events('m1')).called(1);
   });
 
-  test('a film recognized before answers with its track and nothing to listen for', () async {
-    when(() => transcriptions.start(any())).thenAnswer(
-      (_) async => Right(TranscriptionStarted(done: true, source: made)),
-    );
+  test(
+    'a film recognized before answers with its track and nothing to listen for',
+    () async {
+      when(() => transcriptions.start(any())).thenAnswer(
+        (_) async => Right(TranscriptionStarted(done: true, source: made)),
+      );
 
-    await cubit.start();
+      await cubit.start();
 
-    expect(cubit.state.running, isFalse);
-    expect(cubit.state.source, made);
-    verifyNever(() => transcriptions.events(any()));
-  });
+      expect(cubit.state.running, isFalse);
+      expect(cubit.state.source, made);
+      verifyNever(() => transcriptions.events(any()));
+    },
+  );
 
   test('progress moves the bar and keeps the estimate', () async {
     await cubit.start();
@@ -88,10 +92,7 @@ void main() {
 
     events.add(
       const Right(
-        TranscriptionProgress(
-          step: TranscriptionStep.download,
-          progress: 0.5,
-        ),
+        TranscriptionProgress(step: TranscriptionStep.download, progress: 0.5),
       ),
     );
     await pumpEventQueue();
@@ -100,15 +101,18 @@ void main() {
     expect(cubit.state.secondsLeft, isNull);
   });
 
-  test('finishing puts the track in the state rather than in a callback', () async {
-    await cubit.start();
+  test(
+    'finishing puts the track in the state rather than in a callback',
+    () async {
+      await cubit.start();
 
-    events.add(Right(TranscriptionSucceeded(made)));
-    await pumpEventQueue();
+      events.add(Right(TranscriptionSucceeded(made)));
+      await pumpEventQueue();
 
-    expect(cubit.state.running, isFalse);
-    expect(cubit.state.source, made);
-  });
+      expect(cubit.state.running, isFalse);
+      expect(cubit.state.source, made);
+    },
+  );
 
   test('a failure stops it and says why', () async {
     await cubit.start();
@@ -152,15 +156,15 @@ void main() {
     verifyNever(() => transcriptions.events(any()));
   });
 
-test('cancel stops the sidecar job only while one is running', () async {
-      await cubit.start();
+  test('cancel stops the sidecar job only while one is running', () async {
+    await cubit.start();
 
-      await cubit.cancel();
-      verify(() => transcriptions.cancel('m1')).called(1);
+    await cubit.cancel();
+    verify(() => transcriptions.cancel('m1')).called(1);
 
-      await cubit.cancel();
-      verifyNever(() => transcriptions.cancel(any()));
-    });
+    await cubit.cancel();
+    verifyNever(() => transcriptions.cancel(any()));
+  });
 
   test('a track already made is not offered again', () async {
     when(() => transcriptions.start(any())).thenAnswer(

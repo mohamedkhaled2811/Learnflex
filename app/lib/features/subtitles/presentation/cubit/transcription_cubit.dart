@@ -56,11 +56,13 @@ class TranscriptionCubit extends Cubit<TranscriptionState> {
 
   void _listen() {
     _events?.cancel();
-    _events = _transcriptions.events(mediaId).listen(
-      _onEvent,
-      onError: (Object error) => _stop('$error'),
-      cancelOnError: true,
-    );
+    _events = _transcriptions
+        .events(mediaId)
+        .listen(
+          _onEvent,
+          onError: (Object error) => _stop('$error'),
+          cancelOnError: true,
+        );
   }
 
   void _onEvent(Result<TranscriptionEvent> event) {

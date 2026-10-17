@@ -41,27 +41,25 @@ void main() {
       expect(media.subtitleSources, isEmpty);
     });
 
-    test('reads where playback stopped and how far the subtitles run ahead', () {
-      final media = MediaOpenDto.fromJson(
-        openJson(lastPositionMs: 61000, subtitleOffsetMs: -300),
-      );
+    test(
+      'reads where playback stopped and how far the subtitles run ahead',
+      () {
+        final media = MediaOpenDto.fromJson(
+          openJson(lastPositionMs: 61000, subtitleOffsetMs: -300),
+        );
 
-      expect(media.lastPosition, const Duration(seconds: 61));
-      // Negative: a fan-made subtitle usually runs behind the audio.
-      expect(media.subtitleOffset, const Duration(milliseconds: -300));
-    });
+        expect(media.lastPosition, const Duration(seconds: 61));
+        // Negative: a fan-made subtitle usually runs behind the audio.
+        expect(media.subtitleOffset, const Duration(milliseconds: -300));
+      },
+    );
 
     test('carries every track the file has, beside it and inside it', () {
       final media = MediaOpenDto.fromJson(
         openJson(
           sources: [
             sourceJson(),
-            sourceJson(
-              kind: 'embedded',
-              locator: '2',
-              lang: null,
-              image: true,
-            ),
+            sourceJson(kind: 'embedded', locator: '2', lang: null, image: true),
           ],
         ),
       );

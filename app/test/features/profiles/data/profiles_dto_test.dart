@@ -48,17 +48,20 @@ void main() {
       expect(snapshot.active?.name, 'Sami');
     });
 
-    test('with no learner yet there is an active id and nothing to go with it', () {
-      // Before a profile is made the sidecar still answers with an id it picked;
-      // nothing above the data layer has to know that there is no profile to find.
-      final snapshot = ProfilesSnapshotDto.fromJson(const {
-        'profiles': <dynamic>[],
-        'active_id': 1,
-      });
+    test(
+      'with no learner yet there is an active id and nothing to go with it',
+      () {
+        // Before a profile is made the sidecar still answers with an id it picked;
+        // nothing above the data layer has to know that there is no profile to find.
+        final snapshot = ProfilesSnapshotDto.fromJson(const {
+          'profiles': <dynamic>[],
+          'active_id': 1,
+        });
 
-      expect(snapshot.profiles, isEmpty);
-      expect(snapshot.active, isNull);
-    });
+        expect(snapshot.profiles, isEmpty);
+        expect(snapshot.active, isNull);
+      },
+    );
   });
 
   test('marking a pasted list known answers how many were new', () {

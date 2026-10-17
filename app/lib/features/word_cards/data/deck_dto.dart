@@ -26,10 +26,8 @@ class DeckStartedDto {
   /// Where the deck is: preparing, quiz, translating, done, failed, cancelled.
   final String status;
 
-  DeckStart toDomain() => DeckStart(
-    deckId: deckId,
-    status: DeckStatus.fromWire(status),
-  );
+  DeckStart toDomain() =>
+      DeckStart(deckId: deckId, status: DeckStatus.fromWire(status));
 }
 
 /// `GET /decks/{id}/cards`: what the pre-watch screen draws in one answer.
@@ -49,8 +47,9 @@ class DeckCardsDto {
         WordCardDto.fromJson(card as Map<String, dynamic>).toDomain(),
     ],
     comprehension: switch (json['comprehension']) {
-      final Map<String, dynamic> comprehension =>
-        ComprehensionDto.fromJson(comprehension),
+      final Map<String, dynamic> comprehension => ComprehensionDto.fromJson(
+        comprehension,
+      ),
       _ => null,
     },
   );
@@ -100,8 +99,7 @@ class ComprehensionDto {
   /// one of the rare words, so it is not counted against the learner.
   final Map<String, int> unknown;
 
-  Comprehension toDomain() =>
-      Comprehension(total: total, rare: unknown);
+  Comprehension toDomain() => Comprehension(total: total, rare: unknown);
 }
 
 /// One `GET /decks/{id}/events` line, which says what kind of thing it is.
@@ -117,19 +115,20 @@ sealed class DeckEventDto {
   /// A kind of event the sidecar has since dropped is read as a status, which is
   /// what it was before there were events of other kinds: the screen reloads and
   /// nothing is drawn from it.
-  factory DeckEventDto.fromJson(Map<String, dynamic> json) => switch (json['type']) {
-    'progress' => DeckProgressEventDto(
-      progress: (json['progress'] as num).toDouble(),
-    ),
-    'cards' => DeckBatchEventDto([
-      for (final card in json['cards'] as List)
-        WordCardDto.fromJson(card as Map<String, dynamic>).toDomain(),
-    ]),
-    _ => DeckStatusEventDto(
-      status: json['status'] as String?,
-      error: json['error'] as String?,
-    ),
-  };
+  factory DeckEventDto.fromJson(Map<String, dynamic> json) =>
+      switch (json['type']) {
+        'progress' => DeckProgressEventDto(
+          progress: (json['progress'] as num).toDouble(),
+        ),
+        'cards' => DeckBatchEventDto([
+          for (final card in json['cards'] as List)
+            WordCardDto.fromJson(card as Map<String, dynamic>).toDomain(),
+        ]),
+        _ => DeckStatusEventDto(
+          status: json['status'] as String?,
+          error: json['error'] as String?,
+        ),
+      };
 
   DeckEvent toDomain();
 }

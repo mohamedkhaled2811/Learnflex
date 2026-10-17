@@ -28,9 +28,8 @@ void main() {
   });
 
   test('a sidecar that will not answer leaves the fallback standing', () async {
-    when(() => languages.load()).thenAnswer(
-      (_) async => const Left(NetworkFailure(message: 'down')),
-    );
+    when(() => languages.load())
+        .thenAnswer((_) async => const Left(NetworkFailure(message: 'down')));
 
     await cubit.load();
 

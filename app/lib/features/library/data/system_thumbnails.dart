@@ -14,9 +14,7 @@ import 'package:learnflex/core/design/assets_manager.dart';
 String? systemThumbnail(String video, {String? cacheHome}) {
   if (!Platform.isLinux) return null;
   final cache = cacheHome ?? ThumbnailPath.cacheHomeIn(Platform.environment);
-  final hash = md5
-      .convert(utf8.encode(Uri.file(video).toString()))
-      .toString();
+  final hash = md5.convert(utf8.encode(Uri.file(video).toString())).toString();
   for (final size in ThumbnailPath.sizes) {
     final file = File(ThumbnailPath.fileIn(cache, size, hash));
     if (file.existsSync()) return file.path;

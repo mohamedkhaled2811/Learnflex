@@ -39,7 +39,8 @@ void main() {
     deck = FakeDeck();
     events = StreamController<Result<DeckEvent>>.broadcast();
     when(() => deck.start(any())).thenAnswer(
-      (_) async => const Right(DeckStart(deckId: 7, status: DeckStatus.preparing)),
+      (_) async =>
+          const Right(DeckStart(deckId: 7, status: DeckStatus.preparing)),
     );
     when(() => deck.snapshot(any())).thenAnswer(
       (_) async => const Right(
@@ -47,9 +48,11 @@ void main() {
       ),
     );
     when(() => deck.events(any())).thenAnswer((_) => events.stream);
-    when(() => deck.translate(any())).thenAnswer((_) async => const Right(unit));
+    when(() => deck.translate(any()))
+        .thenAnswer((_) async => const Right(unit));
     when(() => deck.cancel(any())).thenAnswer((_) async => const Right(unit));
-    when(() => deck.answer(any(), any())).thenAnswer((_) async => const Right(unit));
+    when(() => deck.answer(any(), any()))
+        .thenAnswer((_) async => const Right(unit));
     cubit = DeckCubit(deck, sourceId: 3);
   });
 
@@ -103,9 +106,7 @@ void main() {
     test('adds the cards and re-reads for the counts', () async {
       await cubit.start();
 
-      events.add(
-        Right(DeckCardsSaved([card(1, 'reckless', line: 12)])),
-      );
+      events.add(Right(DeckCardsSaved([card(1, 'reckless', line: 12)])));
       await pumpEventQueue();
 
       expect(cubit.state.cards, hasLength(1));
@@ -113,54 +114,67 @@ void main() {
       verify(() => deck.snapshot(7)).called(2);
     });
 
-    test('folds the new cards in and keeps them in the deck\'s order', () async {
-      await cubit.start();
+    test(
+      'folds the new cards in and keeps them in the deck\'s order',
+      () async {
+        await cubit.start();
 
-      events.add(
-        Right(
-          DeckCardsSaved([
-            card(2, 'serendipity', line: 30),
-            card(1, 'reckless', line: 12),
-          ]),
-        ),
-      );
-      await pumpEventQueue();
+        events.add(
+          Right(
+            DeckCardsSaved([
+              card(2, 'serendipity', line: 30),
+              card(1, 'reckless', line: 12),
+            ]),
+          ),
+        );
+        await pumpEventQueue();
 
-      expect(
-        cubit.state.cards.map((c) => c.lemma),
-        ['reckless', 'serendipity'],
-      );
-    });
+        expect(cubit.state.cards.map((c) => c.lemma), [
+          'reckless',
+          'serendipity',
+        ]);
+      },
+    );
 
-    test('a translated copy replaces the untranslated one it follows', () async {
-      await cubit.start();
-      events.add(
-        Right(DeckCardsSaved([card(1, 'reckless', line: 12, translated: false)])),
-      );
-      await pumpEventQueue();
-      events.add(
-        Right(DeckCardsSaved([card(1, 'reckless', line: 12)])),
-      );
-      await pumpEventQueue();
+    test(
+      'a translated copy replaces the untranslated one it follows',
+      () async {
+        await cubit.start();
+        events.add(
+          Right(
+            DeckCardsSaved([card(1, 'reckless', line: 12, translated: false)]),
+          ),
+        );
+        await pumpEventQueue();
+        events.add(Right(DeckCardsSaved([card(1, 'reckless', line: 12)])));
+        await pumpEventQueue();
 
-      expect(cubit.state.cards, hasLength(1));
-      expect(cubit.state.cards.single.translated, isTrue);
-    });
+        expect(cubit.state.cards, hasLength(1));
+        expect(cubit.state.cards.single.translated, isTrue);
+      },
+    );
 
-    test('an answer already given is not overwritten by a stale card', () async {
-      await cubit.start();
-      events.add(Right(DeckCardsSaved([card(1, 'reckless', line: 12)])));
-      await pumpEventQueue();
-      await cubit.answer('reckless', WordStatus.known);
+    test(
+      'an answer already given is not overwritten by a stale card',
+      () async {
+        await cubit.start();
+        events.add(Right(DeckCardsSaved([card(1, 'reckless', line: 12)])));
+        await pumpEventQueue();
+        await cubit.answer('reckless', WordStatus.known);
 
-      // The card comes back still carrying what it had before the answer.
-      events.add(
-        Right(DeckCardsSaved([card(1, 'reckless', line: 12, status: WordStatus.unknown)])),
-      );
-      await pumpEventQueue();
+        // The card comes back still carrying what it had before the answer.
+        events.add(
+          Right(
+            DeckCardsSaved([
+              card(1, 'reckless', line: 12, status: WordStatus.unknown),
+            ]),
+          ),
+        );
+        await pumpEventQueue();
 
-      expect(cubit.state.isKnown('reckless'), isTrue);
-    });
+        expect(cubit.state.isKnown('reckless'), isTrue);
+      },
+    );
   });
 
   group('progress', () {
@@ -277,9 +291,8 @@ void main() {
     test('leaves a finished deck alone', () async {
       await cubit.start();
       when(() => deck.snapshot(any())).thenAnswer(
-        (_) async => const Right(
-          DeckSnapshot(status: DeckStatus.done, progress: 1),
-        ),
+        (_) async =>
+            const Right(DeckSnapshot(status: DeckStatus.done, progress: 1)),
       );
       await cubit.translate();
 
@@ -296,21 +309,24 @@ void main() {
       expect(cubit.state.comprehensionEstimate, isNull);
     });
 
-    test('counts a rare word against the learner until they say otherwise', () async {
-      when(() => deck.snapshot(any())).thenAnswer(
-        (_) async => const Right(
-          DeckSnapshot(
-            status: DeckStatus.quiz,
-            progress: 1,
-            comprehension: Comprehension(total: 100, rare: {'reckless': 30}),
+    test(
+      'counts a rare word against the learner until they say otherwise',
+      () async {
+        when(() => deck.snapshot(any())).thenAnswer(
+          (_) async => const Right(
+            DeckSnapshot(
+              status: DeckStatus.quiz,
+              progress: 1,
+              comprehension: Comprehension(total: 100, rare: {'reckless': 30}),
+            ),
           ),
-        ),
-      );
+        );
 
-      await cubit.start();
+        await cubit.start();
 
-      expect(cubit.state.comprehensionEstimate, 0.7);
-    });
+        expect(cubit.state.comprehensionEstimate, 0.7);
+      },
+    );
 
     test('a word the learner knows is counted for them', () async {
       when(() => deck.snapshot(any())).thenAnswer(

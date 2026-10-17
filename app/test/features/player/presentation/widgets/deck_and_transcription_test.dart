@@ -51,9 +51,9 @@ void main() {
     events = StreamController<Result<TranscriptionEvent>>.broadcast();
     transcribed.clear();
     progress.clear();
-    when(() => transcriptions.start(any())).thenAnswer(
-      (_) async => const Right(TranscriptionStarted(done: false)),
-    );
+    when(
+      () => transcriptions.start(any()),
+    ).thenAnswer((_) async => const Right(TranscriptionStarted(done: false)));
     when(() => transcriptions.events(any())).thenAnswer((_) => events.stream);
     deck = DeckCubit(decks, sourceId: 1);
     transcription = TranscriptionCubit(transcriptions, mediaId: 'm1');

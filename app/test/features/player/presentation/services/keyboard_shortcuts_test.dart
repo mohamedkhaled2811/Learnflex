@@ -43,7 +43,12 @@ const english = SubtitleSource(
 
 final oneLine = [
   Cue(0, Duration.zero, const Duration(milliseconds: 900), 'line 0'),
-  Cue(1, const Duration(seconds: 1), const Duration(milliseconds: 1900), 'line 1'),
+  Cue(
+    1,
+    const Duration(seconds: 1),
+    const Duration(milliseconds: 1900),
+    'line 1',
+  ),
 ];
 
 void main() {
@@ -82,9 +87,8 @@ void main() {
     quizOpen = true;
     translated = 0;
 
-    when(
-      () => media.open(any()),
-    ).thenAnswer((_) async => const Right(MediaSession(mediaId: 'm1')));
+    when(() => media.open(any()))
+        .thenAnswer((_) async => const Right(MediaSession(mediaId: 'm1')));
     when(
       () => media.savePosition(
         any(),
@@ -92,9 +96,8 @@ void main() {
         finished: any(named: 'finished'),
       ),
     ).thenAnswer((_) async => const Right(unit));
-    when(
-      () => preferences.load(),
-    ).thenAnswer((_) async => const Right(PlayerPreferences()));
+    when(() => preferences.load())
+        .thenAnswer((_) async => const Right(PlayerPreferences()));
     when(
       () => preferences.save(
         pauseOnUnknown: any(named: 'pauseOnUnknown'),
@@ -106,9 +109,7 @@ void main() {
         mediaId: any(named: 'mediaId'),
         source: any(named: 'source'),
       ),
-    ).thenAnswer(
-      (_) async => Right(LoadedCues(sourceId: 7, cues: oneLine)),
-    );
+    ).thenAnswer((_) async => Right(LoadedCues(sourceId: 7, cues: oneLine)));
     when(
       () => subtitleRepo.saveOffset(
         mediaId: any(named: 'mediaId'),

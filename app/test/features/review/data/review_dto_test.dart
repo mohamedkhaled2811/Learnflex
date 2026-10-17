@@ -64,15 +64,18 @@ void main() {
       expect(preview.intervals, {'good': 259200});
     });
 
-    test('a count the sidecar did not send as a number fails, and is not dropped', () {
-      // Before the DTO this value was skipped, and the button was drawn with
-      // the keyboard shortcut instead of an interval — the learner is told a
-      // card is due in four weeks and is shown nothing about it.
-      expect(
-        () => ReviewPreviewDto.fromJson(const {'easy': 'four weeks'}),
-        throwsA(isA<TypeError>()),
-      );
-    });
+    test(
+      'a count the sidecar did not send as a number fails, and is not dropped',
+      () {
+        // Before the DTO this value was skipped, and the button was drawn with
+        // the keyboard shortcut instead of an interval — the learner is told a
+        // card is due in four weeks and is shown nothing about it.
+        expect(
+          () => ReviewPreviewDto.fromJson(const {'easy': 'four weeks'}),
+          throwsA(isA<TypeError>()),
+        );
+      },
+    );
 
     test('an empty answer is an empty set of intervals, not a failure', () {
       final preview = ReviewPreviewDto.fromJson(const {});

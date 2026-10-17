@@ -22,9 +22,7 @@ void main() {
   });
 
   test('one just started answers without a track, and the caller listens', () {
-    final started = TranscribeStartedDto.fromJson(const {
-      'status': 'queued',
-    });
+    final started = TranscribeStartedDto.fromJson(const {'status': 'queued'});
 
     expect(started.toDomain().done, isFalse);
     expect(started.source, isNull);

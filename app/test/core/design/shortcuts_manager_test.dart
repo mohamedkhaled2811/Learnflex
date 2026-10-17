@@ -124,7 +124,8 @@ void main() {
     expect(
       _playerKeys.toSet(),
       hasLength(_playerKeys.length),
-      reason: 'two of the player keys above are the same key, so one of the '
+      reason:
+          'two of the player keys above are the same key, so one of the '
           'actions it runs can never be reached',
     );
   });
@@ -143,7 +144,8 @@ void main() {
     expect(
       offenders,
       isEmpty,
-      reason: 'these bind a key by hand instead of through the manager:\n'
+      reason:
+          'these bind a key by hand instead of through the manager:\n'
           '${offenders.join('\n')}',
     );
   });

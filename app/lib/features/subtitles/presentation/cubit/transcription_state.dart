@@ -53,5 +53,12 @@ class TranscriptionState extends Equatable {
   );
 
   @override
-  List<Object?> get props => [running, step, progress, secondsLeft, error, source];
+  List<Object?> get props => [
+    running,
+    step,
+    progress,
+    secondsLeft,
+    error,
+    source,
+  ];
 }

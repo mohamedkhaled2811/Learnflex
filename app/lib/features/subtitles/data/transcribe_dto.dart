@@ -17,8 +17,9 @@ class TranscribeStartedDto {
       TranscribeStartedDto(
         status: json['status'] as String,
         source: switch (json['source']) {
-          final Map<String, dynamic> source =>
-            SubtitleSourceDto.fromJson(source).toDomain(),
+          final Map<String, dynamic> source => SubtitleSourceDto.fromJson(
+            source,
+          ).toDomain(),
           _ => null,
         },
       );
@@ -48,13 +49,12 @@ sealed class TranscribeEventDto {
           secondsLeft: json['seconds_left'] as int?,
         ),
         _ => switch (json['status']) {
-          'done' => TranscribeDoneEventDto(
-            switch (json['source']) {
-              final Map<String, dynamic> source =>
-                SubtitleSourceDto.fromJson(source).toDomain(),
-              _ => null,
-            },
-          ),
+          'done' => TranscribeDoneEventDto(switch (json['source']) {
+            final Map<String, dynamic> source => SubtitleSourceDto.fromJson(
+              source,
+            ).toDomain(),
+            _ => null,
+          }),
           'failed' => TranscribeFailedEventDto(json['error'] as String?),
           // Cancelled, or idle for this file: nothing was running either way.
           _ => const TranscribeStoppedEventDto(),

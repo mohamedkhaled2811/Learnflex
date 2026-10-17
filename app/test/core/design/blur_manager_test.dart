@@ -47,7 +47,8 @@ void main() {
     expect(
       offenders,
       isEmpty,
-      reason: 'these build a blur by hand instead of through the manager:\n'
+      reason:
+          'these build a blur by hand instead of through the manager:\n'
           '${offenders.join('\n')}',
     );
   });

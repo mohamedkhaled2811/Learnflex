@@ -42,6 +42,9 @@ void main() {
       ChatEventDto.fromJson(const {'error': 'no'}),
       isA<ChatFailureEventDto>().having((e) => e.message, 'message', 'no'),
     );
-    expect(ChatEventDto.fromJson(const {'done': true}), isA<ChatEndedEventDto>());
+    expect(
+      ChatEventDto.fromJson(const {'done': true}),
+      isA<ChatEndedEventDto>(),
+    );
   });
 }

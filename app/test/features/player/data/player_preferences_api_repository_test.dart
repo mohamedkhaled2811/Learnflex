@@ -32,37 +32,36 @@ void main() {
     expect(loaded.whisperModel, 'medium');
   });
 
-  test('a store that will not answer is a failure of the kind it was', () async {
-    when(
-      () => sidecar.send('GET', '/settings'),
-    ).thenThrow(const SidecarException(503, 'the sidecar is not ready'));
+  test(
+    'a store that will not answer is a failure of the kind it was',
+    () async {
+      when(() => sidecar.send('GET', '/settings'))
+          .thenThrow(const SidecarException(503, 'the sidecar is not ready'));
 
-    final result = await preferences.load();
+      final result = await preferences.load();
 
-    expect(
-      result,
-      const Left<Failure, PlayerPreferences>(
-        ServerFailure(status: 503, message: 'the sidecar is not ready'),
-      ),
-    );
-  });
+      expect(
+        result,
+        const Left<Failure, PlayerPreferences>(
+          ServerFailure(status: 503, message: 'the sidecar is not ready'),
+        ),
+      );
+    },
+  );
 
   test('a save sends only the field it was given', () async {
-    when(
-      () => sidecar.send(any(), any(), any()),
-    ).thenAnswer((_) async => <String, dynamic>{});
+    when(() => sidecar.send(any(), any(), any()))
+        .thenAnswer((_) async => <String, dynamic>{});
 
     await preferences.save(pauseOnUnknown: true);
 
-    verify(
-      () => sidecar.send('PUT', '/settings', {'pause_on_unknown': true}),
-    ).called(1);
+    verify(() => sidecar.send('PUT', '/settings', {'pause_on_unknown': true}))
+        .called(1);
   });
 
   test('the model size travels on its own, under its own key', () async {
-    when(
-      () => sidecar.send(any(), any(), any()),
-    ).thenAnswer((_) async => <String, dynamic>{});
+    when(() => sidecar.send(any(), any(), any()))
+        .thenAnswer((_) async => <String, dynamic>{});
 
     await preferences.save(whisperModel: 'large-v3');
 

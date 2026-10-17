@@ -26,7 +26,10 @@ abstract interface class VocabularyRepository {
   });
 
   /// Sets one word's status, by lemma, for the active learner.
-  Future<Result<Unit>> setStatus({required String lemma, required String status});
+  Future<Result<Unit>> setStatus({
+    required String lemma,
+    required String status,
+  });
 
   /// Replaces an entry's note and answers the stored entry.
   Future<Result<VocabEntry>> saveNotes(int id, String notes);

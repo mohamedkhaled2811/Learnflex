@@ -42,22 +42,31 @@ void main() {
     expect(theme.canvasColor, ColorManager.menuSurface);
   });
 
-  test('the theme keeps out of the dialogs, because AlertDialog shares the field', () {
-    expect(
-      cinemaGlassTheme().dialogTheme.backgroundColor,
-      isNull,
-      reason: 'Dialog and AlertDialog share dialogTheme.backgroundColor, and this app needs '
-          'them to differ — the Dialogs are a transparent wrapper, the AlertDialogs are not. '
-          'Set the colour on the Dialog call sites instead.',
-    );
-  });
+  test(
+    'the theme keeps out of the dialogs, because AlertDialog shares the field',
+    () {
+      expect(
+        cinemaGlassTheme().dialogTheme.backgroundColor,
+        isNull,
+        reason:
+            'Dialog and AlertDialog share dialogTheme.backgroundColor, and this app needs '
+            'them to differ — the Dialogs are a transparent wrapper, the AlertDialogs are not. '
+            'Set the colour on the Dialog call sites instead.',
+      );
+    },
+  );
 
-  testWidgets('an alert dialog keeps the surface it renders today', (tester) async {
+  testWidgets('an alert dialog keeps the surface it renders today', (
+    tester,
+  ) async {
     final theme = cinemaGlassTheme();
     await tester.pumpWidget(
       MaterialApp(
         theme: theme,
-        home: AlertDialog(title: const Text('title'), content: const Text('body')),
+        home: AlertDialog(
+          title: const Text('title'),
+          content: const Text('body'),
+        ),
       ),
     );
     await tester.pump();
@@ -65,14 +74,20 @@ void main() {
 
     final surface = tester
         .widget<Material>(
-          find.descendant(of: find.byType(Dialog), matching: find.byType(Material)).first,
+          find
+              .descendant(
+                of: find.byType(Dialog),
+                matching: find.byType(Material),
+              )
+              .first,
         )
         .color;
 
     expect(
       surface,
       theme.colorScheme.surfaceContainerHigh,
-      reason: 'this is what the notes, known-words and export dialogs draw today. A global '
+      reason:
+          'this is what the notes, known-words and export dialogs draw today. A global '
           'dialogTheme would leave them with nothing behind the glass.',
     );
   });

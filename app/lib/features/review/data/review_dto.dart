@@ -40,8 +40,7 @@ class ReviewPreviewDto {
   factory ReviewPreviewDto.fromJson(Map<String, dynamic> json) =>
       ReviewPreviewDto(
         intervals: {
-          for (final MapEntry(:key, :value) in json.entries)
-            key: value as int,
+          for (final MapEntry(:key, :value) in json.entries) key: value as int,
         },
       );
 

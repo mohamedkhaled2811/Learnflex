@@ -53,7 +53,9 @@ final _wireRead = RegExp(
 void main() {
   test('core imports no feature, except the composition root', () {
     final offenders = <String>[];
-    final files = Directory('lib/core').listSync(recursive: true).whereType<File>();
+    final files = Directory('lib/core')
+        .listSync(recursive: true)
+        .whereType<File>();
     for (final file in files) {
       if (!file.path.endsWith('.dart') || _isCompositionRoot(file.path)) {
         continue;
@@ -67,7 +69,8 @@ void main() {
     expect(
       offenders,
       isEmpty,
-      reason: 'core is the layer features build on; these reach back up:\n'
+      reason:
+          'core is the layer features build on; these reach back up:\n'
           '${offenders.join('\n')}',
     );
   });
@@ -79,7 +82,8 @@ void main() {
     expect(
       _featureImport.hasMatch(root),
       isTrue,
-      reason: 'core/di/injection.dart no longer imports a feature, so the '
+      reason:
+          'core/di/injection.dart no longer imports a feature, so the '
           'exception above is stale',
     );
   });
@@ -100,7 +104,8 @@ void main() {
     expect(
       offenders,
       isEmpty,
-      reason: 'a wire shape belongs in a DTO under data/; these parse or pass '
+      reason:
+          'a wire shape belongs in a DTO under data/; these parse or pass '
           'one in domain:\n${offenders.join('\n')}',
     );
   });
@@ -119,7 +124,8 @@ void main() {
             _wireRead.hasMatch(file.readAsStringSync()),
       ),
       isTrue,
-      reason: 'no file under lib/features/data/ reads the wire, so the DTO '
+      reason:
+          'no file under lib/features/data/ reads the wire, so the DTO '
           'convention the guard above holds has no home',
     );
   });

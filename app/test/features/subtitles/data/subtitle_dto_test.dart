@@ -30,7 +30,8 @@ void main() {
 
     test('are none at all when the source has none yet', () {
       expect(
-        LoadedCuesDto.fromJson(const {'source_id': 9, 'cues': <dynamic>[]}).cues,
+        LoadedCuesDto.fromJson(const {'source_id': 9, 'cues': <dynamic>[]})
+            .cues,
         isEmpty,
       );
     });

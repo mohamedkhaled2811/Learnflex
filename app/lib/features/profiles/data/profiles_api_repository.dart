@@ -11,14 +11,13 @@ class ProfilesApiRepository implements ProfilesRepository {
   final SidecarClient _sidecar;
 
   @override
-  Future<Result<({List<Profile> all, int activeId})>> load() => attempt(
-    () async {
-      final snapshot = ProfilesSnapshotDto.fromJson(
-        await _sidecar.send('GET', '/profiles'),
-      );
-      return (all: snapshot.profiles, activeId: snapshot.activeId);
-    },
-  );
+  Future<Result<({List<Profile> all, int activeId})>> load() =>
+      attempt(() async {
+        final snapshot = ProfilesSnapshotDto.fromJson(
+          await _sidecar.send('GET', '/profiles'),
+        );
+        return (all: snapshot.profiles, activeId: snapshot.activeId);
+      });
 
   @override
   Future<Result<Unit>> activate(int id) => attempt(() async {

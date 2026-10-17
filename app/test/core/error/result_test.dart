@@ -36,19 +36,22 @@ void main() {
     );
   });
 
-  test('a socket that refused is a NetworkFailure, not an unexpected one', () async {
-    final result = await attempt<void>(() async {
-      throw const SocketException('connection refused');
-    });
+  test(
+    'a socket that refused is a NetworkFailure, not an unexpected one',
+    () async {
+      final result = await attempt<void>(() async {
+        throw const SocketException('connection refused');
+      });
 
-    expect(result.isLeft(), isTrue);
-    expect(
-      result.fold((failure) => failure, (_) => null),
-      isA<NetworkFailure>().having(
-        (f) => f.message,
-        'message',
-        'connection refused',
-      ),
-    );
-  });
+      expect(result.isLeft(), isTrue);
+      expect(
+        result.fold((failure) => failure, (_) => null),
+        isA<NetworkFailure>().having(
+          (f) => f.message,
+          'message',
+          'connection refused',
+        ),
+      );
+    },
+  );
 }

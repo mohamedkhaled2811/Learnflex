@@ -85,20 +85,23 @@ void main() {
     verifyNever(() => player.play());
   });
 
-  test('slow replays at three quarters and puts the rate back at the line end', () async {
-    replay.call(
-      cues: lines(),
-      position: const Duration(milliseconds: 1500),
-      offset: Duration.zero,
-      slow: true,
-    );
-    expect(rates, [ReplayLine.slowRate]);
+  test(
+    'slow replays at three quarters and puts the rate back at the line end',
+    () async {
+      replay.call(
+        cues: lines(),
+        position: const Duration(milliseconds: 1500),
+        offset: Duration.zero,
+        slow: true,
+      );
+      expect(rates, [ReplayLine.slowRate]);
 
-    ticks.add(const Duration(milliseconds: 2100)); // past line 1's end
-    await pumpEventQueue();
+      ticks.add(const Duration(milliseconds: 2100)); // past line 1's end
+      await pumpEventQueue();
 
-    expect(rates, [ReplayLine.slowRate, 1.0]);
-  });
+      expect(rates, [ReplayLine.slowRate, 1.0]);
+    },
+  );
 
   test('slow pressed while already slow comes back to normal speed', () async {
     snapshot = const PlaybackSnapshot(rate: ReplayLine.slowRate);
