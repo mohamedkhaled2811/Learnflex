@@ -12,6 +12,8 @@ SORTS = {
     "oldest": (V.created_at, V.id),
     "az": (func.lower(V.term),),
     "due": (V.due_at.asc().nulls_first(), V.id),  # never reviewed counts as due now
+    # one film's words together, in the film's order; the film with the most overdue word first
+    "review": (func.min(func.coalesce(V.due_at, 0)).over(partition_by=V.media_id), V.media_id, V.start_ms, V.id),
 }
 
 
