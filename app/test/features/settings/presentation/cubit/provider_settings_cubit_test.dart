@@ -93,6 +93,23 @@ void main() {
     });
   });
 
+  group('the state', () {
+    test(
+      'says whether the base URL is on another machine, and names it',
+      () async {
+        await cubit.open();
+
+        expect(cubit.state.remote, isFalse);
+        expect(cubit.state.remoteHost, 'localhost');
+
+        cubit.baseUrlChanged('https://api.openai.com/v1');
+
+        expect(cubit.state.remote, isTrue);
+        expect(cubit.state.remoteHost, 'api.openai.com');
+      },
+    );
+  });
+
   group('selectPreset', () {
     test('a preset with an address fills the base URL in', () async {
       await cubit.open();

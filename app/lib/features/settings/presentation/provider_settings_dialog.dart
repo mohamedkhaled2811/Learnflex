@@ -8,12 +8,12 @@ import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/di/injection.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/widgets/glass.dart';
-import 'package:learnflex/features/settings/domain/entities/provider_settings.dart';
 import 'package:learnflex/features/settings/domain/usecases/load_provider_settings.dart';
 import 'package:learnflex/features/settings/domain/usecases/save_provider_settings.dart';
 import 'package:learnflex/features/settings/domain/usecases/test_connection.dart';
 import 'package:learnflex/features/settings/presentation/cubit/provider_settings_cubit.dart';
 import 'package:learnflex/features/settings/presentation/cubit/provider_settings_state.dart';
+import 'package:learnflex/features/settings/presentation/services/clipboard.dart';
 import 'package:learnflex/features/settings/presentation/settings_labels.dart';
 import 'package:learnflex/features/settings/presentation/widgets/connection_hint.dart';
 import 'package:learnflex/features/settings/presentation/widgets/interface_language_picker.dart';
@@ -62,7 +62,6 @@ class _ProviderSettingsDialogState extends State<ProviderSettingsDialog> {
     listener: (context, state) => _follow(state),
     builder: (context, state) {
       final cubit = context.read<ProviderSettingsCubit>();
-      final remote = isRemoteBaseUrl(state.baseUrl);
       final status = providerTestStatusLine(context.l10n, state.status);
       return ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: AppSize.dialogMaxWidth),
@@ -105,7 +104,7 @@ class _ProviderSettingsDialogState extends State<ProviderSettingsDialog> {
                     labelText: context.l10n.apiKey,
                     hintText: state.apiKeySet
                         ? context.l10n.savedInKeychain
-                        : (remote ? '' : context.l10n.notNeededLocally),
+                        : (state.remote ? '' : context.l10n.notNeededLocally),
                   ),
                   onChanged: cubit.apiKeyChanged,
                 ),
@@ -123,9 +122,9 @@ class _ProviderSettingsDialogState extends State<ProviderSettingsDialog> {
                   emptyLabel: context.l10n.sameAsAnalysis,
                   onChanged: cubit.chatModelChanged,
                 ),
-                if (remote) ...[
+                if (state.remote) ...[
                   const SizedBox(height: AppScale.s16),
-                  RemoteProviderNotice(host: hostOf(state.baseUrl)),
+                  RemoteProviderNotice(host: state.remoteHost),
                 ],
                 if (status.isNotEmpty) ...[
                   const SizedBox(height: AppScale.s16),
@@ -137,7 +136,10 @@ class _ProviderSettingsDialogState extends State<ProviderSettingsDialog> {
                   ),
                 ],
                 if (state.hint case final String hint)
-                  ConnectionHint(hint: hint),
+                  ConnectionHint(
+                    hint: hint,
+                    onCopy: () => copyToClipboard(hint),
+                  ),
                 const SizedBox(height: AppScale.s20),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,

@@ -75,6 +75,14 @@ class ProviderSettingsState extends Equatable {
   /// Empty when questions are answered with the analysis model.
   final String chatModel;
 
+  /// Whether the base URL points at another machine, which is what the notice
+  /// about subtitle text and questions leaving this computer is drawn from.
+  bool get remote => isRemoteBaseUrl(baseUrl);
+
+  /// The host the base URL names, shown in that notice. Empty when it names
+  /// none.
+  String get remoteHost => hostOf(baseUrl);
+
   /// The models the last test listed. Kept while a new one runs, so the
   /// pickers do not empty themselves under the reader's hands.
   final List<String> models;
