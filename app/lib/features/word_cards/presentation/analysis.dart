@@ -1,10 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:learnflex/core/sidecar/sidecar_client.dart';
 import 'package:learnflex/features/word_cards/data/deck_dto.dart';
 import 'package:learnflex/features/word_cards/domain/entities/word_card.dart';
-
-import 'core/sidecar/sidecar_client.dart';
 
 /// One subtitle source's pre-watch analysis: cards as the sidecar saves them, its progress,
 /// and the learner's word status. Starting it prepares the quiz (words and expressions, not
@@ -135,7 +134,9 @@ class Analysis extends ChangeNotifier {
     // Every card in a deck names the line it was found in, so the key is there;
     // the fallback is what keeps a card without one from sorting ahead of all
     // of them rather than ending the sort.
-    cards.sort((a, b) => (a.firstCueIndex ?? 0).compareTo(b.firstCueIndex ?? 0));
+    cards.sort(
+      (a, b) => (a.firstCueIndex ?? 0).compareTo(b.firstCueIndex ?? 0),
+    );
   }
 
   void _onEvent(Map<String, dynamic> event) {

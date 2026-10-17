@@ -1,11 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:learnflex/core/sidecar/sidecar_client.dart';
+import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/features/subtitles/data/transcribe_dto.dart';
 import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dart';
-
-import 'core/sidecar/sidecar_client.dart';
-import 'core/strings/l10n.dart';
 
 /// Speech-recognition subtitles for one file: started on request, with progress, time left and
 /// cancel. [onDone] gets the new subtitle source to load.

@@ -41,6 +41,7 @@ import 'package:learnflex/features/player/presentation/cubit/playback_state.dart
 import 'package:learnflex/features/player/presentation/services/keyboard_shortcuts.dart';
 import 'package:learnflex/features/player/presentation/widgets/control_bar.dart';
 import 'package:learnflex/features/player/presentation/widgets/playback_error_view.dart';
+import 'package:learnflex/features/player/presentation/widgets/pre_watch.dart';
 import 'package:learnflex/features/player/presentation/widgets/resume_prompt.dart';
 import 'package:learnflex/features/player/presentation/widgets/video_stage.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
@@ -52,15 +53,13 @@ import 'package:learnflex/features/subtitles/domain/entities/loaded_cues.dart';
 import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dart';
 import 'package:learnflex/features/subtitles/domain/entities/word_ref.dart';
 import 'package:learnflex/features/subtitles/presentation/cubit/subtitles_cubit.dart';
+import 'package:learnflex/features/subtitles/presentation/speech.dart';
 import 'package:learnflex/features/subtitles/presentation/subtitle_labels.dart';
 import 'package:learnflex/features/subtitles/presentation/widgets/subtitle_overlay.dart';
 import 'package:learnflex/features/vocabulary/domain/repositories/vocabulary_repository.dart';
 import 'package:learnflex/features/word_cards/domain/entities/word_card.dart';
+import 'package:learnflex/features/word_cards/presentation/analysis.dart';
 import 'package:media_kit_video/media_kit_video.dart';
-
-import 'analysis.dart';
-import 'prewatch.dart';
-import 'speech.dart';
 
 class PlayerScreen extends StatefulWidget {
   const PlayerScreen({
@@ -174,9 +173,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void onSession(MediaSession session) {
     final learner = context.read<ProfilesCubit>().state.active;
     setState(() {
-      speech =
-          Speech(widget.sidecar, session.mediaId, context.l10n, onSpeechDone)
-            ..addListener(onSpeechProgress);
+      speech = Speech(
+        widget.sidecar,
+        session.mediaId,
+        context.l10n,
+        onSpeechDone,
+      )..addListener(onSpeechProgress);
     });
     unawaited(
       followAnalysis(
@@ -262,7 +264,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     // A line with a word the learner does not know is worth stopping on, even
     // when every one of them has been posted already.
     if (here.isEmpty) return;
-    if (playback.state.preferences.pauseOnUnknown && widget.player.now.playing) {
+    if (playback.state.preferences.pauseOnUnknown &&
+        widget.player.now.playing) {
       unawaited(widget.player.pause());
     }
     feed.reachLine(cue, here, sourceId: sub.state.sourceId);
@@ -450,8 +453,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   /// A card's own "Ask more": the same, for its term in its own line.
-  void askAboutCard(CardEntry entry) =>
-      askAbout(entry.card?.term ?? entry.word, entry.cue.text.replaceAll('\n', ' '));
+  void askAboutCard(CardEntry entry) => askAbout(
+    entry.card?.term ?? entry.word,
+    entry.cue.text.replaceAll('\n', ' '),
+  );
 
   /// The learner pressed send. The question and the bubble its answer will be
   /// written into go into the feed; the answer itself is asked for, streamed.
@@ -470,7 +475,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
     chat.ask(
       mediaId: id,
       sourceId: sub.state.sourceId,
-      position: widget.player.positionNow - sub.state.offset, // cue time, as on screen
+      position:
+          widget.player.positionNow -
+          sub.state.offset, // cue time, as on screen
       question: question,
       about: about,
     );

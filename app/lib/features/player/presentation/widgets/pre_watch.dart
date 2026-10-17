@@ -10,10 +10,9 @@ import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
+import 'package:learnflex/features/subtitles/presentation/speech.dart';
 import 'package:learnflex/features/word_cards/domain/entities/word_card.dart';
-
-import 'analysis.dart';
-import 'speech.dart';
+import 'package:learnflex/features/word_cards/presentation/analysis.dart';
 
 /// The pre-watch screen (SPEC › Player UI): analysis progress, the quiz one card at a time,
 /// the comprehension estimate, and the way out (Skip quiz, Start watching).
@@ -159,8 +158,7 @@ class PreWatch extends StatelessWidget {
 
   /// The text of line [index], or nothing for a line the loaded cues do not
   /// have — a card the deck numbers by a line this source has no cues for.
-  String cueText(int? index) =>
-      index != null && index < cues.length
+  String cueText(int? index) => index != null && index < cues.length
       ? cues[index].text.replaceAll('\n', ' ')
       : '';
 }
@@ -265,12 +263,12 @@ class _QuizCard extends StatelessWidget {
             style: AppTextStyles.mutedAt(AppFontSize.s13),
           ),
           Text(
-card.term.replaceAll('\n', ' '),
-              style: AppTextStyles.semiBold(size: AppFontSize.s30),
-            ),
-            const SizedBox(height: AppScale.s10),
-            Text.rich(
-              highlight(line, card.term),
+            card.term.replaceAll('\n', ' '),
+            style: AppTextStyles.semiBold(size: AppFontSize.s30),
+          ),
+          const SizedBox(height: AppScale.s10),
+          Text.rich(
+            highlight(line, card.term),
             style: AppTextStyles.sized(
               AppFontSize.s17,
               height: AppLineHeight.base,

@@ -10,14 +10,13 @@ import 'package:learnflex/features/player/domain/repositories/video_file_picker.
 import 'package:learnflex/features/player/domain/repositories/video_player_repository.dart';
 import 'package:learnflex/features/player/presentation/cubit/controls_cubit.dart';
 import 'package:learnflex/features/player/presentation/cubit/playback_cubit.dart';
+import 'package:learnflex/features/player/presentation/player_screen.dart';
 import 'package:learnflex/features/review/presentation/cubit/review_cubit.dart';
 import 'package:learnflex/features/review/presentation/review_screen.dart';
 import 'package:learnflex/features/subtitles/presentation/cubit/subtitles_cubit.dart';
 import 'package:learnflex/features/vocabulary/domain/repositories/vocabulary_repository.dart';
 import 'package:learnflex/features/vocabulary/presentation/cubit/vocabulary_cubit.dart';
 import 'package:learnflex/features/vocabulary/presentation/vocabulary_screen.dart';
-
-import 'player_screen.dart';
 
 /// Builds the screen a named route asks for, with the cubit that lasts no
 /// longer than the visit.
