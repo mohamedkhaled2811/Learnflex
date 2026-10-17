@@ -878,3 +878,40 @@ file as a map and a function, so neither could be reached from a class that did 
   save-then-verify sequence. The gear in the player still pauses playback before the dialog opens;
   it no longer needs a `SidecarClient` for it, and its catch-all `debugPrint` is gone because the
   dialog reports its own failures.
+
+## 2026-10-17 · app/lib is down to the three files that belong there
+
+`app/lib/` held ten flat files. Four of them belonged to features and moved; the bootstrap split in
+two. What is left is `main.dart`, `app.dart`, `routes_manager.dart` and `app_lifecycle.dart`.
+
+- **The moves are by who reads the value, not by where the code started.**
+  `speech.dart` → `features/subtitles/presentation/` because it exists to hand back a
+  `SubtitleSource` and its DTO was already in that feature's `data/`. `analysis.dart` →
+  `features/word_cards/presentation/` because it holds `WordCard`s and reads `deck_dto.dart` from
+  that feature's `data/`. `prewatch.dart` → `features/player/presentation/widgets/pre_watch.dart`.
+  `player_screen.dart` → `features/player/presentation/`.
+- **`prewatch.dart` was moved whole, not split.** `_SpeechOffer` belongs to subtitles and the quiz
+  to word cards, but the widget is a composition of the two that only the player shows, and it
+  holds no state. Splitting it is for when something wants the offer without the pre-watch screen.
+  It is also renamed `pre_watch.dart`, matching `PreWatch` the way `app_lifecycle.dart` matches
+  `AppLifecycle`.
+- **`routes_manager.dart` stays because it cannot go anywhere else.** It imports every screen, so
+  `core/` may not hold it and no feature owns it. Same reason `app.dart` stays: it reaches the
+  library screen, the profile picker and the route generator.
+- **`main.dart` is the bootstrap and `app.dart` is the shell** (ARCH-050). `main()` was bringing
+  the app up *and* declaring which front door is showing, the locale, and the window's title bar.
+  Two jobs, one of which is not the entry point's. Nothing imported `main.dart`, so no caller
+  moved. The shell's `dispose` still calls `appShutdown`, and that call is still in the wrong place
+  — a widget disposing is not the app shutting down — but moving it is a behaviour change, not a
+  move.
+- **A sibling at `lib/` root is imported relatively**, a file inside `lib/`'s subtrees by package
+  path. `app.dart` reaches `routes_manager.dart` that way; the generated `l10n/` files are the only
+  other relative imports left in `lib/`.
+- **Why the moves were done before anything else:** `Analysis` and `Speech` are `ChangeNotifier`s
+  holding a raw `SidecarClient` and calling `/decks/*`, `/words/status` and `/transcribe*`
+  themselves — the last breach of "no screen sends HTTP". Converting them is real work with no
+  tests on any of the four files, so the moves went first as four commits that change nothing but
+  import paths, and the conversion after. Neither repository covers those calls yet:
+  `WordCardRepository` is the single card, `SubtitleRepository` is cues and offset.
+- **`PlayerScreen.sidecar` is now used in two places** — `Speech` and `Analysis`. Port those two
+  and the field goes, along with `routes_manager.dart` passing `sl<SidecarClient>()`.
