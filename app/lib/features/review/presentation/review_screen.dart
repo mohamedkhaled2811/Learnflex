@@ -196,6 +196,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                           child: _WaitingCard(
                             key: _cardKey(next),
                             entry: state.entries[next],
+                            onSelect: () => cubit.select(next),
                             onOpen: () => cubit
                               ..select(next)
                               ..reveal(),
@@ -233,6 +234,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     final cubit = context.read<ReviewCubit>();
     return _WaitingCard(
       entry: entry,
+      onSelect: () => cubit.select(index),
       onOpen: () => cubit
         ..select(index)
         ..reveal(),
@@ -581,37 +583,51 @@ class _CurrentCard extends StatelessWidget {
   }
 }
 
-/// A word still to grade, closed: when it is said and its line. Opening it
-/// makes it the word being reviewed, answer up.
+/// A word still to grade, closed: when it is said and its line. Tapping it
+/// makes it the word being reviewed; opening it does so with the answer up.
 class _WaitingCard extends StatelessWidget {
-  const _WaitingCard({super.key, required this.entry, required this.onOpen});
+  const _WaitingCard({
+    super.key,
+    required this.entry,
+    required this.onSelect,
+    required this.onOpen,
+  });
 
   final VocabEntry entry;
-  final VoidCallback onOpen;
+  final VoidCallback onSelect, onOpen;
 
   @override
-  Widget build(BuildContext context) => GlassPanel(
-    padding: const EdgeInsets.all(AppScale.s18),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (entry.start case final Duration at)
-          Text(clock(at), style: AppTextStyles.readout(size: AppFontSize.s12)),
-        const SizedBox(height: AppScale.s8),
-        HighlightedLine(
-          sentence: entry.sentence,
-          term: entry.term,
-          textAlign: TextAlign.center,
+  Widget build(BuildContext context) => MouseRegion(
+    cursor: SystemMouseCursors.click,
+    child: GestureDetector(
+      onTap: onSelect,
+      child: GlassPanel(
+        padding: const EdgeInsets.all(AppScale.s18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (entry.start case final Duration at)
+              Text(
+                clock(at),
+                style: AppTextStyles.readout(size: AppFontSize.s12),
+              ),
+            const SizedBox(height: AppScale.s8),
+            HighlightedLine(
+              sentence: entry.sentence,
+              term: entry.term,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: AppScale.s14),
+            Center(
+              child: PillButton(
+                label: context.l10n.showAnswerShort,
+                ghost: true,
+                onPressed: onOpen,
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: AppScale.s14),
-        Center(
-          child: PillButton(
-            label: context.l10n.showAnswerShort,
-            ghost: true,
-            onPressed: onOpen,
-          ),
-        ),
-      ],
+      ),
     ),
   );
 }
