@@ -11,25 +11,11 @@ import 'package:learnflex/core/sidecar/wire/llm_test_result_dto.dart';
 import 'package:learnflex/core/sidecar/wire/media_settings_dto.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/widgets/glass.dart';
+import 'package:learnflex/features/settings/domain/entities/provider_settings.dart';
+import 'package:learnflex/features/settings/presentation/settings_labels.dart';
 import 'package:learnflex/features/settings/presentation/widgets/interface_language_picker.dart';
 
 import 'core/sidecar/sidecar_client.dart';
-
-/// A preset only fills in the base URL (SPEC › LLM provider layer). The name is
-/// the interface's, the id and the URL are not.
-Map<String, (String, String?)> presets(AppLocalizations l10n) => {
-  'ollama': (l10n.presetOllama, 'http://localhost:11434/v1'),
-  'lmstudio': (l10n.presetLmStudio, 'http://localhost:1234/v1'),
-  'openai': (l10n.presetOpenAi, 'https://api.openai.com/v1'),
-  'openrouter': (l10n.presetOpenRouter, 'https://openrouter.ai/api/v1'),
-  'custom': (l10n.presetCustom, null),
-};
-
-/// Same rule as the sidecar's `is_remote`: anything not on this machine.
-bool isRemote(String baseUrl) {
-  final host = Uri.tryParse(baseUrl)?.host ?? '';
-  return !{'localhost', '127.0.0.1', '::1', '0.0.0.0'}.contains(host);
-}
 
 Future<void> showProviderSettings(
   BuildContext context,
@@ -55,7 +41,7 @@ class ProviderSettings extends StatefulWidget {
 class _ProviderSettingsState extends State<ProviderSettings> {
   final url = TextEditingController();
   final key = TextEditingController();
-  String preset = 'ollama';
+  ProviderPreset preset = ProviderPreset.ollama;
   String analysisModel = '';
   String chatModel = ''; // '' = same as analysis
   bool keySet = false;
@@ -71,18 +57,21 @@ class _ProviderSettingsState extends State<ProviderSettings> {
     url.addListener(
       () => setState(() {}),
     ); // the remote notice follows the URL as you type
-    widget.sidecar.send('GET', '/settings').then(MediaSettingsDto.fromJson).then((s) {
-      if (!mounted) return;
-      setState(() {
-        preset = s.preset;
-        url.text = s.baseUrl;
-        analysisModel = s.analysisModel;
-        chatModel = s.chatModel;
-        keySet = s.apiKeySet;
-        busy = false;
-      });
-      test(); // fill the model lists
-    });
+    widget.sidecar
+        .send('GET', '/settings')
+        .then(MediaSettingsDto.fromJson)
+        .then((s) {
+          if (!mounted) return;
+          setState(() {
+            preset = ProviderPreset.fromWire(s.preset);
+            url.text = s.baseUrl;
+            analysisModel = s.analysisModel;
+            chatModel = s.chatModel;
+            keySet = s.apiKeySet;
+            busy = false;
+          });
+          test(); // fill the model lists
+        });
   }
 
   @override
@@ -125,7 +114,7 @@ class _ProviderSettingsState extends State<ProviderSettings> {
 
   Future<void> save() async {
     await widget.sidecar.send('PUT', '/settings', {
-      'preset': preset,
+      'preset': preset.wireName,
       'base_url': url.text.trim(),
       'analysis_model': analysisModel,
       'chat_model': chatModel,
@@ -165,8 +154,8 @@ class _ProviderSettingsState extends State<ProviderSettings> {
 
   @override
   Widget build(BuildContext context) {
-    final remote = isRemote(url.text.trim());
-    final host = Uri.tryParse(url.text.trim())?.host ?? '';
+    final remote = isRemoteBaseUrl(url.text.trim());
+    final host = hostOf(url.text.trim());
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: AppSize.dialogMaxWidth),
       child: GlassPanel(
@@ -195,14 +184,13 @@ class _ProviderSettingsState extends State<ProviderSettings> {
                 spacing: AppScale.s8,
                 runSpacing: AppScale.s8,
                 children: [
-                  for (final MapEntry(key: id, value: (name, base)) in presets(
-                    context.l10n,
-                  ).entries)
+                  for (final p in ProviderPreset.values)
                     ChoiceChip(
-                      label: Text(name),
-                      selected: preset == id,
+                      label: Text(providerPresetLabel(context.l10n, p)),
+                      selected: preset == p,
                       onSelected: (_) => setState(() {
-                        preset = id;
+                        preset = p;
+                        final base = p.baseUrl;
                         if (base != null) url.text = base;
                         // Model names belong to a server; pick again after testing the new one.
                         analysisModel = chatModel = '';
@@ -216,7 +204,7 @@ class _ProviderSettingsState extends State<ProviderSettings> {
               TextField(
                 controller: url,
                 decoration: InputDecoration(labelText: context.l10n.baseUrl),
-                onChanged: (_) => preset = 'custom',
+                onChanged: (_) => preset = ProviderPreset.custom,
               ),
               TextField(
                 controller: key,

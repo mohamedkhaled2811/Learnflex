@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:learnflex/core/state/unset.dart';
 import 'package:learnflex/features/library/domain/entities/library_folder.dart';
 import 'package:learnflex/features/library/domain/entities/library_video.dart';
+import 'package:learnflex/features/settings/domain/entities/provider_settings.dart';
 
 /// The grid's filter tabs.
 enum LibraryFilter { all, unwatched, inProgress }
@@ -31,7 +32,7 @@ class LibraryState extends Equatable {
   /// The search box's text; matches titles and file names.
   final String query;
 
-  final ({String preset, bool remote})? provider;
+  final ({ProviderPreset preset, bool remote})? provider;
 
   static bool matches(LibraryVideo v, LibraryFilter f) => switch (f) {
     LibraryFilter.all => true,
@@ -62,7 +63,7 @@ class LibraryState extends Equatable {
     Object? error = unset,
     LibraryFilter? filter,
     String? query,
-    ({String preset, bool remote})? provider,
+    ({ProviderPreset preset, bool remote})? provider,
   }) => LibraryState(
     folder: identical(folder, unset) ? this.folder : folder as LibraryFolder?,
     loading: loading ?? this.loading,
