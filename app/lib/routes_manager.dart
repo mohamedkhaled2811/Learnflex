@@ -27,8 +27,7 @@ import 'player_screen.dart';
 /// names it answers to are the shared vocabulary in `core/routing/routes.dart`.
 abstract final class RouteGenerator {
   /// The generator [MaterialApp] is given. The player route takes a
-  /// [PlayerRequest]; the review route takes whether the learner's language is
-  /// written right to left.
+  /// [PlayerRequest]; the review route takes a [ReviewRequest].
   static Route<void> onGenerateRoute(RouteSettings settings) =>
       switch (settings.name) {
         Routes.player => MaterialPageRoute<void>(
@@ -63,12 +62,15 @@ abstract final class RouteGenerator {
         ),
         Routes.review => MaterialPageRoute<void>(
           settings: settings,
-          builder: (_) => BlocProvider(
-            create: (_) => sl<ReviewCubit>()..load(),
-            child: ReviewScreen(
-              nativeRtl: settings.arguments as bool? ?? false,
-            ),
-          ),
+          builder: (_) {
+            final request =
+                settings.arguments as ReviewRequest? ??
+                (film: null, nativeRtl: false);
+            return BlocProvider(
+              create: (_) => sl<ReviewCubit>()..load(film: request.film),
+              child: ReviewScreen(nativeRtl: request.nativeRtl),
+            );
+          },
         ),
         _ => throw FlutterError('No route named ${settings.name}'),
       };
