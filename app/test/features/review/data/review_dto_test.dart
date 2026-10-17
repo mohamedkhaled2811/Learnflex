@@ -42,6 +42,18 @@ void main() {
     });
   });
 
+  test('one film is its words and how many there are in all', () {
+    final film = FilmReviewsDto.fromJson({
+      'total': 9,
+      'entries': [
+        {...entryJson(1), 'media_id': 'm1'},
+      ],
+    });
+
+    expect(film.count, 9);
+    expect(film.entries.single.mediaId, 'm1');
+  });
+
   group('what a grade would do to a card', () {
     test('is seconds until due, for each of the four grades', () {
       final preview = ReviewPreviewDto.fromJson(const {

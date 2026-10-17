@@ -132,8 +132,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
         Center(
           child: Eyebrow(
             context.l10n.reviewProgress(
-              state.done + 1,
-              state.done + state.entries.length,
+              state.graded.length + 1,
+              state.entries.length,
             ),
           ),
         ),

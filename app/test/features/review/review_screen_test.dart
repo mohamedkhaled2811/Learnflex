@@ -49,6 +49,7 @@ void main() {
           'entries': [entry(1, 'reckless'), entry(2, 'bail')],
         };
       }
+      if (path == '/review/1') return entry(1, 'reckless');
       if (path.startsWith('/review/1/preview')) {
         return {'again': 600, 'hard': 86400, 'good': 259200, 'easy': 777600};
       }

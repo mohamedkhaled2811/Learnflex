@@ -8,7 +8,7 @@ import 'package:mocktail/mocktail.dart';
 
 class FakeReview extends Mock implements ReviewRepository {}
 
-VocabEntry word(int id, String term) => VocabEntry(
+VocabEntry word(int id, String term, {String media = 'm1'}) => VocabEntry(
   id: id,
   term: term,
   lemma: term,
@@ -17,6 +17,7 @@ VocabEntry word(int id, String term) => VocabEntry(
   explanation: 'Doing something dangerous.',
   sentence: 'That was $term, and you know it.',
   status: 'learning',
+  mediaId: media,
   fileExists: false,
   savedAt: DateTime(2026, 10, 3),
 );
@@ -69,7 +70,7 @@ void main() {
         entries: [word(1, 'reckless'), word(2, 'bail')],
       )),
     );
-    when(() => review.grade(any(), any())).thenAnswer((_) async => Right(unit));
+    when(() => review.grade(any(), any())).thenAnswer((_) async => const Right('learning'));
     await cubit.load();
     await cubit.reveal();
 
@@ -92,7 +93,7 @@ void main() {
             : (count: 0, entries: <VocabEntry>[]),
       );
     });
-    when(() => review.grade(any(), any())).thenAnswer((_) async => Right(unit));
+    when(() => review.grade(any(), any())).thenAnswer((_) async => const Right('learning'));
     await cubit.load();
     await cubit.reveal();
 
@@ -128,5 +129,66 @@ void main() {
     expect(await cubit.grade('good'), isNull);
 
     verifyNever(() => review.grade(any(), any()));
+  });
+
+  test('a picked word is the one reviewed, and a graded one is not picked', () async {
+    when(() => review.due(limit: any(named: 'limit'))).thenAnswer(
+      (_) async => Right((
+        count: 3,
+        entries: [word(1, 'reckless'), word(2, 'bail'), word(3, 'heard')],
+      )),
+    );
+    when(() => review.grade(any(), any())).thenAnswer(
+      (_) async => const Right('learning'),
+    );
+    await cubit.load();
+
+    cubit.select(2);
+    await cubit.reveal();
+    await cubit.grade('good');
+
+    // Back round to the first word not yet graded.
+    expect(cubit.state.current?.term, 'reckless');
+    cubit.select(2);
+    expect(cubit.state.current?.term, 'reckless');
+  });
+
+  test('stepping films lands on the next film still to grade', () async {
+    when(() => review.due(limit: any(named: 'limit'))).thenAnswer(
+      (_) async => Right((
+        count: 3,
+        entries: [
+          word(1, 'reckless'),
+          word(2, 'bail', media: 'm2'),
+          word(3, 'heard', media: 'm2'),
+        ],
+      )),
+    );
+    await cubit.load();
+
+    cubit.stepFilm(1);
+    expect(cubit.state.current?.term, 'bail');
+    expect(cubit.state.filmAt(cubit.state.position), (start: 1, end: 2));
+    cubit.stepFilm(1);
+    expect(cubit.state.current?.term, 'bail');
+    cubit.stepFilm(-1);
+    expect(cubit.state.current?.term, 'reckless');
+  });
+
+  test("a film's session ends when its words are graded, and counts the known", () async {
+    when(() => review.film('m1', limit: any(named: 'limit'))).thenAnswer(
+      (_) async => Right((count: 1, entries: [word(1, 'reckless')])),
+    );
+    when(() => review.grade(any(), any())).thenAnswer(
+      (_) async => const Right('known'),
+    );
+    await cubit.load(film: 'm1');
+    await cubit.reveal();
+
+    await cubit.grade('easy');
+
+    expect(cubit.state.current, isNull);
+    expect(cubit.state.known, 1);
+    verifyNever(() => review.due(limit: any(named: 'limit')));
   });
 }

@@ -16,6 +16,7 @@ class VocabEntry extends Equatable {
     required this.sentence,
     this.notes,
     required this.status,
+    this.mediaId,
     this.mediaTitle,
     this.mediaPath,
     required this.fileExists,
@@ -34,7 +35,7 @@ class VocabEntry extends Equatable {
 
   final int id;
   final String term, lemma, kind, translation, explanation, sentence;
-  final String? ipa, notes, mediaTitle, mediaPath;
+  final String? ipa, notes, mediaId, mediaTitle, mediaPath;
   final bool fileExists;
   final Duration? start, end;
 
@@ -72,6 +73,7 @@ class VocabEntry extends Equatable {
     sentence: sentence,
     notes: notes ?? this.notes,
     status: status ?? this.status,
+    mediaId: mediaId,
     mediaTitle: mediaTitle,
     mediaPath: mediaPath,
     fileExists: fileExists,
@@ -94,6 +96,7 @@ class VocabEntry extends Equatable {
     sentence,
     notes,
     status,
+    mediaId,
     mediaTitle,
     mediaPath,
     fileExists,

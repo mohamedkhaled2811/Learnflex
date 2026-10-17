@@ -1,8 +1,8 @@
 import 'package:learnflex/features/vocabulary/data/vocabulary_dto.dart';
 import 'package:learnflex/features/vocabulary/domain/entities/vocab_entry.dart';
 
-/// The review queue's wire shapes: `GET /review/due` and
-/// `GET /review/{id}/preview`.
+/// The review queue's wire shapes: `GET /review/due`,
+/// `GET /review/media/{id}` and `GET /review/{id}/preview`.
 
 /// `GET /review/due`: what is due now, and how much is due in all.
 ///
@@ -14,6 +14,23 @@ class DueReviewsDto {
 
   factory DueReviewsDto.fromJson(Map<String, dynamic> json) => DueReviewsDto(
     count: json['due_count'] as int,
+    entries: [
+      for (final entry in json['entries'] as List)
+        VocabEntryDto.fromJson(entry as Map<String, dynamic>).toDomain(),
+    ],
+  );
+
+  final int count;
+  final List<VocabEntry> entries;
+}
+
+/// `GET /review/media/{id}`: one film's words still being learned, and how many
+/// there are in all.
+class FilmReviewsDto {
+  const FilmReviewsDto({required this.count, this.entries = const []});
+
+  factory FilmReviewsDto.fromJson(Map<String, dynamic> json) => FilmReviewsDto(
+    count: json['total'] as int,
     entries: [
       for (final entry in json['entries'] as List)
         VocabEntryDto.fromJson(entry as Map<String, dynamic>).toDomain(),

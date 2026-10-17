@@ -67,7 +67,7 @@ void main() {
         return {
           'due_count': 1,
           'films': [
-            {'media_id': 'm1', 'title': 'Heat', 'count': 1},
+            {'media_id': 'm1', 'title': 'Heat', 'count': 1, 'learning': 1, 'due': 1},
           ],
           'entries': [entry(1, 'reckless')],
         };
