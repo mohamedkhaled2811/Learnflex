@@ -865,6 +865,15 @@ file as a map and a function, so neither could be reached from a class that did 
   bare preset string and read the settings feature's map for the name; they carry `ProviderPreset`
   now. A preset name the sidecar does not use reads as "Custom" instead of as the raw word, and the
   library no longer imports a root app file for one lookup.
+- **The view is layout, and the copy is not copy.** `ConnectionHint` takes an `onCopy` callback;
+  the clipboard is written by `copyToClipboard` in the feature's `presentation/services/`, which is
+  the only place in the feature that names `flutter/services`. The dialog reads `state.remote` and
+  `state.remoteHost` rather than calling `isRemoteBaseUrl` itself, so the screen is not the only
+  place with an answer to whether the provider is local.
+- **`isExpanded` on both model pickers.** Material draws an unfocused input hint larger than the
+  field's label, so the "Test the connection to list models" hint needed about 549 px in a field the
+  560 px dialog leaves 484 px of, and both pickers overflowed the panel on every open. This is not
+  new behaviour from the refactor; it is what the pre-refactor dialog did too.
 - **Unchanged:** the copy, the tokens, the layout, the privacy notice for a remote host, and the
   save-then-verify sequence. The gear in the player still pauses playback before the dialog opens;
   it no longer needs a `SidecarClient` for it, and its catch-all `debugPrint` is gone because the
