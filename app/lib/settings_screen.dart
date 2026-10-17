@@ -7,10 +7,10 @@ import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
-import 'package:learnflex/core/sidecar/wire/llm_test_result_dto.dart';
 import 'package:learnflex/core/sidecar/wire/media_settings_dto.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/widgets/glass.dart';
+import 'package:learnflex/features/settings/data/connection_test_dto.dart';
 import 'package:learnflex/features/settings/domain/entities/provider_settings.dart';
 import 'package:learnflex/features/settings/presentation/settings_labels.dart';
 import 'package:learnflex/features/settings/presentation/widgets/interface_language_picker.dart';
@@ -90,7 +90,7 @@ class _ProviderSettingsState extends State<ProviderSettings> {
           : context.l10n.checkingModel(model);
       hint = null;
     });
-    final result = LlmTestResultDto.fromJson(
+    final result = ConnectionTestDto.fromJson(
       await widget.sidecar.send('POST', '/llm/test', {
         'base_url': url.text.trim(),
         if (key.text.isNotEmpty) 'api_key': key.text,
