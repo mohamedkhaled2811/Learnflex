@@ -22,7 +22,12 @@ import 'package:learnflex/features/review/domain/repositories/review_repository.
 import 'package:learnflex/features/review/presentation/cubit/review_cubit.dart';
 import 'package:learnflex/features/review/review_di.dart';
 import 'package:learnflex/features/settings/domain/repositories/interface_language_repository.dart';
+import 'package:learnflex/features/settings/domain/repositories/settings_repository.dart';
+import 'package:learnflex/features/settings/domain/usecases/load_provider_settings.dart';
+import 'package:learnflex/features/settings/domain/usecases/save_provider_settings.dart';
+import 'package:learnflex/features/settings/domain/usecases/test_connection.dart';
 import 'package:learnflex/features/settings/presentation/cubit/interface_language_cubit.dart';
+import 'package:learnflex/features/settings/presentation/cubit/provider_settings_cubit.dart';
 import 'package:learnflex/features/settings/settings_di.dart';
 import 'package:learnflex/features/subtitles/subtitles_di.dart';
 import 'package:learnflex/features/vocabulary/domain/repositories/vocabulary_repository.dart';
@@ -64,6 +69,11 @@ void main() {
 
     expect(locator.isRegistered<InterfaceLanguageRepository>(), isTrue);
     expect(locator.isRegistered<InterfaceLanguageCubit>(), isTrue);
+    expect(locator.isRegistered<SettingsRepository>(), isTrue);
+    expect(locator.isRegistered<LoadProviderSettings>(), isTrue);
+    expect(locator.isRegistered<SaveProviderSettings>(), isTrue);
+    expect(locator.isRegistered<TestConnection>(), isTrue);
+    expect(locator.isRegistered<ProviderSettingsCubit>(), isTrue);
     expect(locator.isRegistered<WordCardRepository>(), isTrue);
     expect(locator.isRegistered<ChatRepository>(), isTrue);
     expect(locator.isRegistered<AskQuestion>(), isTrue);

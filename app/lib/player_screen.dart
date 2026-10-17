@@ -46,6 +46,7 @@ import 'package:learnflex/features/player/presentation/widgets/video_stage.dart'
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
 import 'package:learnflex/features/profiles/presentation/profile_picker.dart';
 import 'package:learnflex/features/profiles/presentation/widgets/profile_avatar.dart';
+import 'package:learnflex/features/settings/presentation/provider_settings_dialog.dart';
 import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
 import 'package:learnflex/features/subtitles/domain/entities/loaded_cues.dart';
 import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dart';
@@ -59,7 +60,6 @@ import 'package:media_kit_video/media_kit_video.dart';
 
 import 'analysis.dart';
 import 'prewatch.dart';
-import 'settings_screen.dart';
 import 'speech.dart';
 
 class PlayerScreen extends StatefulWidget {
@@ -348,14 +348,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
     slow: slow,
   );
 
+  /// The gear: playback stops before the dialog is over the film, and the
+  /// dialog's own failures are said inside it.
   Future<void> openSettings() async {
     await widget.player.pause();
     if (!mounted) return;
-    try {
-      await showProviderSettings(context, widget.sidecar);
-    } catch (e) {
-      debugPrint('settings: $e');
-    }
+    await showProviderSettingsDialog(context);
   }
 
   Future<void> openVocabulary() async {
