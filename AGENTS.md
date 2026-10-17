@@ -37,6 +37,7 @@ The managers in `app/lib/core/design/` are the single source of truth. Each owns
 | `FontConstants`, `FontWeightManager`, `AppFontSize`, `AppLineHeight`, `AppLetterSpacing` | Families, weights and the type scale |
 | `AppTextStyles` | Ready text styles |
 | `AppIcons` | Every glyph |
+| `AppKeys` | Every key a screen binds |
 | `AppGradients`, `LibraryGradients` | Gradients, their geometry included |
 | `AppBorders` | Every line: `BorderSide`, `Border`, input and shape borders |
 | `AppShadows` | Every `BoxShadow` and `Shadow` |

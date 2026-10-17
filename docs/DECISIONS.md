@@ -806,3 +806,20 @@ about it.
 - **Tested by calling it, not by typing.** `test/features/player/presentation/services/keyboard_shortcuts_test.dart`
 hands the service synthetic key events and reads the cubits' states: a key going up, a key nothing answers to, a focused
 field, a repeat, and one test per key group. The registration is tested for real, through `sendKeyEvent`.
+
+## 2026-10-17 · Every key is named once
+
+`KeyboardShortcuts` had the player's eleven keys as `LogicalKeyboardKey` literals, the review screen had
+its own Space, Enter and digits, and a card in the library grid had Enter and Space again. Nothing
+stopped two of them from being the same key, and changing a shortcut meant finding every mention of it.
+
+- **`AppKeys` in `core/design/shortcuts_manager.dart` holds them all**, beside the icon catalog and the
+  colour palette. Names follow the action — `playPause`, `seekBack`, `reveal`, `openCard` — because that
+  is what a screen asks for. Where two screens bind the same key for different reasons it has two names,
+  and both point at one private constant, so the key itself is written down once.
+- **The player's amounts stay with the service.** `seekStep` and `shiftStepMs` are how far a shortcut
+  moves, not which key it is, and the service that moves is where they belong.
+- **`test/core/design/shortcuts_manager_test.dart` holds it**, the same way the icon catalog is held: a
+  map of every name to the key it promises, a source scan that fails on a `LogicalKeyboardKey.` under
+  `lib/` but the manager, and a check that no two player keys are the same, so a binding cannot be
+  shadowed by another on the same screen.

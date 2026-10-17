@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:learnflex/core/design/shortcuts_manager.dart';
 import 'package:learnflex/features/feed/presentation/cubit/feed_cubit.dart';
 import 'package:learnflex/features/player/presentation/cubit/controls_cubit.dart';
 import 'package:learnflex/features/player/presentation/cubit/playback_cubit.dart';
@@ -67,39 +68,38 @@ class KeyboardShortcuts {
     // of ours.
     final focused = FocusManager.instance.primaryFocus?.context;
     if (focused?.findAncestorStateOfType<EditableTextState>() != null) {
-      if (key != LogicalKeyboardKey.escape) return false;
+      if (key != AppKeys.leave) return false;
       FocusManager.instance.primaryFocus!.unfocus();
       return true;
     }
     final repeat = e is KeyRepeatEvent;
     if (playback.state.prewatch) {
       final known = switch (key) {
-        LogicalKeyboardKey.keyK || LogicalKeyboardKey.arrowRight => true,
-        LogicalKeyboardKey.keyD || LogicalKeyboardKey.arrowLeft => false,
+        AppKeys.quizKnown || AppKeys.seekForward => true,
+        AppKeys.quizUnknown || AppKeys.seekBack => false,
         _ => null,
       };
       if (known == null || repeat) return false;
       return onQuizAnswer(known);
     }
     final VoidCallback? action = switch (key) {
-      LogicalKeyboardKey.arrowLeft => () =>
-        unawaited(playback.seekBy(-seekStep)),
-      LogicalKeyboardKey.arrowRight => () => unawaited(playback.seekBy(seekStep)),
-      LogicalKeyboardKey.bracketLeft => () => shiftSubtitles(-shiftStepMs),
-      LogicalKeyboardKey.bracketRight => () => shiftSubtitles(shiftStepMs),
+      AppKeys.seekBack => () => unawaited(playback.seekBy(-seekStep)),
+      AppKeys.seekForward => () => unawaited(playback.seekBy(seekStep)),
+      AppKeys.offsetEarlier => () => shiftSubtitles(-shiftStepMs),
+      AppKeys.offsetLater => () => shiftSubtitles(shiftStepMs),
       // Held keys: the arrows and the brackets keep working, and nothing else
       // does, so a held Space cannot start and stop playback many times over.
       _ when repeat => null,
-      LogicalKeyboardKey.space => () => unawaited(playback.playOrPause()),
-      LogicalKeyboardKey.keyA => ask,
-      LogicalKeyboardKey.keyT => feed.togglePanel,
-      LogicalKeyboardKey.keyF => () => unawaited(controls.toggleFullscreen()),
-      LogicalKeyboardKey.keyR => replayLine,
-      LogicalKeyboardKey.keyC => onTranslateLine,
-      LogicalKeyboardKey.keyS => () => replayLine(slow: true),
-      LogicalKeyboardKey.keyB => subtitles.toggleBlur,
-      LogicalKeyboardKey.keyL => subtitles.toggleNativeLine,
-      LogicalKeyboardKey.escape => () => unawaited(controls.leaveFullscreen()),
+      AppKeys.playPause => () => unawaited(playback.playOrPause()),
+      AppKeys.ask => ask,
+      AppKeys.togglePanel => feed.togglePanel,
+      AppKeys.fullscreen => () => unawaited(controls.toggleFullscreen()),
+      AppKeys.replayLine => replayLine,
+      AppKeys.translateLine => onTranslateLine,
+      AppKeys.replayLineSlow => () => replayLine(slow: true),
+      AppKeys.toggleBlur => subtitles.toggleBlur,
+      AppKeys.toggleNativeLine => subtitles.toggleNativeLine,
+      AppKeys.leave => () => unawaited(controls.leaveFullscreen()),
       _ => null,
     };
     action?.call();
