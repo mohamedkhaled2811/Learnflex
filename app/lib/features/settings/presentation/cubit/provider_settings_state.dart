@@ -76,12 +76,13 @@ class ProviderSettingsState extends Equatable {
   final String chatModel;
 
   /// Whether the base URL points at another machine, which is what the notice
-  /// about subtitle text and questions leaving this computer is drawn from.
-  bool get remote => isRemoteBaseUrl(baseUrl);
+  /// about subtitle text and questions leaving this computer is drawn from. A
+  /// URL with space around it is read as what was typed in the middle.
+  bool get remote => isRemoteBaseUrl(baseUrl.trim());
 
   /// The host the base URL names, shown in that notice. Empty when it names
   /// none.
-  String get remoteHost => hostOf(baseUrl);
+  String get remoteHost => hostOf(baseUrl.trim());
 
   /// The models the last test listed. Kept while a new one runs, so the
   /// pickers do not empty themselves under the reader's hands.
