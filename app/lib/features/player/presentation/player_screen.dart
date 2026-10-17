@@ -39,6 +39,7 @@ import 'package:learnflex/features/player/presentation/cubit/playback_cubit.dart
 import 'package:learnflex/features/player/presentation/cubit/playback_state.dart';
 import 'package:learnflex/features/player/presentation/services/keyboard_shortcuts.dart';
 import 'package:learnflex/features/player/presentation/widgets/control_bar.dart';
+import 'package:learnflex/features/player/presentation/widgets/deck_and_transcription.dart';
 import 'package:learnflex/features/player/presentation/widgets/playback_error_view.dart';
 import 'package:learnflex/features/player/presentation/widgets/pre_watch.dart';
 import 'package:learnflex/features/player/presentation/widgets/resume_prompt.dart';
@@ -537,7 +538,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
         final session = state.session;
         if (session != null) onSession(session);
       },
-      child: _withDeckAndTranscription(Scaffold(
+      child: DeckAndTranscription(
+          deck: deck,
+          transcription: transcription,
+          onTranscribed: onTranscribed,
+          onProgress: onTranscriptionProgress,
+          child: Scaffold(
         body: MouseRegion(
           onHover: (_) => context.read<ControlsCubit>().wake(),
           child: Stack(
@@ -798,45 +804,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           ),
         ),
       ),
-      ),
-    );
-  }
-
-  /// Gives the tree below [child] whichever of the two per-source holders
-  /// exists, and the two listeners that act on them.
-  ///
-  /// The deck belongs to one subtitle source and the recognition to one file,
-  /// so neither is there before a file is open and both are gone when it
-  /// closes. Building the providers here is what lets the pre-watch screen ask
-  /// for a state it may or may not be given.
-  Widget _withDeckAndTranscription(Widget child) {
-    final deck = this.deck;
-    final transcription = this.transcription;
-    return MultiBlocProvider(
-      providers: [
-        if (deck != null) BlocProvider<DeckCubit>.value(value: deck),
-        if (transcription != null)
-          BlocProvider<TranscriptionCubit>.value(value: transcription),
-      ],
-      child: MultiBlocListener(
-        listeners: [
-          // A finished track is the one thing here that changes the screen's
-          // shape, and it happens once per recognition.
-          BlocListener<TranscriptionCubit, TranscriptionState>(
-            listenWhen: (before, after) => before.source != after.source,
-            listener: (_, state) {
-              if (state.source case final source?) onTranscribed(source);
-            },
-          ),
-          // The recognition's progress is said under the title, beside the
-          // subtitles' own status.
-          BlocListener<TranscriptionCubit, TranscriptionState>(
-            listenWhen: (before, after) => before != after,
-            listener: (context, state) => onTranscriptionProgress(state),
-          ),
-        ],
-        child: child,
-      ),
+        ),
     );
   }
 }
