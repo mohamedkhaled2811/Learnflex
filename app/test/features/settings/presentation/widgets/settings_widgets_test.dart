@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:learnflex/features/settings/domain/entities/provider_settings.dart';
+import 'package:learnflex/features/settings/presentation/services/clipboard.dart';
 import 'package:learnflex/features/settings/presentation/widgets/connection_hint.dart';
 import 'package:learnflex/features/settings/presentation/widgets/model_picker.dart';
 import 'package:learnflex/features/settings/presentation/widgets/preset_chips.dart';
@@ -57,6 +58,29 @@ void main() {
   });
 
   group('ModelPicker', () {
+    testWidgets('fits the width of the panel it is drawn in', (tester) async {
+      // The dialog is 560 wide and pads itself, which leaves a model picker
+      // this narrow. Material draws an unfocused hint larger than the label, so
+      // a hint that fits nowhere near the width overflows the panel.
+      tester.view
+        ..physicalSize = const Size(484, 600)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        host(
+          ModelPicker(
+            label: 'Analysis model',
+            value: '',
+            models: const [],
+            onChanged: _ignore,
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('offers an entry for the empty choice when it was named', (
       tester,
     ) async {
@@ -175,7 +199,26 @@ void main() {
   });
 
   group('ConnectionHint', () {
-    testWidgets('offers the command and copies it', (tester) async {
+    testWidgets('shows the command and asks to be copied', (tester) async {
+      var copied = 0;
+      await tester.pumpWidget(
+        host(
+          ConnectionHint(hint: 'ollama pull qwen3:8b', onCopy: () => copied++),
+        ),
+      );
+
+      expect(find.text('ollama pull qwen3:8b'), findsOneWidget);
+      expect(copied, 0);
+
+      await tester.tap(find.byTooltip('Copy'));
+      await tester.pump();
+
+      expect(copied, 1);
+    });
+  });
+
+  group('copyToClipboard', () {
+    testWidgets('puts the text it was given on the clipboard', (tester) async {
       final copied = <String>[];
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(SystemChannels.platform, (call) async {
@@ -189,13 +232,7 @@ void main() {
             .setMockMethodCallHandler(SystemChannels.platform, null),
       );
 
-      await tester.pumpWidget(
-        host(const ConnectionHint(hint: 'ollama pull qwen3:8b')),
-      );
-
-      expect(find.text('ollama pull qwen3:8b'), findsOneWidget);
-
-      await tester.tap(find.byTooltip('Copy'));
+      copyToClipboard('ollama pull qwen3:8b');
       await tester.pump();
 
       expect(copied, ['ollama pull qwen3:8b']);

@@ -32,6 +32,10 @@ class ModelPicker extends StatelessWidget {
     };
     return DropdownButtonFormField<String>(
       initialValue: options.contains(value) ? value : null,
+      // The field is not wide enough for a model name at the size Material
+      // draws an unfocused hint, so the row takes the width it is given and
+      // ellipsises rather than overflowing the panel.
+      isExpanded: true,
       decoration: InputDecoration(labelText: label),
       hint: Text(
         models.isEmpty ? context.l10n.toChooseModel : context.l10n.chooseAModel,
