@@ -67,7 +67,7 @@ class LibraryController:
         with self.sessions.begin() as s:
             rows = MediaRepository(s).by_paths([str(f) for f in files])
             known = WordStatusRepository(s).known_lemmas(profile_id, learner.target_lang)
-            saved = {m.id: n for m, n in VocabularyRepository(s).films(profile_id)}
+            saved = {m.id: n for m, n, *_ in VocabularyRepository(s).films(profile_id)}
             decks = DeckRepository(s)
             videos = [self._video(decks, f, p, rows.get(str(f)), profile_id, known, saved)
                       for f, p in zip(files, probes)]

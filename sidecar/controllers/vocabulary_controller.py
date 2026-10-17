@@ -1,7 +1,6 @@
 """Saved words: saving a card, the vocabulary list, notes, deleting, and exporting."""
 
 import os
-import time
 from pathlib import Path
 
 from sqlalchemy.orm import Session, sessionmaker
@@ -82,7 +81,7 @@ class VocabularyController:
         with self.sessions.begin() as s:
             profile_id = ProfileRepository(s).active().id
             return [{"media_id": m.id, "title": film_title(m), "count": n, "learning": learning, "due": due}
-                    for m, n, learning, due in VocabularyRepository(s).films(profile_id, int(time.time()))]
+                    for m, n, learning, due in VocabularyRepository(s).films(profile_id)]
 
     def update_notes(self, entry_id: int, notes: str | None) -> dict:
         with self.sessions.begin() as s:

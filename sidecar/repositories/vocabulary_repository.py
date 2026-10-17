@@ -67,8 +67,9 @@ class VocabularyRepository:
         rows = self.session.execute(query.order_by(*SORTS[sort]).limit(limit).offset(offset)).all()
         return total, [tuple(r) for r in rows]
 
-    def films(self, profile_id: int, due_by: int) -> list[tuple[Media, int, int, int]]:
-        """Each film the learner saved words from, by title: (film, saved, still learning, due by `due_by`)."""
+    def films(self, profile_id: int) -> list[tuple[Media, int, int, int]]:
+        """Each film the learner saved words from, by title: (film, saved, still learning, due now)."""
+        due_by = int(time.time())
         learning = func.count(case((STATUS == "learning", 1)))
         due = func.count(case((or_(V.due_at.is_(None), V.due_at <= due_by), 1)))
         rows = self.session.execute(
