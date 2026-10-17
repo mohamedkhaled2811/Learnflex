@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:learnflex/app.dart';
 import 'package:learnflex/core/di/injection.dart';
 import 'package:learnflex/core/widgets/title_bar.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
 import 'package:learnflex/features/settings/presentation/cubit/interface_language_cubit.dart';
 import 'package:media_kit/media_kit.dart';
+
+import 'app.dart';
 
 /// Brings the app up and hands it to Flutter: the media engine, the sidecar,
 /// the saved interface language, and nothing else. What it draws is `app.dart`.
