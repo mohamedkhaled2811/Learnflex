@@ -709,6 +709,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         child: PreWatch(
                           cues: sub.cues,
                           discovering: session.session == null,
+                          player: widget.player,
                           onRetrySubtitles: () => unawaited(
                             followDeck(
                               this.sub.selectSource(
@@ -718,6 +719,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                               ),
                             ),
                           ),
+                          onSource: (s) => unawaited(selectSource(s)),
                           onAnswer: answerQuiz,
                           onStart: startWatching,
                           onSettings: openSettings,
