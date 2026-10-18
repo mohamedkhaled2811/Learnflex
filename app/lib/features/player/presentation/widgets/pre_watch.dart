@@ -10,7 +10,10 @@ import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/widgets/glass.dart';
+import 'package:learnflex/features/player/domain/repositories/video_player_repository.dart';
+import 'package:learnflex/features/player/presentation/widgets/pre_watch_tracks.dart';
 import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
+import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dart';
 import 'package:learnflex/features/subtitles/domain/entities/transcription.dart';
 import 'package:learnflex/features/subtitles/presentation/cubit/subtitles_cubit.dart';
 import 'package:learnflex/features/subtitles/presentation/cubit/subtitles_state.dart';
@@ -33,7 +36,9 @@ class PreWatch extends StatelessWidget {
     super.key,
     required this.cues,
     required this.discovering,
+    required this.player,
     required this.onRetrySubtitles,
+    required this.onSource,
     required this.onAnswer,
     required this.onStart,
     required this.onSettings,
@@ -49,8 +54,15 @@ class PreWatch extends StatelessWidget {
   /// The sidecar has not answered for this file yet, so its tracks are not known.
   final bool discovering;
 
+  /// The engine, for the audio track the learner picks here.
+  final VideoPlayerRepository player;
+
   /// Asks for the chosen track again after reading it failed.
   final VoidCallback onRetrySubtitles;
+
+  /// The subtitle track picked here becomes the main line, the same as in the
+  /// tracks menu while the film plays.
+  final ValueChanged<SubtitleSource> onSource;
 
   final void Function(WordCard card, bool known) onAnswer;
   final VoidCallback onStart;
@@ -102,6 +114,14 @@ class PreWatch extends StatelessWidget {
               style: AppTextStyles.semiBold(size: AppFontSize.s22),
             ),
             const SizedBox(height: AppScale.s4),
+            // A film with more than one line or more than one track of sound is
+            // asked about here, before the analysis of it starts.
+            PreWatchTracks(
+              player: player,
+              sources: subtitles.sources,
+              source: subtitles.source,
+              onSource: onSource,
+            ),
             // A film's subtitles are read a stretch at a time, so this says how
             // much is ready instead of leaving the learner to a Whisper offer
             // for a film that has subtitles all along.

@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:learnflex/core/error/failure.dart';
 import 'package:learnflex/core/error/result.dart';
+import 'package:learnflex/features/player/domain/entities/player_track.dart';
 import 'package:learnflex/features/player/presentation/widgets/pre_watch.dart';
 import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
 import 'package:learnflex/features/subtitles/domain/entities/loaded_cues.dart';
@@ -14,6 +15,8 @@ import 'package:learnflex/features/subtitles/domain/usecases/pick_default_source
 import 'package:learnflex/features/subtitles/presentation/cubit/subtitles_cubit.dart';
 import 'package:learnflex/l10n/app_localizations.dart';
 import 'package:mocktail/mocktail.dart';
+
+import '../../../../support/fake_video_player.dart';
 
 class FakeSubtitles extends Mock implements SubtitleRepository {}
 
@@ -26,15 +29,25 @@ const source = SubtitleSource(
   lang: 'eng',
 );
 
+const otherSource = SubtitleSource(
+  kind: SubtitleSourceKind.embedded,
+  locator: '3',
+  codec: 'subrip',
+  lang: 'spa',
+);
+
 void main() {
   late FakeSubtitles repository;
   late SubtitlesCubit subtitles;
+  late FakeVideoPlayer player;
   late Completer<Result<LoadedCues>> pending;
   var retries = 0;
+  final picks = <SubtitleSource>[];
 
   setUp(() {
     repository = FakeSubtitles();
     retries = 0;
+    picks.clear();
     when(
       () => repository.loadCues(
         mediaId: 'film',
@@ -50,9 +63,13 @@ void main() {
       FakePicker(),
       const PickDefaultSource(),
     );
+    player = FakeVideoPlayer();
   });
 
-  tearDown(() => subtitles.close());
+  tearDown(() async {
+    await subtitles.close();
+    await player.close();
+  });
 
   Future<LoadedCues?> discover(List<SubtitleSource> sources) =>
       subtitles.sourcesLoaded(
@@ -72,18 +89,22 @@ void main() {
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
-              body: PreWatch(
-                cues: subtitles.state.cues,
-                discovering: discovering,
-                onRetrySubtitles: () => retries++,
-                onAnswer: (_, _) {},
-                onStart: () {},
-                onSettings: () {},
-                onRestartAnalysis: () {},
-                onStartTranscription: () {},
-                onCancelTranscription: () {},
-                whisperModel: 'small',
-                onWhisperModel: (_) {},
+              body: SingleChildScrollView(
+                child: PreWatch(
+                  cues: subtitles.state.cues,
+                  discovering: discovering,
+                  player: player,
+                  onRetrySubtitles: () => retries++,
+                  onSource: picks.add,
+                  onAnswer: (_, _) {},
+                  onStart: () {},
+                  onSettings: () {},
+                  onRestartAnalysis: () {},
+                  onStartTranscription: () {},
+                  onCancelTranscription: () {},
+                  whisperModel: 'small',
+                  onWhisperModel: (_) {},
+                ),
               ),
             ),
           ),
@@ -216,5 +237,58 @@ void main() {
 
     expect(find.text(l10n(tester).loadingSubtitles), findsNothing);
     expect(find.text(l10n(tester).makeSubtitles), findsOneWidget);
+  });
+
+  testWidgets('a film with several subtitle tracks is asked which one', (
+    tester,
+  ) async {
+    unawaited(discover([source, otherSource]));
+    await pump(tester);
+
+    final picker = find.byType(DropdownButton<SubtitleSource>);
+    expect(picker, findsOneWidget);
+
+    await tester.tap(picker);
+    // The preparing line's bar never stops, so the menu's own opening is what
+    // is waited for here rather than a quiet frame.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('spa · subrip'));
+    await tester.pump();
+
+    expect(picks, [otherSource]);
+  });
+
+  testWidgets('one line of subtitles and one track of sound offer no choice', (
+    tester,
+  ) async {
+    unawaited(discover([source]));
+    player.report(audioTracks: const [PlayerTrack(id: '1', language: 'eng')]);
+    await pump(tester);
+
+    expect(find.byType(DropdownButton<SubtitleSource>), findsNothing);
+    expect(find.byType(DropdownButton<PlayerTrack>), findsNothing);
+  });
+
+  testWidgets('a film with several audio tracks is asked which one', (
+    tester,
+  ) async {
+    unawaited(discover([source]));
+    player.report(audioTracks: const [
+      PlayerTrack(id: '1', language: 'eng'),
+      PlayerTrack(id: '2', language: 'jpn'),
+    ]);
+    await pump(tester);
+
+    final picker = find.byType(DropdownButton<PlayerTrack>);
+    expect(picker, findsOneWidget);
+
+    await tester.tap(picker);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('jpn'));
+    await tester.pump();
+
+    expect(player.audioTrack, '2');
   });
 }

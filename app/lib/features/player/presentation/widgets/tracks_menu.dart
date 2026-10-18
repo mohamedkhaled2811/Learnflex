@@ -9,6 +9,7 @@ import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/features/player/domain/entities/player_track.dart';
 import 'package:learnflex/features/player/domain/repositories/video_player_repository.dart';
+import 'package:learnflex/features/player/presentation/widgets/track_labels.dart';
 import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dart';
 
 /// Audio tracks (switched in the engine) and subtitle sources (found by the sidecar,
@@ -34,27 +35,6 @@ class TracksMenu extends StatelessWidget {
   final VoidCallback? onSpeech;
   final SubtitleSource? nativeSource;
   final ValueChanged<SubtitleSource?> onNative;
-
-  static String _sourceLabel(SubtitleSource s) => [
-    s.lang,
-    s.title,
-    s.codec,
-  ].whereType<String>().where((p) => p.isNotEmpty).join(' · ');
-
-  static String _label(AppLocalizations l10n, PlayerTrack t) {
-    final int? n = t.channels;
-    final channels = switch (n) {
-      null => null,
-      1 => l10n.audioMono,
-      2 => l10n.audioStereo,
-      6 => l10n.audioFiveOne,
-      8 => l10n.audioSevenOne,
-      _ => l10n.channelsShort(n),
-    };
-    final parts = <String?>[t.language, t.title, t.codec, channels];
-    final text = parts.whereType<String>().where((p) => p.isNotEmpty);
-    return text.isEmpty ? l10n.trackLabel(t.id) : text.join(' · ');
-  }
 
   static PopupMenuEntry<Object> _header(String text) => PopupMenuItem(
     enabled: false,
@@ -111,7 +91,7 @@ class TracksMenu extends StatelessWidget {
         CheckedPopupMenuItem(
           value: t,
           checked: t.id == playing,
-          child: Text(_label(context.l10n, t)),
+          child: Text(audioTrackLabel(context.l10n, t)),
         ),
       const PopupMenuDivider(),
       _header(context.l10n.subtitles),
@@ -127,8 +107,8 @@ class TracksMenu extends StatelessWidget {
           checked: s == source,
           child: Text(
             s.isImageBased
-                ? context.l10n.imageSubtitleTrack(_sourceLabel(s))
-                : _sourceLabel(s),
+                ? context.l10n.imageSubtitleTrack(subtitleTrackLabel(s))
+                : subtitleTrackLabel(s),
           ),
         ),
       PopupMenuItem(value: 'file', child: Text(context.l10n.loadSubtitleFile)),
@@ -147,8 +127,7 @@ class TracksMenu extends StatelessWidget {
       for (final s in sources.where((s) => !s.isImageBased))
         CheckedPopupMenuItem(
           value: ('native', s),
-          checked: s == nativeSource,
-          child: Text(_sourceLabel(s)),
+          checked: s == nativeSource,            child: Text(subtitleTrackLabel(s)),
         ),
     ];
   }
