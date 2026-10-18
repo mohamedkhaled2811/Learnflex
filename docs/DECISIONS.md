@@ -976,3 +976,27 @@ endpoints between them. They are `DeckCubit` and `TranscriptionCubit` now, and `
 - `PROMPT_VERSION` is 3, so decks built with expressions are rebuilt without them. Quiz answers live in
   `word_status`, not in the deck, so nothing the learner said is lost.
 - Card and vocabulary kinds (`phrasal_verb`, `idiom`, …) stay: a card asked for on demand can still be one.
+
+## 2026-10-18 · An embedded subtitle track is read a window at a time
+
+ffmpeg has to demux a film from its first byte to reach a track inside it, so a 12–18 GB MKV on a hard
+disk took minutes to open, twice over (the main line and the second line were read at the same time), and
+the app had nothing to show while it happened. `POST /subtitles/load` now starts that read on a background
+thread and answers with what has been read so far.
+
+- **The read is windowed**: the first two minutes of the film, then ten-minute stretches overlapping by five
+  seconds. The first lines are on screen in seconds, and the rest arrive long before playback reaches them.
+  A line read twice because of the overlap is kept once, by start time.
+- **`ready` says whether the track has been read to its end, `progress` how much of the film is behind the
+  reader.** `source_id` is null until the whole track is stored. `since` asks only for the lines after the
+  ones already in hand, so a poll stays small.
+- **The source is written once, complete, when the read ends.** A half-read track never reaches the database,
+  so a later open can never mistake it for a complete one.
+- **The app polls every 400 ms.** `selectSource` answers only when the track is complete, so the deck is still
+  started on a whole track and its cache key stays honest.
+- **The line already on screen stays while another track is read**, until the new one has been read past the
+  playhead (`selectSource(at:)`). Switching a track mid-film no longer blanks the screen.
+- **The second line is read after the main line, not beside it.** Both read the same file, and a second reader
+  halves the speed of the one the learner is reading.
+- **The pre-watch screen shows the share read** instead of the "make subtitles from the audio" offer, which
+  was answering for a film that had subtitles all along.
