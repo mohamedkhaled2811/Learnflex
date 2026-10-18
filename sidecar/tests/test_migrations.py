@@ -31,7 +31,7 @@ def test_upgrading_twice_is_a_no_op(tmp_path):
     migrated(tmp_path / "db.sqlite")
     engine = migrated(tmp_path / "db.sqlite")
     with engine.connect() as conn:
-        assert conn.exec_driver_sql("SELECT version_num FROM alembic_version").scalar() == "0003"
+        assert conn.exec_driver_sql("SELECT version_num FROM alembic_version").scalar() == "0004"
         assert conn.exec_driver_sql("SELECT COUNT(*) FROM profiles").scalar() == 1
 
 

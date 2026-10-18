@@ -964,3 +964,15 @@ endpoints between them. They are `DeckCubit` and `TranscriptionCubit` now, and `
   `joinPath` sits in `path_join.dart`. Each caller imports only the family it reads.
 - The path guard in `test/core/paths/path_catalog_test.dart` skips `core/paths/` itself, where the
   paths are written, and fails on a bundle path written by hand anywhere else under `lib/`.
+
+## 2026-10-18 · Decks are words only: the expression finder is gone
+
+- Preparing a deck used to ask the LLM for idioms, phrasal verbs and slang, 40 lines at a time. It was the
+  slow part of preparing (one model call per chunk before the quiz could finish) and most of what it found
+  was not worth a card, so it is removed: `expression_finder.py`, its prompt and schema, and
+  `deck_chunks.expressions_found` (migration 0004).
+- Prepare is now the word picker alone, with no model call; the quiz is ready once the words are picked.
+  Chunks stay: translation still goes chunk by chunk from the playhead.
+- `PROMPT_VERSION` is 3, so decks built with expressions are rebuilt without them. Quiz answers live in
+  `word_status`, not in the deck, so nothing the learner said is lost.
+- Card and vocabulary kinds (`phrasal_verb`, `idiom`, …) stay: a card asked for on demand can still be one.

@@ -545,11 +545,15 @@ class _ComingUp extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: AppScale.s10),
-                    Text(
-                      w.term,
-                      style: AppTextStyles.semiBold(
-                        size: AppFontSize.s17,
-                        color: ColorManager.white,
+                    Flexible(
+                      child: Text(
+                        w.term,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.semiBold(
+                          size: AppFontSize.s17,
+                          color: ColorManager.white,
+                        ),
                       ),
                     ),
                     const SizedBox(width: AppScale.s10),

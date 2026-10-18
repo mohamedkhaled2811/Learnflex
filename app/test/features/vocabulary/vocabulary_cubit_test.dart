@@ -66,7 +66,7 @@ void main() {
         (_) async => Right((entries: [word(1, 'reckless')], total: 7)),
       );
       when(() => vocabulary.films()).thenAnswer(
-        (_) async => Right([(mediaId: 'm1', title: 'Heat', count: 3)]),
+        (_) async => Right([(mediaId: 'm1', title: 'Heat', count: 3, learning: 0, due: 0)]),
       );
       when(() => review.due(limit: any(named: 'limit')))
           .thenAnswer((_) async => Right((count: 2, entries: <VocabEntry>[])));

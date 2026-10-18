@@ -67,7 +67,13 @@ void main() {
         return {
           'due_count': 1,
           'films': [
-            {'media_id': 'm1', 'title': 'Heat', 'count': 1},
+            {
+              'media_id': 'm1',
+              'title': 'Heat',
+              'count': 1,
+              'learning': 1,
+              'due': 1,
+            },
           ],
           'entries': [entry(1, 'reckless')],
         };
@@ -139,8 +145,8 @@ void main() {
   ) async {
     await pumpApp(
       tester,
-      (context) =>
-          Navigator.of(context).pushNamed(Routes.review, arguments: true),
+      (context) => Navigator.of(context)
+          .pushNamed(Routes.review, arguments: (film: null, nativeRtl: true)),
     );
 
     expect(find.byType(ReviewScreen), findsOneWidget);
@@ -148,6 +154,23 @@ void main() {
       tester.widget<ReviewScreen>(find.byType(ReviewScreen)).nativeRtl,
       isTrue,
     );
+  });
+
+  testWidgets('the review route given a film reviews that film', (
+    tester,
+  ) async {
+    await pumpApp(
+      tester,
+      (context) => Navigator.of(context)
+          .pushNamed(Routes.review, arguments: (film: 'm1', nativeRtl: false)),
+    );
+
+    verify(
+      () => sidecar.send(
+        'GET',
+        '/review/media/m1?limit=${ReviewCubit.filmPageSize}',
+      ),
+    ).called(1);
   });
 
   test('a name no screen answers to is refused', () {

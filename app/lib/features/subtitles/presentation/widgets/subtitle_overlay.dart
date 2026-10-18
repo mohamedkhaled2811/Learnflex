@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -30,6 +31,8 @@ class SubtitleOverlay extends StatelessWidget {
     required this.player,
     required this.selected,
     required this.onWord,
+    required this.onPhrase,
+    required this.onSelecting,
   });
 
   final VideoPlayerRepository player;
@@ -37,6 +40,12 @@ class SubtitleOverlay extends StatelessWidget {
   /// Words picked with shift+click.
   final Set<WordRef> selected;
   final void Function(Cue cue, String word, int line, int token) onWord;
+
+  /// A drag across neighbouring words of one line: the phrase as it is written.
+  final void Function(Cue cue, String phrase) onPhrase;
+
+  /// A drag has reached past the word it started on: a phrase is being picked.
+  final VoidCallback onSelecting;
 
   @override
   Widget build(
@@ -55,6 +64,8 @@ class SubtitleOverlay extends StatelessWidget {
       blur: state.blur,
       selected: selected,
       onWord: onWord,
+      onPhrase: onPhrase,
+      onSelecting: onSelecting,
     ),
   );
 }
@@ -69,6 +80,8 @@ class _SubtitleLayer extends StatefulWidget {
     required this.blur,
     required this.selected,
     required this.onWord,
+    required this.onPhrase,
+    required this.onSelecting,
   });
 
   final VideoPlayerRepository player;
@@ -86,6 +99,8 @@ class _SubtitleLayer extends StatefulWidget {
 
   final Set<WordRef> selected;
   final void Function(Cue cue, String word, int line, int token) onWord;
+  final void Function(Cue cue, String phrase) onPhrase;
+  final VoidCallback onSelecting;
 
   @override
   State<_SubtitleLayer> createState() => _SubtitleLayerState();
@@ -96,6 +111,10 @@ class _SubtitleLayerState extends State<_SubtitleLayer> {
   List<Cue> shown = [];
   List<Cue> shownNative = [];
   bool hover = false;
+
+  /// The word a press started on and the word the pointer is over now, both in
+  /// one line of one cue; null while no button is down.
+  ({Cue cue, int line, int from, int to})? drag;
 
   @override
   void initState() {
@@ -134,6 +153,37 @@ class _SubtitleLayerState extends State<_SubtitleLayer> {
     }
   }
 
+  bool _dragged(Cue cue, int line, int token) => switch (drag) {
+    final d? when identical(d.cue, cue) && d.line == line =>
+      token >= min(d.from, d.to) && token <= max(d.from, d.to),
+    _ => false,
+  };
+
+  void _reach(Cue cue, int line, int token) {
+    final d = drag;
+    if (d == null || !identical(d.cue, cue) || d.line != line) return;
+    if (d.from == d.to && token != d.from) widget.onSelecting();
+    setState(() => drag = (cue: cue, line: line, from: d.from, to: token));
+  }
+
+  /// Letting go on the word the press started on is a click; anywhere else,
+  /// the words between become one phrase.
+  void _release() {
+    final d = drag;
+    if (d == null) return;
+    setState(() => drag = null);
+    final tokens = tokenize(d.cue.text.split('\n')[d.line]);
+    final (lo, hi) = d.from <= d.to ? (d.from, d.to) : (d.to, d.from);
+    if (lo == hi) {
+      widget.onWord(d.cue, tokens[lo].text, d.line, lo);
+      return;
+    }
+    widget.onPhrase(
+      d.cue,
+      tokens.sublist(lo, hi + 1).map((t) => t.text).join(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (shown.isEmpty && shownNative.isEmpty) return const SizedBox.shrink();
@@ -154,10 +204,15 @@ class _SubtitleLayerState extends State<_SubtitleLayer> {
                       ? SubtitleWord(
                           text: t.text,
                           style: _main,
-                          selected: widget.selected.contains(
-                            WordRef(cue.index, l, i),
+                          selected:
+                              widget.selected.contains(
+                                WordRef(cue.index, l, i),
+                              ) ||
+                              _dragged(cue, l, i),
+                          onPress: () => setState(
+                            () => drag = (cue: cue, line: l, from: i, to: i),
                           ),
-                          onTap: () => widget.onWord(cue, t.text, l, i),
+                          onReach: () => _reach(cue, l, i),
                         )
                       : Text(t.text, style: _main),
               ],
@@ -172,6 +227,12 @@ class _SubtitleLayerState extends State<_SubtitleLayer> {
             style: _native,
           ),
       ],
+    );
+    // The release reaches here wherever the pointer is, as the press began inside.
+    text = Listener(
+      onPointerUp: (_) => _release(),
+      onPointerCancel: (_) => setState(() => drag = null),
+      child: text,
     );
     if (widget.blur && !hover) {
       text = ImageFiltered(imageFilter: AppBlur.subtitle, child: text);

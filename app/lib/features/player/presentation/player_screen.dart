@@ -58,7 +58,9 @@ import 'package:learnflex/features/subtitles/presentation/cubit/transcription_cu
 import 'package:learnflex/features/subtitles/presentation/cubit/transcription_state.dart';
 import 'package:learnflex/features/subtitles/presentation/subtitle_labels.dart';
 import 'package:learnflex/features/subtitles/presentation/widgets/subtitle_overlay.dart';
+import 'package:learnflex/features/vocabulary/domain/entities/vocab_entry.dart';
 import 'package:learnflex/features/vocabulary/domain/repositories/vocabulary_repository.dart';
+import 'package:learnflex/features/vocabulary/domain/vocabulary_filter.dart';
 import 'package:learnflex/features/word_cards/domain/entities/deck.dart';
 import 'package:learnflex/features/word_cards/domain/entities/word_card.dart';
 import 'package:learnflex/features/word_cards/domain/repositories/deck_repository.dart';
@@ -107,6 +109,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// that file.
   DeckCubit? deck;
   TranscriptionCubit? transcription;
+
+  /// The learner's saved words from the open file, which the timeline marks.
+  List<VocabEntry> savedHere = const [];
+
+  /// The most saved words one file's timeline asks for: the sidecar's page cap.
+  static const _mostSaved = 500;
 
   /// The line playback was last in, so entering a new one is noticed once.
   int lastCue = _noCue;
@@ -168,6 +176,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     setState(() {
       deck = null;
       transcription = null;
+      savedHere = const [];
       lastCue = _noCue;
     });
     sub.clear();
@@ -186,6 +195,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         mediaId: session.mediaId,
       );
     });
+    unawaited(loadSaved(session.mediaId));
     unawaited(
       followDeck(
         sub.sourcesLoaded(
@@ -233,15 +243,45 @@ class _PlayerScreenState extends State<PlayerScreen> {
     });
   }
 
-  /// A marker at every occurrence of every card whose word isn't known, at player time.
+  /// Reads the saved words of [mediaId] for the timeline. A failed read leaves
+  /// the timeline with the deck's words alone.
+  Future<void> loadSaved(String mediaId) async {
+    final result = await widget.vocabulary.search(
+      VocabularyFilter(mediaId: mediaId),
+      limit: _mostSaved,
+      offset: 0,
+    );
+    if (!mounted || mediaId != this.mediaId) return;
+    if (result case Right(value: (:final entries, total: _))) {
+      setState(() => savedHere = entries);
+    }
+  }
+
+  /// A marker at every occurrence of every card whose word isn't known, and at the line of
+  /// every saved word the deck doesn't hold, at player time. A deck card whose word is saved
+  /// is marked saved.
   List<Marker> get markers {
-    final shown = deck?.state.shown;
-    if (shown == null) return const [];
+    final shown = deck?.state.shown.toList() ?? const [];
     final offset = sub.state.offset;
+    final savedLemmas = {for (final e in savedHere) e.lemma};
+    final deckLemmas = {for (final c in shown) c.lemma};
     return [
       for (final c in shown)
         for (final o in c.occurrences)
-          (at: o.start + offset, term: c.term, expression: c.expression),
+          (
+            at: o.start + offset,
+            term: c.term,
+            expression: c.expression,
+            saved: c.saved || savedLemmas.contains(c.lemma),
+          ),
+      for (final e in savedHere)
+        if (e.start != null && !deckLemmas.contains(e.lemma))
+          (
+            at: e.start! + offset,
+            term: e.term,
+            expression: e.kind != 'word',
+            saved: true,
+          ),
     ];
   }
 
@@ -397,9 +437,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   /// Click: post the word's card (made on demand, cached per line and word).
-  /// Shift+click: add the word to or remove it from the "Ask about this" selection.
+  /// Shift+click: add the word to or remove it from the "Ask about this" selection,
+  /// pausing so the line stays while words are picked. A drag across words posts one
+  /// card for the phrase, through [postCard].
   void onWord(Cue cue, String word, int line, int token) {
     if (HardwareKeyboard.instance.isShiftPressed) {
+      unawaited(widget.player.pause());
       feed.pickWord(WordRef(cue.index, line, token), cue, word);
       return;
     }
@@ -437,6 +480,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
       return;
     }
     feed.rememberSaved(entry);
+    if (result case Right(value: final saved)) {
+      setState(() => savedHere = [...savedHere, saved]);
+    }
   }
 
   /// One card for the picked words together, read in the line of the first.
@@ -734,6 +780,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
                           player: widget.player,
                           selected: panel.selected.keys.toSet(),
                           onWord: onWord,
+                          onPhrase: postCard,
+                          onSelecting: () => unawaited(widget.player.pause()),
                         ),
                     ],
                   ),

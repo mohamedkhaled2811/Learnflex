@@ -12,7 +12,7 @@ import 'package:mocktail/mocktail.dart';
 
 class FakeSidecar extends Mock implements SidecarClient {}
 
-Map<String, dynamic> entry(int id, String term) => {
+Map<String, dynamic> entry(int id, String term, {String media = 'm1'}) => {
   'id': id,
   'term': term,
   'lemma': term,
@@ -24,8 +24,8 @@ Map<String, dynamic> entry(int id, String term) => {
   'sentence': 'That was $term, and you know it.',
   'notes': null,
   'status': 'learning',
-  'media_id': 'm1',
-  'media_title': 'Heat',
+  'media_id': media,
+  'media_title': media == 'm1' ? 'Heat' : 'Ronin',
   'media_path': '/films/heat.mkv',
   // No file, so the clip player is never started.
   'file_exists': false,
@@ -49,6 +49,7 @@ void main() {
           'entries': [entry(1, 'reckless'), entry(2, 'bail')],
         };
       }
+      if (path == '/review/1') return entry(1, 'reckless');
       if (path.startsWith('/review/1/preview')) {
         return {'again': 600, 'hard': 86400, 'good': 259200, 'easy': 777600};
       }
@@ -87,6 +88,40 @@ void main() {
     verify(() => sidecar.send('POST', '/review/1', {'rating': 'good'}))
         .called(1);
     expect(find.text('REVIEW · 2 OF 2'), findsOneWidget);
+  });
+
+  testWidgets("the film's words are down the side, the next film below", (
+    tester,
+  ) async {
+    when(() => sidecar.send('GET', any())).thenAnswer((i) async {
+      final path = i.positionalArguments[1] as String;
+      if (path.startsWith('/review/due')) {
+        return {
+          'due_count': 3,
+          'entries': [
+            entry(1, 'reckless'),
+            entry(2, 'bail'),
+            entry(3, 'heard', media: 'm2'),
+          ],
+        };
+      }
+      return <String, dynamic>{};
+    });
+    await pump(tester);
+
+    expect(find.text('DUE IN THIS FILM · 2'), findsOneWidget);
+    expect(find.text('word 1 of 2 from this film'), findsOneWidget);
+    expect(find.text('Ronin'), findsOneWidget);
+
+    // The timeline opens the word it names.
+    await tester.tap(find.text('bail').first);
+    await tester.pumpAndSettle();
+    expect(find.text('word 2 of 2 from this film'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Next film'));
+    await tester.pumpAndSettle();
+    expect(find.text('DUE IN THIS FILM · 1'), findsOneWidget);
+    expect(find.text('Ronin'), findsOneWidget);
   });
 
   test('intervals read like a person would say them', () {

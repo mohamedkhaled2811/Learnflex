@@ -22,6 +22,7 @@ class VocabEntryDto {
     required this.savedAtSeconds,
     this.ipa,
     this.notes,
+    this.mediaId,
     this.mediaTitle,
     this.mediaPath,
     this.startMs,
@@ -41,6 +42,7 @@ class VocabEntryDto {
     sentence: json['sentence'] as String,
     notes: json['notes'] as String?,
     status: json['status'] as String,
+    mediaId: json['media_id'] as String?,
     mediaTitle: json['media_title'] as String?,
     mediaPath: json['media_path'] as String?,
     // False once the film has been moved or deleted, which is why it is asked
@@ -72,6 +74,7 @@ class VocabEntryDto {
 
   /// unknown, learning or known.
   final String status;
+  final String? mediaId;
   final String? mediaTitle;
   final String? mediaPath;
   final bool fileExists;
@@ -96,6 +99,7 @@ class VocabEntryDto {
     sentence: sentence,
     notes: notes,
     status: status,
+    mediaId: mediaId,
     mediaTitle: mediaTitle,
     mediaPath: mediaPath,
     fileExists: fileExists,
@@ -131,7 +135,7 @@ class VocabularyPageDto {
 
 /// `GET /vocabulary/films`: the films to filter the list by.
 ///
-/// [Film] is already the three values the sidecar sends, so there is no
+/// [Film] is already the five values the sidecar sends, so there is no
 /// separate wire type here — the record is the shape.
 class VocabularyFilmsDto {
   const VocabularyFilmsDto({this.films = const []});
@@ -144,6 +148,8 @@ class VocabularyFilmsDto {
               mediaId: (film as Map<String, dynamic>)['media_id'] as String,
               title: film['title'] as String,
               count: film['count'] as int,
+              learning: film['learning'] as int,
+              due: film['due'] as int,
             ),
         ],
       );

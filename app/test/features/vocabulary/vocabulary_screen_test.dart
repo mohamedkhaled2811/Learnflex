@@ -66,7 +66,7 @@ void main() {
       if (path.startsWith('/vocabulary/films')) {
         return {
           'films': [
-            {'media_id': 'm1', 'title': 'Heat', 'count': 2},
+            {'media_id': 'm1', 'title': 'Heat', 'count': 2, 'learning': 2, 'due': 1},
           ],
         };
       }
@@ -130,6 +130,23 @@ void main() {
     await tester.tap(find.text('Known'));
     await tester.pumpAndSettle();
     expect(paths.last, allOf(contains('status=known'), contains('q=boss')));
+  });
+
+  testWidgets('a film filter can be set back to any', (tester) async {
+    await pump(tester);
+
+    await tester.tap(find.text('Film: any'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Heat').last);
+    await tester.pumpAndSettle();
+    expect(paths.last, contains('media_id=m1'));
+
+    await tester.tap(find.text('Film: Heat'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('any').last);
+    await tester.pumpAndSettle();
+    expect(paths.last, isNot(contains('media_id')));
+    expect(find.text('Film: any'), findsOneWidget);
   });
 
   testWidgets('a missing file disables Play clip', (tester) async {

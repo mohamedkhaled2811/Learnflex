@@ -110,6 +110,9 @@ abstract final class ColorManager {
 
   static const expression = Color(0xFFF0B232);
 
+  /// A word the learner saved, as the timeline marks it.
+  static const saved = Color(0xFFFF7AB6);
+
   static const again = Color(0xFFF2555A); // review grades and the known status
 
   static const good = Color(0xFF3BA55C);

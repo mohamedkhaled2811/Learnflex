@@ -154,14 +154,14 @@ void main() {
   test('the films to filter by come back with their counts', () {
     final films = VocabularyFilmsDto.fromJson({
       'films': [
-        {'media_id': 'm1', 'title': 'one', 'count': 40},
-        {'media_id': 'm2', 'title': 'two', 'count': 3},
+        {'media_id': 'm1', 'title': 'one', 'count': 40, 'learning': 12, 'due': 5},
+        {'media_id': 'm2', 'title': 'two', 'count': 3, 'learning': 0, 'due': 0},
       ],
     }).films;
 
     expect(films, [
-      (mediaId: 'm1', title: 'one', count: 40),
-      (mediaId: 'm2', title: 'two', count: 3),
+      (mediaId: 'm1', title: 'one', count: 40, learning: 12, due: 5),
+      (mediaId: 'm2', title: 'two', count: 3, learning: 0, due: 0),
     ]);
   });
 

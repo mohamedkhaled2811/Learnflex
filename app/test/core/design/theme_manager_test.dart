@@ -7,9 +7,9 @@
 ///
 /// - **No `dialogTheme`.** In Flutter 3.47 `Dialog` and `AlertDialog` share
 ///   `dialogTheme.backgroundColor`; there is no separate `alertDialogTheme` to pin. The app's
-///   three dialogs are a transparent wrapper round a frosted plate, while its three
-///   `AlertDialog`s want Material's dark surface at 62%. One field cannot be both, so the
-///   colour stays on the three `Dialog` call sites and the theme keeps out of it.
+///   three dialogs are a transparent wrapper round a frosted plate, while its four
+///   `AlertDialog`s want a solid surface, because nothing blurs what is behind them. One
+///   field cannot be both, so the colour stays on each call site and the theme keeps out of it.
 /// - **No `progressIndicatorTheme`.** The eight `LinearProgressIndicator`s want four
 ///   different thicknesses — `AppScale.s2`, `s3`, `s4` and the 4 px default — so one
 ///   `linearMinHeight` would flatten five of them. A restyle wearing a refactor's clothes.
@@ -87,8 +87,8 @@ void main() {
       surface,
       theme.colorScheme.surfaceContainerHigh,
       reason:
-          'this is what the notes, known-words and export dialogs draw today. A global '
-          'dialogTheme would leave them with nothing behind the glass.',
+          'the theme leaves AlertDialog on Material\'s surface; the notes, known-words, '
+          'export and film-picker dialogs set the solid menu surface themselves.',
     );
   });
 

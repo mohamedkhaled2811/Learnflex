@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/gradient_manager.dart';
 import 'package:learnflex/core/design/icons_manager.dart';
@@ -15,7 +14,8 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 /// A line of a film in its own small player, drawn over the bottom of the
-/// picture. A file that is missing or cannot play shows the line as text.
+/// picture, with buttons under it to pause, play and repeat the clip. A file
+/// that is missing or cannot play shows the line as text.
 class ClipView extends StatefulWidget {
   const ClipView({
     super.key,
@@ -79,6 +79,16 @@ class _ClipViewState extends State<ClipView> {
     await p.play();
   }
 
+  /// Pauses a playing clip; else plays on, from the start once it has ended.
+  Future<void> toggle() async {
+    final p = player;
+    if (p == null) return;
+    if (p.state.playing) return p.pause();
+    final pos = p.state.position;
+    if (pos >= widget.to || pos < widget.from) return replay();
+    await p.play();
+  }
+
   @override
   void dispose() {
     stopper?.cancel();
@@ -89,7 +99,7 @@ class _ClipViewState extends State<ClipView> {
   @override
   Widget build(BuildContext context) {
     final playable = widget.playable && controller != null && !failed;
-    return ClipRRect(
+    final clip = ClipRRect(
       borderRadius: BorderRadius.circular(AppRadii.subtitle),
       child: AspectRatio(
         aspectRatio: 16 / 7,
@@ -121,21 +131,38 @@ class _ClipViewState extends State<ClipView> {
                   style: AppTextStyles.onPicture(size: AppFontSize.s16),
                 ),
               ),
-              if (playable)
-                Positioned(
-                  top: AppScale.s8,
-                  right: AppScale.s8,
-                  child: CtlButton(
-                    label: context.l10n.playAgain,
-                    onPressed: replay,
-                    background: ColorManager.scrimSoft,
-                    child: const Icon(AppIcons.replay, size: AppScale.s18),
-                  ),
-                ),
             ],
           ),
         ),
       ),
+    );
+    if (!playable) return clip;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        clip,
+        const SizedBox(height: AppScale.s8),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            StreamBuilder<bool>(
+              stream: player!.stream.playing,
+              initialData: player!.state.playing,
+              builder: (context, playing) => CtlButton(
+                label: playing.data! ? context.l10n.pause : context.l10n.play,
+                onPressed: toggle,
+                child: Icon(playing.data! ? AppIcons.pause : AppIcons.play),
+              ),
+            ),
+            const SizedBox(width: AppScale.s8),
+            CtlButton(
+              label: context.l10n.playAgain,
+              onPressed: replay,
+              child: const Icon(AppIcons.replay),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
