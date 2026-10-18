@@ -84,9 +84,9 @@ class ReviewCubit extends Cubit<ReviewState> {
         return failure.message;
       case Right(value: final status):
         final graded = {...state.graded, entry.id: rating};
-        final next = state.copyWith(graded: graded).nextUngraded(
-          state.position + 1,
-        );
+        final next = state
+            .copyWith(graded: graded)
+            .nextUngraded(state.position + 1);
         emit(
           state.copyWith(
             graded: graded,

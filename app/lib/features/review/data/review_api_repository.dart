@@ -40,11 +40,10 @@ class ReviewApiRepository implements ReviewRepository {
   });
 
   @override
-  Future<Result<String>> grade(int entryId, String rating) =>
-      attempt(() async {
-        final res = await _sidecar.send('POST', '/review/$entryId', {
-          'rating': rating,
-        });
-        return VocabEntryDto.fromJson(res).toDomain().status;
-      });
+  Future<Result<String>> grade(int entryId, String rating) => attempt(() async {
+    final res = await _sidecar.send('POST', '/review/$entryId', {
+      'rating': rating,
+    });
+    return VocabEntryDto.fromJson(res).toDomain().status;
+  });
 }

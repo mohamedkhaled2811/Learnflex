@@ -437,10 +437,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   /// Click: post the word's card (made on demand, cached per line and word).
-  /// Shift+click: add the word to or remove it from the "Ask about this" selection.
-  /// A drag across words posts one card for the phrase, through [postCard].
+  /// Shift+click: add the word to or remove it from the "Ask about this" selection,
+  /// pausing so the line stays while words are picked. A drag across words posts one
+  /// card for the phrase, through [postCard].
   void onWord(Cue cue, String word, int line, int token) {
     if (HardwareKeyboard.instance.isShiftPressed) {
+      unawaited(widget.player.pause());
       feed.pickWord(WordRef(cue.index, line, token), cue, word);
       return;
     }
@@ -779,6 +781,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                           selected: panel.selected.keys.toSet(),
                           onWord: onWord,
                           onPhrase: postCard,
+                          onSelecting: () => unawaited(widget.player.pause()),
                         ),
                     ],
                   ),

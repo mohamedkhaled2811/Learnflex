@@ -32,6 +32,7 @@ class SubtitleOverlay extends StatelessWidget {
     required this.selected,
     required this.onWord,
     required this.onPhrase,
+    required this.onSelecting,
   });
 
   final VideoPlayerRepository player;
@@ -42,6 +43,9 @@ class SubtitleOverlay extends StatelessWidget {
 
   /// A drag across neighbouring words of one line: the phrase as it is written.
   final void Function(Cue cue, String phrase) onPhrase;
+
+  /// A drag has reached past the word it started on: a phrase is being picked.
+  final VoidCallback onSelecting;
 
   @override
   Widget build(
@@ -61,6 +65,7 @@ class SubtitleOverlay extends StatelessWidget {
       selected: selected,
       onWord: onWord,
       onPhrase: onPhrase,
+      onSelecting: onSelecting,
     ),
   );
 }
@@ -76,6 +81,7 @@ class _SubtitleLayer extends StatefulWidget {
     required this.selected,
     required this.onWord,
     required this.onPhrase,
+    required this.onSelecting,
   });
 
   final VideoPlayerRepository player;
@@ -94,6 +100,7 @@ class _SubtitleLayer extends StatefulWidget {
   final Set<WordRef> selected;
   final void Function(Cue cue, String word, int line, int token) onWord;
   final void Function(Cue cue, String phrase) onPhrase;
+  final VoidCallback onSelecting;
 
   @override
   State<_SubtitleLayer> createState() => _SubtitleLayerState();
@@ -155,6 +162,7 @@ class _SubtitleLayerState extends State<_SubtitleLayer> {
   void _reach(Cue cue, int line, int token) {
     final d = drag;
     if (d == null || !identical(d.cue, cue) || d.line != line) return;
+    if (d.from == d.to && token != d.from) widget.onSelecting();
     setState(() => drag = (cue: cue, line: line, from: d.from, to: token));
   }
 
