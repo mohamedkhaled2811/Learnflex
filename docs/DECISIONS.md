@@ -984,9 +984,18 @@ disk took minutes to open, twice over (the main line and the second line were re
 the app had nothing to show while it happened. `POST /subtitles/load` now starts that read on a background
 thread and answers with what has been read so far.
 
-- **The read is windowed**: the first two minutes of the film, then ten-minute stretches overlapping by five
-  seconds. The first lines are on screen in seconds, and the rest arrive long before playback reaches them.
-  A line read twice because of the overlap is kept once, by start time.
+- **The read is windowed**: one minute of the film, then stretches that double, up to five minutes, each
+  overlapping the next by five seconds. The first lines are on screen in seconds, and the rest arrive long
+  before playback reaches them. A line read twice because of the overlap is kept once, by start time.
+- **The first window is short and the cap is low because `progress` moves once per window.** ffmpeg's
+  `-progress` reports nothing at all while `-copyts` keeps the film's own times, so the share read can only
+  be published when a window ends. With ten-minute stretches the number sat still for one window at a time —
+  27 s on a large remux — which read as a frozen screen. Growing from one minute to a five-minute cap costs
+  a few extra ffmpeg starts over the film and keeps the number moving every few seconds: on a 60 fps 4K
+  remux the first answer came back before the first poll, the first percent at 2.8 s, the next every 3–11 s,
+  and the whole 1 719-line track at 148 s. The 16.5 GB film that the ten-minute windows were measured on
+  still finishes in 229.8 s against 229 s, so the shorter windows cost the read nothing. A 2 448-cue track
+  read the same way matches one full read cue for cue, with nothing missing and nothing read twice.
 - **`ready` says whether the track has been read to its end, `progress` how much of the film is behind the
   reader.** `source_id` is null until the whole track is stored. `since` asks only for the lines after the
   ones already in hand, so a poll stays small.

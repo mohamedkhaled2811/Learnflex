@@ -9,11 +9,15 @@ def srt(start_ms: int, end_ms: int, text: str = "line") -> bytes:
     return f"1\n{stamp(start_ms)} --> {stamp(end_ms)}\n{text}\n".encode()
 
 
-def test_windows_open_short_and_grow():
-    assert list(embedded_track.windows(25 * 60 * 1000))[:3] == [
-        (0, embedded_track.FIRST_WINDOW_MS),
-        (embedded_track.FIRST_WINDOW_MS, embedded_track.WINDOW_MS),
-        (embedded_track.FIRST_WINDOW_MS + embedded_track.WINDOW_MS, embedded_track.WINDOW_MS),
+def test_windows_open_short_and_grow_to_a_cap():
+    first, cap = embedded_track.FIRST_WINDOW_MS, embedded_track.WINDOW_MS
+    assert list(embedded_track.windows(20 * 60 * 1000)) == [
+        (0, first),
+        (first, 2 * first),
+        (3 * first, 4 * first),
+        (7 * first, cap),
+        (7 * first + cap, cap),
+        (7 * first + 2 * cap, cap),
     ]
 
 
@@ -47,22 +51,25 @@ def test_a_window_with_no_dialogue_in_it_is_not_a_failure(monkeypatch):
 
     monkeypatch.setattr(embedded_track, "extract_track", fake_extract)
 
+    windows = list(embedded_track.windows(15 * 60 * 1000))
     cues = embedded_track.read_track("film.mkv", 2, "subrip", 15 * 60 * 1000)
 
-    assert [c["start_ms"] for c in cues][:2] == [embedded_track.FIRST_WINDOW_MS + 4000,
-                                                 embedded_track.FIRST_WINDOW_MS + embedded_track.WINDOW_MS + 4000]
+    assert [c["start_ms"] for c in cues][:2] == [windows[1][0] + 4000, windows[2][0] + 4000]
 
 
 def test_a_cue_read_in_two_windows_is_kept_once(monkeypatch):
     def fake_extract(video, index, codec, start_ms=0, duration_ms=None):
-        # The line just before the first window's end is read again at the start of the next window, which
-        # begins where that window's overlap did.
-        return srt(124000, 125000) if start_ms == 0 else srt(start_ms + 4000, start_ms + 5000)
+        # A line that straddles the first window's end is read inside that window's overlap and again by
+        # the window that follows it.
+        if start_ms < embedded_track.FIRST_WINDOW_MS * 2:
+            return srt(63000, 64000)
+        return srt(start_ms + 4000, start_ms + 5000)
 
     monkeypatch.setattr(embedded_track, "extract_track", fake_extract)
 
+    windows = list(embedded_track.windows(15 * 60 * 1000))
     cues = embedded_track.read_track("film.mkv", 2, "subrip", 15 * 60 * 1000)
 
     starts = [c["start_ms"] for c in cues]
-    assert starts == sorted(set(starts))
-    assert starts == [124000, 724000]
+    assert starts == sorted(set(starts)), "the overlap's second reading is dropped"
+    assert starts[:2] == [63000, windows[2][0] + 4000]

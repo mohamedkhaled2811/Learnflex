@@ -12,15 +12,16 @@ from typing import Callable
 from .subtitle_extractor import extract_track
 from .subtitle_parser import parse_subtitles
 
-FIRST_WINDOW_MS = 2 * 60 * 1000  # the lines a learner reads first
-WINDOW_MS = 10 * 60 * 1000
+FIRST_WINDOW_MS = 60 * 1000  # the lines a learner reads first
+GROWTH = 2  # each window after the first is twice as long as the one before it,
+WINDOW_MS = 5 * 60 * 1000  # up to this: a read that reports how far it has got, often, costs little of it
 OVERLAP_MS = 5 * 1000  # a line that starts just before a window's end is read in that window too
 
 Publish = Callable[[list[dict], float], None]
 
 
 def windows(duration_ms: int | None) -> Iterator[tuple[int, int | None]]:
-    """(start, length) for each stretch to read: a short one first, then long ones, and one endless one
+    """(start, length) for each stretch to read: short ones first, growing to the cap, and one endless one
     when the film's length is not known."""
     if not duration_ms:
         yield 0, None
@@ -29,7 +30,7 @@ def windows(duration_ms: int | None) -> Iterator[tuple[int, int | None]]:
     while start < duration_ms:
         yield start, length
         start += length
-        length = WINDOW_MS
+        length = min(length * GROWTH, WINDOW_MS)
 
 
 def read_track(video: Path, index: int, codec: str, duration_ms: int | None, fps: float | None = None,
