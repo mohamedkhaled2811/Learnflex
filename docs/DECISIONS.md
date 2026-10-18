@@ -1009,3 +1009,30 @@ thread and answers with what has been read so far.
   halves the speed of the one the learner is reading.
 - **The pre-watch screen shows the share read** instead of the "make subtitles from the audio" offer, which
   was answering for a film that had subtitles all along.
+
+## 2026-10-18 — An indexed subtitle track is read whole; windows stay for what the index cannot serve
+
+The windowed read above made a track usable while it arrived, but a full track still cost 148–230 s on the
+library's films, because ffmpeg demuxes from the file's first byte. Matroska carries an index of its own,
+so a track it can serve no longer waits for ffmpeg at all.
+
+- **`Cues` names every subtitle block's position, so the track is read block by block and the SRT is built
+  in the sidecar.** For each cue the index holds the cluster's segment-relative position and the block's
+  offset inside it; `services/subtitles/indexed_track.py` seeks straight to each block and reads a 4 KB
+  window around it — one I/O per cue, no demux walk over video bytes. Cold reads on the hard disk: the
+  16.46 GB film 227.9 s → ~16 s, a 2,462-cue film 92.3 s → ~16 s, Obsession 148 s → ~11 s.
+- **All or nothing: the index serves a track whole or not at all.** `read_track` tries
+  `read_indexed_track` first and keeps its answer only when it is complete; a single unreachable cue, a
+  file that is not Matroska, a codec that is not `subrip`, a compressed track or a file with no cues for
+  the stream returns None and the windowed ffmpeg read runs unchanged. A partial fast read never reaches
+  the database.
+- **`index` is ffmpeg's stream counting, spelled out.** The caller's stream index is the position of the
+  track's entry in `Tracks`, which is the order `ffprobe` numbers streams and `Cues` entries agree on —
+  checked against `ffprobe`'s stream list on films with 38+ subtitle tracks.
+- **The fast read publishes once, at 1.0.** The controller contract is untouched: the whole track arrives
+  in one answer, and `preparing` ends within seconds instead of moving percent by percent.
+- **Verified cue-for-cue against the ffmpeg readings taken during the diagnosis** (temp baselines, not
+  committed), on `(start_ms, end_ms, text)`: Spider-Man track 2 1775/1775, F1 track 2 2462/2462, Obsession
+  track 6 1719/1719 — the last matching the committed 148 s baseline's count too. `test_indexed_track.py`
+  covers the tiny ffmpeg-built fixtures, the refused cases, a cue-less Matroska exercising the fallback,
+  and that a load never calls ffmpeg for a track the index serves.
