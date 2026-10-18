@@ -97,31 +97,41 @@ and cue-identical* before it ships) → **step 3** stop gating the screen on the
 
 ---
 
-## 5. Step 1 — pre-watch track pickers (in progress)
+## 5. Step 1 — pre-watch track pickers (**done**)
 
-### What already exists (surveyed)
+### Outcome
 
-- **The in-play menu already picks both** — [tracks_menu.dart](../app/lib/features/player/presentation/widgets/tracks_menu.dart)
-  `TracksMenu` lists audio tracks (`player.now.audioTracks`, checked against
-  `await player.playingAudioTrackId()`, selected via `unawaited(player.selectAudioTrack(t))`) and
-  subtitle sources (`onSource`). Its label helpers are `static` and private: `_label(l10n, PlayerTrack)`
-  and `_sourceLabel(SubtitleSource)` — **extract them** to a shared helper so the pre-watch pickers
+Done and committed as `364e106` (code + tests) with the findings written up as `df3fb0d`.
+
+- A shared label helper `[track_labels.dart](app/lib/features/player/presentation/widgets/track_labels.dart)`
+  holds the two menu label functions; `TracksMenu` and the new pre-watch pickers both use them, so they
   print identical labels.
-- **The pre-watch panel has no pickers** — [pre_watch.dart](../app/lib/features/player/presentation/widgets/pre_watch.dart)
-  `PreWatch` receives callbacks only; it already does `context.watch<SubtitlesCubit>()` so
-  `state.sources` / `state.source` are readable, but selecting a track needs `mediaId`, which only the
-  screen has → pass an `onSource` callback like every other action.
-- **Call site** — [player_screen.dart:709](../app/lib/features/player/presentation/player_screen.dart#L709)
-  `PreWatch(cues:, discovering:, onRetrySubtitles:, … )`; the screen holds `player`
-  (`VideoPlayerRepository`, line 85), `sub` (SubtitlesCubit), `mediaId`, `playhead`.
-- **Default choice** — `PickDefaultSource` picks the default main/native line from the sources; the
-  picker must *show* that default, not change it.
-- **Audio list source** — `PlaybackSnapshot.audioTracks` (`features/player/domain/entities/playback_snapshot.dart`)
-  filled by `media_kit_video_player.dart` (line ~125) from libmpv. **Open question:** is it populated
-  before playback starts? Check `MediaKitVideoPlayer.open`; if tracks only appear after the engine
-  loads the file, decide whether the picker waits for them (watch the snapshot) or shows nothing yet.
-- `/media/open` returns subtitle sources only (no audio list) — audio comes from the player, so no
-  sidecar change is needed for this step.
+- The pre-watch screen now has pickers, in a new file
+  `[pre_watch_tracks.dart](app/lib/features/player/presentation/widgets/pre_watch_tracks.dart)`:
+  a subtitle picker and an audio picker, shown only when there is a choice (≥2 candidates, or ≥2 audio
+  tracks). The audio picker reads the engine's track list from `player.state` because the file can finish
+  loading after the screen is drawn.
+- `[pre_watch.dart](app/lib/features/player/presentation/widgets/pre_watch.dart)` receives `player` and
+  `onSource`; `[player_screen.dart](app/lib/features/player/presentation/player_screen.dart)` wires them.
+- `[tracks_menu.dart](app/lib/features/player/presentation/widgets/tracks_menu.dart)` uses the shared
+  helpers, so its own private `_label` / `_sourceLabel` functions are gone.
+- Tests: the picker templates the engine load lazily and posts audio tracks through
+  `[fake_video_player.dart](app/test/support/fake_video_player.dart)`; new tests cover
+  "several subtitle tracks", "one line + one track of sound", "several audio tracks" and that the
+  `{on10n}`-style `signal` overwrite still works.
+
+### Answer to the open question from the plan
+
+Does audio appear before playback starts, i.e. can the picker show the track list on day one?
+**Yes, with a caveat.** `MediaKitVideoPlayer.open(Media(path))` is synchronous: the file descriptor is
+created and `listen` registration begins ("[`media_kit_video_player.dart`](../app/lib/features/player/data/media_kit_video_player.dart)"),
+but the track list comes from the decoder status, not from the open itself.
+[`MediaKitVideoPlayer._snapshot()`](app/lib/features/player/data/media_kit_video_player.dart) (line ~117) builds `audioTracks` from `_player.state.tracks.audio`,
+so the picker only sees tracks once the player emits a `PlaybackSnapshot` for that file. In the
+pre-watch screen that first snapshot is already in flight — `open` was called before `_register` — so the
+picker collects it lazily (`StreamBuilder` on `player.state`, initial data `player.now`) and re-polls when
+the track list changes. The test in `§5.3` simulates exactly that: the screen is built before the reports
+land, and the audio picker appears once they do.
 
 ### Files to touch
 
@@ -147,6 +157,18 @@ and cue-identical* before it ships) → **step 3** stop gating the screen on the
 - Comments say what code *is*, never how/why it was written or which task it belongs to.
 - `flutter analyze` and `flutter test` must both be green before finishing.
 
+### Verification of step 1 (as run)
+
+From the app directory, in this session: `flutter analyze` clean; the pre-watch tests pass via
+`flutter test test/features/player/presentation/widgets/pre_watch_test.dart` (10 tests, the three new
+pick-test cases among them after switching to bounded pumps because the preparing progress bar leaves
+`pumpAndSettle` unresolved). The next turn ran `flutter analyze` and the full `flutter test` and both were
+green at commit `364e106`.
+
+---
+
+## 6. Step 2 — index-driven extractor (design notes, not started)
+
 ---
 
 ## 6. Step 2 — index-driven extractor (design notes, not started)
@@ -159,30 +181,83 @@ and cue-identical* before it ships) → **step 3** stop gating the screen on the
 `SubtitleController._read` gets all cues immediately, publishes `progress=1.0`, and writes the source
 once as before. Keep the windowed ffmpeg path as the **fallback** for anything the fast path refuses.
 
-- **MKV:** a small EBML walker — read the header/SeekHead/Cues, walk clusters, parse each block's
-  header (VINT track number, size, timecode, lacing flags), `seek()` past payloads of other tracks and
-  read only ours. Must handle lacing (multiple frames per block), header-stripping compression, and
-  bail out cleanly (→ ffmpeg) on zlib/encryption/unknown codecs. Estimate ~300–400 lines.
-- **MP4:** parse `moov/trak/mdia/minf/stbl` (`stsd`, `stts`, `stsc`, `stsz`, `stco`/`co64`) to get each
-  subtitle sample's byte range. **Risk:** MP4 subtitles are usually `tx3g`/mov_text (binary timed text)
-  or `wvtt`/`stpp`, not raw SRT — a payload decoder would be needed, or keep MP4 on the ffmpeg path
-  for now. Verify which codecs your files actually use before building:
-  `ffprobe -select_streams s -show_entries stream=codec_name -of csv <file>`.
-- Payloads in MKV for `subrip`/`ass` are raw text → feed straight into the existing
-  `parse_subtitles` (ASS stays ASS; subrip passes through).
+### Codec profile of the library (measured 2026-10-18)
 
-**Verification protocol (required before step 3):**
+Determined from `ffprobe` on every film under `F:\Media\Movies` that is an MKV or MP4:
 
-1. Unit tests on a tiny MKV/MP4 built by ffmpeg in-test (pattern exists in
-   `sidecar/tests/test_subtitle_sources.py`).
-2. Cue-for-cue diff against ffmpeg on real files (recreate the deleted `_diff.py` harness: full
-   `extract_track` + `parse_subtitles` vs `read_track`, compare `(start_ms, end_ms, text)` lists).
-3. **Timing on a cold file, measured end-to-end** through the polling harness (pattern: the deleted
-   `_watch_progress.py` — `TestClient(create_app('t', 'sqlite:///<tmp>', tmpdir))`, `Bearer t`, poll
-   `POST /subtitles/load` every 400 ms). Compare against the 229.8 s Spider-Man / 148 s Obsession
-   baselines. Warm-cache numbers are meaningless — use a film not read recently, or state the caveat.
+| File | Format | Subtitle codecs present |
+| --- | --- | --- |
+| `Spider-Man.Brand.New.Day.2026.web.mkv` (16.46 GB, 38 subs, classic remux, packaged with episode shorter than main movie) | MKV | `subrip` only |
+| `Toy.Story.5.2026.2160p.WEB-DL.DV.HDR10+[Ben The Men].mp4` (21.7 GB, 25 subs) | MP4 | `mov_text` only |
+| Every other MKV in the library (F1, Project Hail Mary, Obsession, Bugonia, Send Help, …; 8–42 subs each) | MKV | `subrip` and/or `hdmv_pgs_subtitle` |
+| Backrooms MP4 (21.7 GB, 3 subs) | MP4 | `mov_text` only |
 
-## 7. Step 3 — unblock the screen early (design notes, do not start before step 2 is verified)
+### What to build, strictly from that profile
+
+- **MKV — `subrip` only today.** Every MKV subtitle that this codebase can actually parse is raw SRT inside
+  Matroska blocks: `fetch` reads the MKV for the block's byte offset and size and `SeekHead` of the
+  `Cues` element for the file to find them. Blocks are raw text (`subrip` codec); feed the bytes straight
+  into the existing `parse_subtitles` (ASS stays ASS; subrip passes through). This is the only realistic
+  win on a cold HDD because the files are big (16–30 GB) and the walk costs minutes today.
+- **MP4 — `mov_text`**: if you want an MP4 fast path too, first check which codecs your MP4 subtitles are
+  actually measured to be: `ffprobe -select_streams s -show_entries stream=codec_name -of csv <file>`. The
+  plan already noted that MP4 subtitles are usually `tx3g`/mov_text — binary timed text — not raw SRT.
+  Parsing them means implementing the `tx3g`/`stsd`+`stts`/`stsc`/`stsz`/`stco`/`co64` decode pipeline,
+  which is real work for a track format the library already reads perfectly with ffmpeg. My advice for an
+  earlier step is to **leave MP4 on the ffmpeg path for now** and only build the MP4 index reader if:
+  (a) you confirm a structurally fast path is not available without a separate `mp4box`/telemetry transport
+  or (b) the slowness shows up on MP4 too in the real end-to-end timing (it should not: ffprobe already
+  enumerates those positions from `moov` in 8.8 s on a 21.7 GB file).
+- **Pag** `hdmv_pgs_subtitle` tracks are image-first — they are in the menu already and nothing in this
+  codebase reads their text; they stay on the ffmpeg path by default.
+- **Output shape** — one call that returns every cue of a track. `SubtitleController._read` treats the
+  result the same as any other call: publish `progress=1.0` once, then write *the complete track* to the
+  database as before. Do not tee the fast path into the windowed poll loop — that puts partial progress in
+  the UI, which is the opposite of "/subtitles/load answered as it is read" and is exactly what landed us in
+  the slow-loading-perception problem we are fixing here.
+
+### Before writing it: the verification bar
+
+The extractor is only merged when it is **both faster and cue-identical** on real files, against the
+already-committed baselines (`2e83057` + the handoff file `df3fb0d`):
+
+1. **Cue-for-cue** against a full ffmpeg read on at least one MKV that the library has. Recreate the
+   deleted harness as `sidecar/_diff.py` (or similar, inside `sidecar/` and gitignored): full
+   `extract_track(..., codec) + parse_subtitles(...)` vs the fast path on `(start_ms, end_ms, text)`. The
+   handoff file `df3fb0d` records that 1,719-line track is cue-for-cue identical to one full ffmpeg
+   extraction — do not regress that.
+2. **Cold end-to-end timing** through the app's own polling loop, before and after the change, on a film
+   not recently read (page cache numbers are lies). Baseline numbers recorded in `df3fb0d`: Spider-Man
+   16.46 GB full track 229.8 s (0–2.8 s per percent), Obsession 6,543 s track 148 s. The target for the
+   cold MKV read is whatever the index-driven approach actually achieves — the plan's "~20–30 s on this HDD"
+   was a floor estimate (16 ms random hop × one hop per subtitle block), not a promise; report the real
+   number and run it twice.
+3. **Unit tests on tiny files** built by ffmpeg in-test, matching the pattern in
+   `sidecar/tests/test_subtitle_sources.py` (small MKV/MP4 aimed to elicit the exact track, with at least
+   one cue of text the fast path is expected to return).
+
+The `services/subtitles/embedded_track.py` reader is the centre of this: today it owns
+`FIRST_WINDOW_MS = 60_000`, `WINDOW_MS = 5 * 60_000`, `GROWTH = 2`, `OVERLAP_MS = 5_000`, `windows()`
+and `read_track()`. A fast `extract_track(video, index, codec, start_ms=0, duration_ms=None)` signature
+exists as the ffmpeg wrapper in `services/subtitles/subtitle_extractor.py` today; the decision is whether
+the same signature gains a codec/codec-family dispatcher (MKV `subrip` → EBML walker, everything else →
+`ffmpeg` fallback) or whether a separate reader module is added and `embedded_track.read_track`
+delegates. Either is fine; prefer the smaller diff and keep the `progress` contract truthful.
+
+### Something this plan does not yet know
+
+Whether the one fast path needs to care about the film's stored length at all — today the windowed reader
+is given `duration_ms` from `ffprobe`'s `format.duration` (or `None` and reads to the end) and the
+`windows()` function turns that into a `(start, length)` ladder. The index-driven reader does not need
+`duration_ms` to find tracks — it finds them by the track id and reads their block/entry list — but
+`SubtitleController._read` still passes `duration_ms` (or `None`) into `read_track` today. Decide whether
+the fast path signature keeps that argument (harmless) or whether the caller becomes responsible for not
+asking the fast path for a film whose duration it does not know.
+
+## 7. Step 3 — unblock the screen early (still the last step, after step 2 is verified)
+
+Still the last step, after step 2 is fast and cue-identical on real files. Do not start it before that is
+proven — see `§6` verification bar.
 
 Today `SubtitlesCubit.selectSource` answers only when `ready` (whole track), so the deck — and the
 learner's sense that loading finished — waits for the full read. Change: treat the track as
@@ -218,8 +293,12 @@ user whether to commit at the end or as we go (they chose commits at the end so 
 
 ## 10. Immediate next actions when resuming
 
-1. Read `features/player/data/media_kit_video_player.dart` to confirm when `audioTracks` fills.
-2. Extract the label helpers, add the picker section to `PreWatch`, wire it in `player_screen.dart`.
-3. Add/extend l10n keys (both languages), extend `pre_watch_test.dart`, run
-   `flutter analyze` + `flutter test`.
-4. Then step 2 (extractor), with the verification protocol in §6.
+1. Optionally re-read the same two files above (the audio-track timing question is now answered in §5:
+   `open` does sync and the picker live-reads the stream) — this is the file that the next turn was going to
+   read anyway, so it is fine to keep on the resume list if the new owner wants to confirm `open` does not
+   block the libmpv load.
+2. Step 2 (index-driven extractor), with the verification protocol in §6 (not §6 again — do not start step 3
+   until step 2 is proven faster and cue-identical on real files). Start there.
+3. Re-run the full suite before finishing any commit: `cd app && flutter analyze && flutter test` and
+   `cd sidecar && .venv/Scripts/python.exe -m pytest -q`. Commit one logical change at a time; never push
+   without asking.
