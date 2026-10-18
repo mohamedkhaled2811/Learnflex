@@ -99,8 +99,11 @@ class SubtitlesCubit extends Cubit<SubtitlesState> {
   /// finished transcription both reach the tracks menu.
   ///
   /// A track inside the film is read a stretch at a time: its lines are put on
-  /// screen as they arrive, and this answers when the whole track has been read.
-  /// Null comes back when there is nothing to load or the reply was stale.
+  /// screen as they arrive, and once they reach [at] the status says loaded —
+  /// the film can be watched — while the read runs on to the end. This answers
+  /// when the whole track has been read, so a deck is only ever built on a
+  /// complete track. Null comes back when there is nothing to load or the reply
+  /// was stale.
   ///
   /// [at] is where playback is. The line of the track being replaced stays until
   /// the new one has been read past that point, so switching a track in the
@@ -158,10 +161,16 @@ class SubtitlesCubit extends Cubit<SubtitlesState> {
             return LoadedCues(sourceId: loaded.sourceId, cues: lines);
           }
           final read = List<Cue>.unmodifiable(cues);
+          // Lines that have reached the playhead are what watching needs, so the
+          // status stops saying the track is still being read; the read itself
+          // runs on for the deck, which is built on the complete track.
+          final reached = _readPast(read, at);
           emit(
             state.copyWith(
-              cues: _readPast(read, at) ? read : state.cues,
-              status: SubtitlePreparing(loaded.progress),
+              cues: reached ? read : state.cues,
+              status: reached
+                  ? SubtitleLinesLoaded(read.length)
+                  : SubtitlePreparing(loaded.progress),
             ),
           );
       }
