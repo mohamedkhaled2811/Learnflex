@@ -76,7 +76,7 @@ class ControlBar extends StatelessWidget {
   final VoidCallback onReplaySlow;
   final VoidCallback onTranslateLine;
   final VoidCallback? onSpeech; // make subtitles from the audio
-  final List<Marker> markers; // unknown words, at player time
+  final List<Marker> markers; // unknown and saved words, at player time
   final bool pauseOnUnknown;
   final VoidCallback? onPauseOnUnknown;
 

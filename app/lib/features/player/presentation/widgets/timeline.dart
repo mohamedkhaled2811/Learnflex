@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/blur_manager.dart';
 import 'package:learnflex/core/design/borders_manager.dart';
@@ -13,7 +15,7 @@ import 'package:learnflex/features/player/domain/entities/loop_range.dart';
 import 'package:learnflex/features/player/domain/entities/marker.dart';
 import 'package:learnflex/features/player/domain/repositories/video_player_repository.dart';
 
-/// Seek bar: tap to jump, drag to scrub (seeks on release). Unknown-word markers sit on the
+/// Seek bar: tap to jump, drag to scrub (seeks on release). Unknown- and saved-word markers sit on the
 /// track; hovering one lists its words, clicking it seeks to 2 s before its line.
 class Timeline extends StatefulWidget {
   const Timeline({
@@ -221,6 +223,15 @@ class _TimelinePainter extends CustomPainter {
   /// The diamond drawn for an expression is this much wider than a word's dot.
   static const _diamondWing = 1.0;
 
+  /// How far a saved word's star reaches, as a share of a word dot's radius.
+  static const _starReach = 1.1;
+
+  /// How far in a star's inner corners sit, as a share of its points' reach.
+  static const _starWaist = .5;
+
+  /// The points of a saved word's star.
+  static const _starPoints = 5;
+
   @override
   void paint(Canvas canvas, Size size) {
     final y = size.center(Offset.zero).dy;
@@ -283,16 +294,20 @@ class _TimelinePainter extends CustomPainter {
     );
   }
 
-  /// Words: a round dot. Expressions: a diamond in the expression colour. Several: a bigger
-  /// shape with the count in it.
+  /// Words: a round dot. Expressions: a diamond in the expression colour. Saved words: a
+  /// star in the saved colour. Several: a bigger shape with the count in it.
   static void _marker(Canvas canvas, Offset at, MarkerCluster c) {
     final n = c.markers.length;
     final paint = Paint()
-      ..color = c.expression
+      ..color = c.saved
+          ? ColorManager.saved
+          : c.expression
           ? ColorManager.expression
           : ColorManager.accentSoft;
     final r = n == 1 ? AppScale.s3_5 : AppScale.s7;
-    if (c.expression) {
+    if (c.saved) {
+      canvas.drawPath(_star(at, r * _starReach), paint);
+    } else if (c.expression) {
       canvas.drawPath(
         Path()
           ..moveTo(at.dx, at.dy - r - _diamondWing)
@@ -317,6 +332,19 @@ class _TimelinePainter extends CustomPainter {
       textDirection: TextDirection.ltr,
     )..layout();
     label.paint(canvas, at - label.size.center(Offset.zero));
+  }
+
+  /// A star of [_starPoints] points around [at], one pointing up, reaching [reach].
+  static Path _star(Offset at, double reach) {
+    final path = Path();
+    const corners = _starPoints * 2;
+    for (var i = 0; i < corners; i++) {
+      final d = i.isEven ? reach : reach * _starWaist;
+      final a = -math.pi / 2 + i * math.pi / _starPoints;
+      final p = at + Offset(math.cos(a), math.sin(a)) * d;
+      i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
+    }
+    return path..close();
   }
 
   // Clusters are rebuilt with every position tick anyway.
