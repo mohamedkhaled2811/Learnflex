@@ -161,14 +161,10 @@ void main() {
   ) async {
     unawaited(discover([source]));
     await pump(tester);
+    // A film that opens on silence: the first stretch is read and has nothing
+    // in it, so the share of the read is what says how it goes.
     pending.complete(
-      const Right(
-        LoadedCues(
-          cues: [Cue(0, Duration.zero, Duration(seconds: 1), 'Hello')],
-          ready: false,
-          progress: 0.25,
-        ),
-      ),
+      const Right(LoadedCues(cues: [], ready: false, progress: 0.25)),
     );
     await tester.pump();
 
@@ -192,6 +188,43 @@ void main() {
       ),
     );
     await tester.pump();
+  });
+
+  testWidgets('a track read past the playhead stops showing its share', (
+    tester,
+  ) async {
+    unawaited(discover([source]));
+    await pump(tester);
+    pending.complete(
+      const Right(
+        LoadedCues(
+          cues: [Cue(0, Duration.zero, Duration(seconds: 1), 'Hello')],
+          ready: false,
+          progress: 0.25,
+        ),
+      ),
+    );
+    await tester.pump();
+
+    // The lines already cover what playback will reach first, so the screen
+    // stops asking the learner to wait even though the read runs on.
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.text(l10n(tester).preparingSubtitles(25)), findsNothing);
+    expect(find.text(l10n(tester).wordsShowUpHere), findsOneWidget);
+    expect(find.text(l10n(tester).makeSubtitles), findsNothing);
+
+    // The rest of the track arrives on the next ask, for the deck.
+    await tester.pump(SubtitlesCubit.pollEvery);
+    pending.complete(
+      const Right(
+        LoadedCues(
+          sourceId: 1,
+          cues: [Cue(1, Duration(seconds: 2), Duration(seconds: 3), 'More')],
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(LinearProgressIndicator), findsNothing);
   });
 
   testWidgets('failed extraction shows its error and a retry, not Whisper', (

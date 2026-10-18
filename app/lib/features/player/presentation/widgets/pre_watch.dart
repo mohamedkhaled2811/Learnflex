@@ -122,9 +122,9 @@ class PreWatch extends StatelessWidget {
               source: subtitles.source,
               onSource: onSource,
             ),
-            // A film's subtitles are read a stretch at a time, so this says how
-            // much is ready instead of leaving the learner to a Whisper offer
-            // for a film that has subtitles all along.
+            // A film's subtitles are read a stretch at a time: this says how far
+            // the read has come until the lines cover the playhead, after which
+            // the learner can start watching.
             if (a == null && (discovering || preparing)) ...[
               const SizedBox(height: AppScale.s8),
               LinearProgressIndicator(
