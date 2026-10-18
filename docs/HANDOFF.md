@@ -1,7 +1,7 @@
 # Handoff · Subtitle loading: findings, issue and plan
 
 Working note for whoever continues this work (a human or another agent). Last updated 2026-10-18,
-after commit `2e83057`. It describes the original problem, everything measured while diagnosing it,
+after commit `00d2107`. It describes the original problem, everything measured while diagnosing it,
 what is already fixed, and the three-step plan the user chose. It is not part of the product
 documentation; `docs/SPEC.md` and `docs/DECISIONS.md` remain the record of what the app does and why.
 
@@ -20,7 +20,7 @@ Three separate things were hiding in that one report:
 | Symptom | Cause | Status |
 | --- | --- | --- |
 | 0% frozen | the sidecar's `progress` could only move when a window of the film finished, and windows were 2 min then 10 min long | **fixed** in `2e83057` (windows now grow 1 min → ×2 → 5-min cap) |
-| slow loading | reading an embedded track means walking the whole 16 GB container (see §3) — structural, not a bug | **partially addressed** (first lines in ~3–7 s); root fix is step 2 of the plan |
+| slow loading | reading an embedded track meant walking the whole 16 GB container (see §3) — structural, not a bug | **fixed** in `00d2107` (index-driven read, §6; the windowed fallback is unchanged) |
 | "No model chosen yet" | the deck build needs `analysis_model`, empty after a DB reset | **not a bug** — correct behaviour, panel already offers *Open Settings* |
 
 ## 2. What is already fixed and committed
@@ -30,15 +30,18 @@ Three separate things were hiding in that one report:
 | `f25db92` | Windowed background read of an embedded track: `POST /subtitles/load` answers `ready`/`progress`/`since` on a background thread; the app polls every 400 ms and puts lines on screen as they arrive; the source is written to the database only when the whole track is read; the second line is read after the main line; pre-watch shows a progress line instead of the Whisper offer. |
 | `fe97204` | The `DECISIONS.md` entry for the above (`## 2026-10-18 · An embedded subtitle track is read a window at a time`). |
 | `2e83057` | Window ladder (1 min, doubling, 5-min cap, 5 s overlap) so the percentage moves every 3–11 s instead of every 27 s; `-progress` plumbing removed because ffmpeg reports nothing while `-copyts` is on. |
+| `00d2107` | Index-driven read of an MKV `subrip` track (`Cues` → straight to each block, whole track in one call, whole-track publish at 1.0); windowed ffmpeg read kept as the all-or-nothing fallback. |
 
 Current measured behaviour (through the app's own polling loop, real files):
 
 - Obsession (60 fps 4K remux): first answer before the first poll, first percent at 2.8 s, then a new
-  percent every 3–11 s, whole 1,719-line track at **148 s**.
+  percent every 3–11 s, whole 1,719-line track at **148 s** (windowed baseline, before `00d2107`);
+  the index-driven read returns the same track in **~11 s** cold (§6).
 - Spider-Man (16.46 GB): 0% for 2.8 s, percent every 3–8 s, whole 1,775-line track at **229.8 s**
-  (229 s with the old 10-min windows — the ladder cost the read nothing).
+  (windowed baseline); index-driven **~13–16 s** cold (§6).
 - Re-opening a stored track: 0.03–0.08 s (database read).
-- A 2,448-cue track read windowed is cue-for-cue identical to one full ffmpeg extraction.
+- A 2,448-cue track read windowed is cue-for-cue identical to one full ffmpeg extraction; the indexed
+  reads are cue-for-cue identical to the ffmpeg baselines on all three films checked (§6).
 
 ## 3. Root-cause findings for the slow full read (measured 2026-10-18)
 
@@ -167,97 +170,52 @@ green at commit `364e106`.
 
 ---
 
-## 6. Step 2 — index-driven extractor (design notes, not started)
+## 6. Step 2 — index-driven extractor (**done**)
 
----
+Committed as `00d2107` (code + tests); the decision is recorded in `DECISIONS.md`. The plan's verification
+bar was run in full — faster and cue-identical on real files — plus one finding the plan did not foresee,
+which changed the shape of the fix.
 
-## 6. Step 2 — index-driven extractor (design notes, not started)
+**The finding: `Cues` indexes every subtitle track, so no cluster walking was needed.** The plan assumed the
+extractor would walk cluster headers and hop from one subtitle block to the next (floor estimate ~20–30 s:
+one random hop per block). Instead Matroska's `Cues` element holds, per cue, the cluster's position and the
+block's offset inside it — so the reader seeks straight to each subtitle block, one I/O per cue, and never
+walks the file. Measured cold on the HDD: Spider-Man 12.7–16.3 s (vs. 227.9 s windowed), F1 16.1 s
+(vs. 92.3 s), Obsession 11.1 s (vs. 148 s).
 
-**Goal:** cold full-track read from 229 s to ~20–30 s on this HDD (≈1–2 s on an SSD), with output
-**cue-for-cue identical** to ffmpeg's.
+**What was built** (the plan's own preference: a separate module, smaller diff):
 
-**Shape.** Add a fast path beside the existing windowed reader, behind the same seam
-(`services/subtitles/`): an extractor that returns the whole track in one call, so
-`SubtitleController._read` gets all cues immediately, publishes `progress=1.0`, and writes the source
-once as before. Keep the windowed ffmpeg path as the **fallback** for anything the fast path refuses.
+- `sidecar/services/subtitles/indexed_track.py` — `read_indexed_track(video, index, codec) -> bytes | None`:
+  parses the segment header, finds `Cues` via the SeekHead (tail scan as fallback), maps ffmpeg's stream
+  index to the `Tracks` entry, collects each cue's (time, cluster, relative position, duration), reads a
+  4 KB window at each block and builds the SRT bytes. Details learned on real files: `CueTime` is in
+  `TimestampScale` ticks (→ ms); block end is `BlockDuration`, else `CueDuration`; a block's timestamp is a
+  signed int16, **not** an EBML vint (the first production bug — read as a vint it shifts the text).
+- `read_track` tries the fast path first and publishes the whole track once at `progress = 1.0`; everything
+  else — not Matroska, non-`subrip` codec, compressed track, no cues, any single unreachable cue — returns
+  None and the windowed ffmpeg path runs unchanged. Acceptance is all-or-nothing, so a mixed file can never
+  yield a partial fast read.
+- `sidecar/tests/test_indexed_track.py` — ffmpeg-built tiny fixtures (a track read whole, per-stream text),
+  the refused cases (not-Matroska, wrong codec, video stream, missing stream), a hand-built minimal
+  Matroska with no `Cues` exercising the real fallback, and tests that both `read_track` and
+  `/subtitles/load` never call ffmpeg when the index serves.
 
-### Codec profile of the library (measured 2026-10-18)
+**Cue-for-cue verification** (fast SRT parsed with `parse_subtitles` vs the ffmpeg-extracted references
+from the diagnosis session, compared on `(start_ms, end_ms, text)`):
 
-Determined from `ffprobe` on every film under `F:\Media\Movies` that is an MKV or MP4:
+| Film | ffmpeg stream | Cues | Identical |
+| --- | --- | --- | --- |
+| Spider-Man (16.46 GB) | 2 (English, title "British"; stream 3 is a *different* English track — 97 cues in, "Mum" vs "Mom," — do not compare across them) | 1775 | yes |
+| F1 | 2 | 2462 | yes |
+| Obsession | 6 | 1719 | yes (equals the committed 148 s baseline count) |
 
-| File | Format | Subtitle codecs present |
-| --- | --- | --- |
-| `Spider-Man.Brand.New.Day.2026.web.mkv` (16.46 GB, 38 subs, classic remux, packaged with episode shorter than main movie) | MKV | `subrip` only |
-| `Toy.Story.5.2026.2160p.WEB-DL.DV.HDR10+[Ben The Men].mp4` (21.7 GB, 25 subs) | MP4 | `mov_text` only |
-| Every other MKV in the library (F1, Project Hail Mary, Obsession, Bugonia, Send Help, …; 8–42 subs each) | MKV | `subrip` and/or `hdmv_pgs_subtitle` |
-| Backrooms MP4 (21.7 GB, 3 subs) | MP4 | `mov_text` only |
+**Known caveats for later:** Obsession's tracks 11 and 13 are near-empty (6 and 4 cues) — sparse tracks,
+not bugs, and the index serves them fine; ffprobe's stream order equals `Tracks` entry order on all three
+files; a file where some cues lack `CueRelativePosition` falls back whole (none found in the library).
 
-### What to build, strictly from that profile
+## 7. Step 3 — unblock the screen early (the remaining step; step 2 is verified)
 
-- **MKV — `subrip` only today.** Every MKV subtitle that this codebase can actually parse is raw SRT inside
-  Matroska blocks: `fetch` reads the MKV for the block's byte offset and size and `SeekHead` of the
-  `Cues` element for the file to find them. Blocks are raw text (`subrip` codec); feed the bytes straight
-  into the existing `parse_subtitles` (ASS stays ASS; subrip passes through). This is the only realistic
-  win on a cold HDD because the files are big (16–30 GB) and the walk costs minutes today.
-- **MP4 — `mov_text`**: if you want an MP4 fast path too, first check which codecs your MP4 subtitles are
-  actually measured to be: `ffprobe -select_streams s -show_entries stream=codec_name -of csv <file>`. The
-  plan already noted that MP4 subtitles are usually `tx3g`/mov_text — binary timed text — not raw SRT.
-  Parsing them means implementing the `tx3g`/`stsd`+`stts`/`stsc`/`stsz`/`stco`/`co64` decode pipeline,
-  which is real work for a track format the library already reads perfectly with ffmpeg. My advice for an
-  earlier step is to **leave MP4 on the ffmpeg path for now** and only build the MP4 index reader if:
-  (a) you confirm a structurally fast path is not available without a separate `mp4box`/telemetry transport
-  or (b) the slowness shows up on MP4 too in the real end-to-end timing (it should not: ffprobe already
-  enumerates those positions from `moov` in 8.8 s on a 21.7 GB file).
-- **Pag** `hdmv_pgs_subtitle` tracks are image-first — they are in the menu already and nothing in this
-  codebase reads their text; they stay on the ffmpeg path by default.
-- **Output shape** — one call that returns every cue of a track. `SubtitleController._read` treats the
-  result the same as any other call: publish `progress=1.0` once, then write *the complete track* to the
-  database as before. Do not tee the fast path into the windowed poll loop — that puts partial progress in
-  the UI, which is the opposite of "/subtitles/load answered as it is read" and is exactly what landed us in
-  the slow-loading-perception problem we are fixing here.
-
-### Before writing it: the verification bar
-
-The extractor is only merged when it is **both faster and cue-identical** on real files, against the
-already-committed baselines (`2e83057` + the handoff file `df3fb0d`):
-
-1. **Cue-for-cue** against a full ffmpeg read on at least one MKV that the library has. Recreate the
-   deleted harness as `sidecar/_diff.py` (or similar, inside `sidecar/` and gitignored): full
-   `extract_track(..., codec) + parse_subtitles(...)` vs the fast path on `(start_ms, end_ms, text)`. The
-   handoff file `df3fb0d` records that 1,719-line track is cue-for-cue identical to one full ffmpeg
-   extraction — do not regress that.
-2. **Cold end-to-end timing** through the app's own polling loop, before and after the change, on a film
-   not recently read (page cache numbers are lies). Baseline numbers recorded in `df3fb0d`: Spider-Man
-   16.46 GB full track 229.8 s (0–2.8 s per percent), Obsession 6,543 s track 148 s. The target for the
-   cold MKV read is whatever the index-driven approach actually achieves — the plan's "~20–30 s on this HDD"
-   was a floor estimate (16 ms random hop × one hop per subtitle block), not a promise; report the real
-   number and run it twice.
-3. **Unit tests on tiny files** built by ffmpeg in-test, matching the pattern in
-   `sidecar/tests/test_subtitle_sources.py` (small MKV/MP4 aimed to elicit the exact track, with at least
-   one cue of text the fast path is expected to return).
-
-The `services/subtitles/embedded_track.py` reader is the centre of this: today it owns
-`FIRST_WINDOW_MS = 60_000`, `WINDOW_MS = 5 * 60_000`, `GROWTH = 2`, `OVERLAP_MS = 5_000`, `windows()`
-and `read_track()`. A fast `extract_track(video, index, codec, start_ms=0, duration_ms=None)` signature
-exists as the ffmpeg wrapper in `services/subtitles/subtitle_extractor.py` today; the decision is whether
-the same signature gains a codec/codec-family dispatcher (MKV `subrip` → EBML walker, everything else →
-`ffmpeg` fallback) or whether a separate reader module is added and `embedded_track.read_track`
-delegates. Either is fine; prefer the smaller diff and keep the `progress` contract truthful.
-
-### Something this plan does not yet know
-
-Whether the one fast path needs to care about the film's stored length at all — today the windowed reader
-is given `duration_ms` from `ffprobe`'s `format.duration` (or `None` and reads to the end) and the
-`windows()` function turns that into a `(start, length)` ladder. The index-driven reader does not need
-`duration_ms` to find tracks — it finds them by the track id and reads their block/entry list — but
-`SubtitleController._read` still passes `duration_ms` (or `None`) into `read_track` today. Decide whether
-the fast path signature keeps that argument (harmless) or whether the caller becomes responsible for not
-asking the fast path for a film whose duration it does not know.
-
-## 7. Step 3 — unblock the screen early (still the last step, after step 2 is verified)
-
-Still the last step, after step 2 is fast and cue-identical on real files. Do not start it before that is
-proven — see `§6` verification bar.
+Step 2 is done — fast and cue-identical on real files (see `§6`), so this is the last step of the plan.
 
 Today `SubtitlesCubit.selectSource` answers only when `ready` (whole track), so the deck — and the
 learner's sense that loading finished — waits for the full read. Change: treat the track as
@@ -273,7 +231,7 @@ complete track). Touches `subtitles_state.dart` (a `ready`-vs-`preparing` distin
 
 ```bash
 cd app     && flutter analyze && flutter test        # expect clean / 590 tests (green at 2e83057)
-cd sidecar && .venv/Scripts/python.exe -m pytest -q  # expect 885 passed, 17 failed
+cd sidecar && .venv/Scripts/python.exe -m pytest -q  # expect 892 passed, 17 failed
 ```
 
 The 17 failures are **pre-existing environment drift** in `test_word_picker`, `test_deck_builder`,
@@ -293,12 +251,12 @@ user whether to commit at the end or as we go (they chose commits at the end so 
 
 ## 10. Immediate next actions when resuming
 
-1. Optionally re-read the same two files above (the audio-track timing question is now answered in §5:
-   `open` does sync and the picker live-reads the stream) — this is the file that the next turn was going to
-   read anyway, so it is fine to keep on the resume list if the new owner wants to confirm `open` does not
-   block the libmpv load.
-2. Step 2 (index-driven extractor), with the verification protocol in §6 (not §6 again — do not start step 3
-   until step 2 is proven faster and cue-identical on real files). Start there.
+1. Start step 3 (`§7`): stop gating the screen on the whole track. Step 2 is done and verified (`§6`), so
+   the premise for step 3 — a read that finishes in seconds for MKV `subrip`, minutes only on the ffmpeg
+   fallback — is now in place; keep the deck start on `ready` as `§7` says.
+2. Optional, only if a fast MP4 path is ever wanted: the `mov_text` decoding work listed in the original
+   plan note is untouched; MP4s still read through the windowed ffmpeg path (they were never the slow case:
+   `moov` enumeration on a 21.7 GB MP4 took 8.8 s).
 3. Re-run the full suite before finishing any commit: `cd app && flutter analyze && flutter test` and
    `cd sidecar && .venv/Scripts/python.exe -m pytest -q`. Commit one logical change at a time; never push
    without asking.
