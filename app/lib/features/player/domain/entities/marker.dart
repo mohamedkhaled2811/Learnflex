@@ -1,7 +1,9 @@
-/// Timeline markers for unknown words (SPEC › Timeline): one per occurrence, merged when close.
+/// Timeline markers for unknown and saved words (SPEC › Timeline): one per occurrence, merged
+/// when close.
 library;
 
-typedef Marker = ({Duration at, String term, bool expression});
+/// [saved]: the word is in the learner's vocabulary.
+typedef Marker = ({Duration at, String term, bool expression, bool saved});
 
 /// How near in pixels two markers may sit before they are drawn as one.
 const markerClusterGap = 8.0;
@@ -15,6 +17,9 @@ class MarkerCluster {
 
   /// Expression style only when every member is an expression.
   bool get expression => markers.every((m) => m.expression);
+
+  /// Saved style when any member is saved; it outranks the expression style.
+  bool get saved => markers.any((m) => m.saved);
   Duration get first => markers.first.at;
   List<String> get terms => markers.map((m) => m.term).toSet().toList();
 }

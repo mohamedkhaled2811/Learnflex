@@ -29,10 +29,12 @@ const line = Cue(
 
 void main() {
   late List<String> words, phrases;
+  late int selecting;
 
   Future<void> pump(WidgetTester tester) async {
     words = [];
     phrases = [];
+    selecting = 0;
     final subtitles = FakeSubtitlesCubit();
     when(() => subtitles.state).thenReturn(const SubtitlesState(cues: [line]));
     final profiles = FakeProfilesCubit();
@@ -63,6 +65,7 @@ void main() {
               selected: const {},
               onWord: (_, word, _, _) => words.add(word),
               onPhrase: (_, phrase) => phrases.add(phrase),
+              onSelecting: () => selecting++,
             ),
           ),
         ),
@@ -77,6 +80,7 @@ void main() {
 
     expect(words, ['rain']);
     expect(phrases, isEmpty);
+    expect(selecting, 0);
   });
 
   testWidgets('a drag is the phrase between, as written', (tester) async {
@@ -86,11 +90,14 @@ void main() {
 
     await mouse.down(tester.getCenter(find.text('take')));
     await mouse.moveTo(tester.getCenter(find.text('rain')));
+    // Said once, as the drag first leaves its word, before anything is let go.
+    expect(selecting, 1);
     await mouse.moveTo(tester.getCenter(find.text('check')));
     await mouse.up();
 
     expect(phrases, ['take a rain check']);
     expect(words, isEmpty);
+    expect(selecting, 1);
   });
 
   testWidgets('dragging back to the start is still a click', (tester) async {

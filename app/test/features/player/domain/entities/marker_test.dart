@@ -1,8 +1,17 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:learnflex/features/player/domain/entities/marker.dart';
 
-Marker m(int seconds, String term, {bool expression = false}) =>
-    (at: Duration(seconds: seconds), term: term, expression: expression);
+Marker m(
+  int seconds,
+  String term, {
+  bool expression = false,
+  bool saved = false,
+}) => (
+  at: Duration(seconds: seconds),
+  term: term,
+  expression: expression,
+  saved: saved,
+);
 
 void main() {
   // 100 s over 100 px: one second per pixel.
@@ -28,6 +37,15 @@ void main() {
       100,
     );
     expect([for (final x in c) x.expression], [false, true]);
+  });
+
+  test('a group is saved when any of its markers is', () {
+    final c = clusterMarkers(
+      [m(1, 'x', expression: true, saved: true), m(2, 'y'), m(60, 'z')],
+      total,
+      100,
+    );
+    expect([for (final x in c) x.saved], [true, false]);
   });
 
   test('a wider timeline splits what a narrow one merges', () {
