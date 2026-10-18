@@ -1,14 +1,16 @@
-"""An embedded text track, read a stretch of the film at a time.
+"""An embedded text track, read whole through the file's own index or a stretch of the film at a time.
 
 ffmpeg has to demux a file from the start to reach a track inside it, which on a large film on a hard disk
-takes minutes. Reading it in windows puts the first lines in front of the learner within seconds, and the
-rest there before playback reaches them.
+takes minutes. Matroska's own cue index names where each subtitle block sits, so a track it serves is read
+in one call. Anything else is read in windows, which puts the first lines in front of the learner within
+seconds, and the rest there before playback reaches them.
 """
 
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Callable
 
+from .indexed_track import read_indexed_track
 from .subtitle_extractor import extract_track
 from .subtitle_parser import parse_subtitles
 
@@ -35,8 +37,14 @@ def windows(duration_ms: int | None) -> Iterator[tuple[int, int | None]]:
 
 def read_track(video: Path, index: int, codec: str, duration_ms: int | None, fps: float | None = None,
                publish: Publish = lambda cues, progress: None) -> list[dict]:
-    """Every cue of one embedded track, in order. `publish` gets the cues read so far and the share of the
-    film that is behind them, after each window."""
+    """Every cue of one embedded track, in order. A track the file's own index reaches comes back in one
+    call, which `publish` gets whole; anything else is read a window at a time, `publish` getting the cues
+    so far and the share of the film that is behind them after each window."""
+    indexed = read_indexed_track(video, index, codec)
+    if indexed is not None:
+        cues = _cues(indexed, fps)
+        publish(list(cues), 1.0)
+        return cues
     cues: list[dict] = []
     for start, length in windows(duration_ms):
         data = extract_track(video, index, codec, start, None if length is None else length + OVERLAP_MS)
@@ -44,10 +52,15 @@ def read_track(video: Path, index: int, codec: str, duration_ms: int | None, fps
         # second reading of a line is dropped. A stretch with no dialogue in it has no events at all,
         # which is not a broken track.
         if data.strip():
-            for cue in parse_subtitles(data, **({"fps": fps} if fps else {})):
+            for cue in _cues(data, fps):
                 if cues and cue["start_ms"] <= cues[-1]["start_ms"]:
                     continue
                 cues.append({**cue, "index": len(cues)})
         progress = min((start + length) / duration_ms, 1.0) if length and duration_ms else 0.0
         publish(list(cues), progress)
     return cues
+
+
+def _cues(data: bytes, fps: float | None) -> list[dict]:
+    """The cues one SRT stretch holds."""
+    return parse_subtitles(data, **({"fps": fps} if fps else {}))
