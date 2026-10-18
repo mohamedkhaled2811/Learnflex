@@ -20,6 +20,7 @@ class SubtitlesApiRepository implements SubtitleRepository {
   Future<Result<LoadedCues>> loadCues({
     required String mediaId,
     required SubtitleSource source,
+    int since = 0,
   }) => attempt(
     () => _sidecar
         .send('POST', '/subtitles/load', {
@@ -28,6 +29,7 @@ class SubtitlesApiRepository implements SubtitleRepository {
           'locator': source.locator,
           'codec': source.codec,
           'lang': source.lang,
+          'since': since,
         })
         .then((json) => LoadedCuesDto.fromJson(json).toDomain()),
   );

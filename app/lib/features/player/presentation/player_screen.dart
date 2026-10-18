@@ -224,8 +224,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Future<void> followDeck(Future<LoadedCues?> pending) async {
     closeDeck();
     final loaded = await pending;
-    if (!mounted || loaded == null || loaded.cues.isEmpty) return;
-    startDeck(loaded.sourceId);
+    // No id on the answer means the track was still being read when it was
+    // dropped, and a track with no lines has nothing to analyse.
+    if (!mounted || loaded == null || loaded.sourceId == null) return;
+    if (loaded.cues.isEmpty) return;
+    startDeck(loaded.sourceId!);
   }
 
   /// Analyses the cues that have just arrived, unless they are stale by the time
@@ -319,8 +322,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// New speech-recognition subtitles: load them as the main line, which also
   /// lists them in the tracks menu. The recognition says it is done by putting
   /// the track in its own state, so this is the only thing watching for it.
-  void onTranscribed(SubtitleSource source) =>
-      unawaited(followDeck(sub.selectSource(source, mediaId: mediaId)));
+  void onTranscribed(SubtitleSource source) => unawaited(
+    followDeck(sub.selectSource(source, mediaId: mediaId, at: playhead)),
+  );
 
   /// What the recognition is doing is said under the title, beside the
   /// subtitles' own status: from the reader's side it is the same job.
@@ -374,17 +378,23 @@ class _PlayerScreenState extends State<PlayerScreen> {
     sub.loadExternalSubtitleFile((
       subtitles: context.l10n.subtitles,
       allFiles: context.l10n.allFiles,
-    ), mediaId: mediaId),
+    ), mediaId: mediaId, at: playhead),
   );
 
+  /// Where playback is in cue time: what a track being read has to reach before
+  /// it replaces the one on screen.
+  Duration get playhead => widget.player.positionNow - sub.state.offset;
+
   /// The tracks menu's main line, or null for none at all.
-  Future<void> selectSource(SubtitleSource? s) =>
-      followDeck(sub.selectSource(s, mediaId: mediaId));
+  Future<void> selectSource(SubtitleSource? s) => followDeck(
+    sub.selectSource(s, mediaId: mediaId, at: playhead),
+  );
 
   /// The tracks menu's second line, which never touches the status line and
   /// never starts an analysis.
-  void selectNative(SubtitleSource? s) =>
-      unawaited(sub.selectNative(s, mediaId: mediaId));
+  void selectNative(SubtitleSource? s) => unawaited(
+    sub.selectNative(s, mediaId: mediaId, at: playhead),
+  );
 
   /// Back to the library once the position is saved, so the library shows it.
   Future<void> backToLibrary() async {
@@ -698,6 +708,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       child: SingleChildScrollView(
                         child: PreWatch(
                           cues: sub.cues,
+                          discovering: session.session == null,
+                          onRetrySubtitles: () => unawaited(
+                            followDeck(
+                              this.sub.selectSource(
+                                sub.source,
+                                mediaId: mediaId,
+                                at: playhead,
+                              ),
+                            ),
+                          ),
                           onAnswer: answerQuiz,
                           onStart: startWatching,
                           onSettings: openSettings,

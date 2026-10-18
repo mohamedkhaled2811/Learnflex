@@ -9,23 +9,40 @@ import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dar
 /// opening the file, which the player reads before it can ask for anything — and
 /// both are read here rather than at each call site.
 class LoadedCuesDto {
-  const LoadedCuesDto({required this.sourceId, this.cues = const []});
+  const LoadedCuesDto({
+    this.sourceId,
+    this.cues = const [],
+    this.ready = true,
+    this.progress = 1,
+  });
 
   factory LoadedCuesDto.fromJson(Map<String, dynamic> json) => LoadedCuesDto(
-    // The sidecar's id for the source, which word cards refer to by cue index.
-    sourceId: json['source_id'] as int,
+    // The sidecar's id for the source, which word cards refer to by cue index. A
+    // track inside the film answers null until every line of it has been read.
+    sourceId: json['source_id'] as int?,
     cues: [
       for (final cue in json['cues'] as List)
         CueDto.fromJson(cue as Map<String, dynamic>).toDomain(),
     ],
+    // Only a track inside the film is read a part at a time; a file beside it
+    // and a transcript answer whole.
+    ready: json['ready'] as bool? ?? true,
+    progress: (json['progress'] as num?)?.toDouble() ?? 1,
   );
 
-  final int sourceId;
+  final int? sourceId;
 
   /// The lines, in start order. A source with no lines yet answers with none.
   final List<Cue> cues;
 
-  LoadedCues toDomain() => LoadedCues(sourceId: sourceId, cues: cues);
+  /// Every line is read and stored.
+  final bool ready;
+
+  /// The share of the film read so far, from 0 to 1.
+  final double progress;
+
+  LoadedCues toDomain() =>
+      LoadedCues(sourceId: sourceId, cues: cues, ready: ready, progress: progress);
 }
 
 /// One subtitle line as the sidecar returns it.

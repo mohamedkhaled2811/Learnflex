@@ -14,6 +14,9 @@ String subtitleStatusLine(AppLocalizations l10n, SubtitleStatus? status) =>
     switch (status) {
       null => '',
       SubtitleLoading() => l10n.loadingSubtitles,
+      SubtitlePreparing(progress: final progress) => l10n.preparingSubtitles(
+        (progress * 100).round(),
+      ),
       SubtitleLinesLoaded(count: final count) => l10n.subtitleLines(count),
       SubtitleEmpty() => l10n.noSubtitleLines,
       SubtitleLoadFailed(reason: final reason) => l10n.couldntLoadSubtitles(

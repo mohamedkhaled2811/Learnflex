@@ -1,0 +1,52 @@
+"""An embedded text track, read a stretch of the film at a time.
+
+ffmpeg has to demux a file from the start to reach a track inside it, which on a large film on a hard disk
+takes minutes. Reading it in windows puts the first lines in front of the learner within seconds, and the
+rest there before playback reaches them.
+"""
+
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Callable
+
+from .subtitle_extractor import extract_track
+from .subtitle_parser import parse_subtitles
+
+FIRST_WINDOW_MS = 2 * 60 * 1000  # the lines a learner reads first
+WINDOW_MS = 10 * 60 * 1000
+OVERLAP_MS = 5 * 1000  # a line that starts just before a window's end is read in that window too
+
+Publish = Callable[[list[dict], float], None]
+
+
+def windows(duration_ms: int | None) -> Iterator[tuple[int, int | None]]:
+    """(start, length) for each stretch to read: a short one first, then long ones, and one endless one
+    when the film's length is not known."""
+    if not duration_ms:
+        yield 0, None
+        return
+    start, length = 0, FIRST_WINDOW_MS
+    while start < duration_ms:
+        yield start, length
+        start += length
+        length = WINDOW_MS
+
+
+def read_track(video: Path, index: int, codec: str, duration_ms: int | None, fps: float | None = None,
+               publish: Publish = lambda cues, progress: None) -> list[dict]:
+    """Every cue of one embedded track, in order. `publish` gets the cues read so far and the share of the
+    film that is behind them, after each window."""
+    cues: list[dict] = []
+    for start, length in windows(duration_ms):
+        data = extract_track(video, index, codec, start, None if length is None else length + OVERLAP_MS)
+        # The window's lines carry the film's own times, so they go in as they came; only the overlap's
+        # second reading of a line is dropped. A stretch with no dialogue in it has no events at all,
+        # which is not a broken track.
+        if data.strip():
+            for cue in parse_subtitles(data, **({"fps": fps} if fps else {})):
+                if cues and cue["start_ms"] <= cues[-1]["start_ms"]:
+                    continue
+                cues.append({**cue, "index": len(cues)})
+        progress = min((start + length) / duration_ms, 1.0) if length and duration_ms else 0.0
+        publish(list(cues), progress)
+    return cues

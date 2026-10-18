@@ -12,6 +12,8 @@ import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
 import 'package:learnflex/features/subtitles/domain/entities/transcription.dart';
+import 'package:learnflex/features/subtitles/presentation/cubit/subtitles_cubit.dart';
+import 'package:learnflex/features/subtitles/presentation/cubit/subtitles_state.dart';
 import 'package:learnflex/features/subtitles/presentation/cubit/transcription_cubit.dart';
 import 'package:learnflex/features/subtitles/presentation/cubit/transcription_state.dart';
 import 'package:learnflex/features/subtitles/presentation/subtitle_labels.dart';
@@ -30,6 +32,8 @@ class PreWatch extends StatelessWidget {
   const PreWatch({
     super.key,
     required this.cues,
+    required this.discovering,
+    required this.onRetrySubtitles,
     required this.onAnswer,
     required this.onStart,
     required this.onSettings,
@@ -41,6 +45,13 @@ class PreWatch extends StatelessWidget {
   });
 
   final List<Cue> cues;
+
+  /// The sidecar has not answered for this file yet, so its tracks are not known.
+  final bool discovering;
+
+  /// Asks for the chosen track again after reading it failed.
+  final VoidCallback onRetrySubtitles;
+
   final void Function(WordCard card, bool known) onAnswer;
   final VoidCallback onStart;
   final VoidCallback onSettings;
@@ -58,18 +69,26 @@ class PreWatch extends StatelessWidget {
   Widget build(BuildContext context) {
     final deck = context.watch<DeckCubit?>()?.state;
     final transcription = context.watch<TranscriptionCubit?>()?.state;
-    return _body(context, deck, transcription);
+    final subtitles = context.watch<SubtitlesCubit>().state;
+    return _body(context, deck, transcription, subtitles);
   }
 
   Widget _body(
     BuildContext context,
     DeckState? deck,
     TranscriptionState? transcription,
+    SubtitlesState subtitles,
   ) {
     final a = deck;
     final next = a?.unanswered.firstOrNull;
     final left = a?.unanswered.length ?? 0;
     final estimate = a?.comprehensionEstimate;
+    final status = subtitles.status;
+    final preparing = status is SubtitleLoading || status is SubtitlePreparing;
+    // Nothing read yet that could be read: no track in the film at all, or the
+    // chosen one turned out to have no lines in it.
+    final noWords = status is SubtitleEmpty ||
+        subtitles.sources.every((s) => s.isImageBased);
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: AppSize.dialogMaxWidth),
       child: GlassPanel(
@@ -83,7 +102,32 @@ class PreWatch extends StatelessWidget {
               style: AppTextStyles.semiBold(size: AppFontSize.s22),
             ),
             const SizedBox(height: AppScale.s4),
-            if (a == null)
+            // A film's subtitles are read a stretch at a time, so this says how
+            // much is ready instead of leaving the learner to a Whisper offer
+            // for a film that has subtitles all along.
+            if (a == null && (discovering || preparing)) ...[
+              const SizedBox(height: AppScale.s8),
+              LinearProgressIndicator(
+                value: status is SubtitlePreparing ? status.progress : null,
+                minHeight: AppScale.s3,
+              ),
+              const SizedBox(height: AppScale.s6),
+              Text(
+                status == null
+                    ? context.l10n.loadingSubtitles
+                    : subtitleStatusLine(context.l10n, status),
+                style: AppTextStyles.muted,
+              ),
+            ] else if (a == null && status is SubtitleLoadFailed) ...[
+              Text(
+                subtitleStatusLine(context.l10n, status),
+                style: AppTextStyles.error,
+              ),
+              TextButton(
+                onPressed: onRetrySubtitles,
+                child: Text(context.l10n.tryAgain),
+              ),
+            ] else if (a == null && noWords)
               _SpeechOffer(
                 transcription: transcription,
                 model: whisperModel,
@@ -91,6 +135,9 @@ class PreWatch extends StatelessWidget {
                 onStart: onStartTranscription,
                 onCancel: onCancelTranscription,
               )
+            else if (a == null)
+              // The lines are ready and the analysis of them is about to start.
+              Text(context.l10n.wordsShowUpHere, style: AppTextStyles.muted)
             else ...[
               if (a.preparing) ...[
                 const SizedBox(height: AppScale.s8),
@@ -237,14 +284,16 @@ class _SpeechOffer extends StatelessWidget {
             ],
           ),
         ] else
-          Row(
+          Wrap(
+            spacing: AppScale.s12,
+            runSpacing: AppScale.s6,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               OutlinedButton.icon(
                 onPressed: s == null ? null : onStart,
                 icon: const Icon(AppIcons.graphicEq, size: AppScale.s18),
                 label: Text(context.l10n.makeSubtitles),
               ),
-              const SizedBox(width: AppScale.s12),
               DropdownButton<String>(
                 value: model,
                 underline: const SizedBox.shrink(),

@@ -5,10 +5,15 @@ import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dar
 /// The subtitles the app reads, and the two ways it gets at them: the sidecar,
 /// and the learner's own files.
 abstract interface class SubtitleRepository {
-  /// The cues of one source of the open file.
+  /// The cues of one source of the open file, from line [since] on.
+  ///
+  /// A track inside the film is read a stretch at a time, so this is asked more
+  /// than once: each answer carries the lines after the ones already in hand,
+  /// and says whether the track has been read to its end.
   Future<Result<LoadedCues>> loadCues({
     required String mediaId,
     required SubtitleSource source,
+    int since = 0,
   });
 
   /// The cues of a subtitle file the learner picked, which the sidecar treats as
