@@ -104,6 +104,120 @@ void main() {
       await pending;
     });
 
+    test('a track still being read is put on screen as it arrives', () async {
+      final answers = <Result<LoadedCues>>[
+        const Right(
+          LoadedCues(
+            cues: [
+              Cue(0, Duration.zero, Duration(milliseconds: 900), 'line 0'),
+              Cue(
+                1,
+                Duration(milliseconds: 1000),
+                Duration(milliseconds: 1900),
+                'line 1',
+              ),
+            ],
+            ready: false,
+            progress: 0.3,
+          ),
+        ),
+        Right(LoadedCues(sourceId: 7, cues: [cue(2), cue(3)])),
+      ];
+      final askedFrom = <int>[];
+      when(
+        () => subtitles.loadCues(
+          mediaId: any(named: 'mediaId'),
+          source: any(named: 'source'),
+          since: any(named: 'since'),
+        ),
+      ).thenAnswer((call) async {
+        askedFrom.add(call.namedArguments[#since] as int);
+        return answers.removeAt(0);
+      });
+      final statuses = <SubtitleStatus?>[];
+      final watching = cubit.stream.listen((state) => statuses.add(state.status));
+
+      final loaded = await cubit.selectSource(english, mediaId: 'm1');
+      await watching.cancel();
+
+      expect(askedFrom, [0, 2], reason: 'the second ask wants only the new lines');
+      expect(cubit.state.cues.map((c) => c.index), [0, 1, 2, 3]);
+      expect(cubit.state.sourceId, 7);
+      expect(cubit.state.status, const SubtitleLinesLoaded(4));
+      expect(statuses, contains(isA<SubtitlePreparing>()));
+      expect(loaded?.ready, isTrue);
+    });
+
+    test('switching mid-film keeps the old line until the new one is read past it', () async {
+      await cubit.selectSource(english, mediaId: 'm1');
+      final before = cubit.state.cues;
+      final answers = <Result<LoadedCues>>[
+        const Right(
+          LoadedCues(
+            cues: [Cue(0, Duration.zero, Duration(minutes: 2), 'arabic 0')],
+            ready: false,
+            progress: 0.1,
+          ),
+        ),
+        const Right(
+          LoadedCues(
+            cues: [Cue(1, Duration(minutes: 30), Duration(minutes: 31), 'arabic 30')],
+            ready: false,
+            progress: 0.5,
+          ),
+        ),
+        const Right(
+          LoadedCues(
+            sourceId: 8,
+            cues: [Cue(2, Duration(minutes: 40), Duration(minutes: 41), 'arabic 40')],
+          ),
+        ),
+      ];
+      when(
+        () => subtitles.loadCues(
+          mediaId: any(named: 'mediaId'),
+          source: any(named: 'source'),
+          since: any(named: 'since'),
+        ),
+      ).thenAnswer((_) async => answers.removeAt(0));
+      final seen = <List<Cue>>[];
+      final watcher = cubit.stream.listen((state) => seen.add(state.cues));
+
+      await cubit.selectSource(
+        arabic,
+        mediaId: 'm1',
+        at: const Duration(minutes: 20),
+      );
+      await watcher.cancel();
+
+      expect(seen.first, before, reason: 'an unread track has nothing to show yet');
+      expect(
+        seen.any((lines) => lines.length == 2 && lines.last.text == 'arabic 30'),
+        isTrue,
+        reason: 'it takes the screen once it has been read past the playhead',
+      );
+      expect(cubit.state.cues, hasLength(3));
+    });
+
+    test('the line on screen stays while another track is read', () async {
+      await cubit.selectSource(english, mediaId: 'm1');
+      final before = cubit.state.cues;
+      when(
+        () => subtitles.loadCues(
+          mediaId: any(named: 'mediaId'),
+          source: any(named: 'source'),
+          since: any(named: 'since'),
+        ),
+      ).thenAnswer((_) => Completer<Result<LoadedCues>>().future);
+
+      unawaited(cubit.selectSource(arabic, mediaId: 'm1'));
+      await pumpEventQueue();
+
+      expect(cubit.state.source, arabic);
+      expect(cubit.state.status, const SubtitleLoading());
+      expect(cubit.state.cues, before, reason: 'a blank line is worse than the old one');
+    });
+
     test('a source with nothing in it is empty, not zero', () async {
       when(
         () => subtitles.loadCues(
@@ -254,6 +368,7 @@ void main() {
       );
       firstLoad!.complete(Right(loaded(7, 2)));
       await pending;
+      await pumpEventQueue(); // the second line is read once the first one is done
 
       expect(cubit.state.source, english);
       expect(cubit.state.nativeSource, arabic);

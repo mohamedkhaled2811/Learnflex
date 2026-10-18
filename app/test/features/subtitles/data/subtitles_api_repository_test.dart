@@ -52,6 +52,7 @@ void main() {
         'locator': '/films/one.en.srt',
         'codec': 'srt',
         'lang': 'en',
+        'since': 0,
       }),
     ).called(1);
     expect(

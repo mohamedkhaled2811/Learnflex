@@ -36,6 +36,29 @@ void main() {
       );
     });
 
+    test('a track still being read is not ready and has no id yet', () {
+      final reading = LoadedCuesDto.fromJson(const {
+        'source_id': null,
+        'cues': <dynamic>[],
+        'ready': false,
+        'progress': 0.4,
+      }).toDomain();
+
+      expect(reading.ready, isFalse);
+      expect(reading.sourceId, isNull);
+      expect(reading.progress, 0.4);
+    });
+
+    test('a whole answer is ready without saying so', () {
+      final whole = LoadedCuesDto.fromJson(const {
+        'source_id': 9,
+        'cues': <dynamic>[],
+      }).toDomain();
+
+      expect(whole.ready, isTrue);
+      expect(whole.progress, 1);
+    });
+
     test('a line is read into the durations a player asks for', () {
       final cue = CueDto.fromJson(const {
         'index': 4,

@@ -1,11 +1,24 @@
 import shutil
 import subprocess
+import threading
+import time
+from pathlib import Path
 
 import pytest
 
 from services.media import find_subtitle_tracks as subtitle_sources
 
 needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg and ffprobe")
+
+
+def load_until_ready(client, body: dict, timeout: float = 30) -> dict:
+    """A load of an embedded track, asked again until the sidecar has read all of it."""
+    deadline = time.monotonic() + timeout
+    while True:
+        answer = client.post("/subtitles/load", json=body).json()
+        if answer["ready"] or time.monotonic() > deadline:
+            return answer
+        time.sleep(0.02)
 
 VTT = "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHello from VTT\n"
 ASS_EVENTS = "Dialogue: 0,0:00:00.50,0:00:01.50,Default,,0,0,0,,{\\i1}Embedded{\\i0} line\n"
@@ -21,7 +34,7 @@ def test_finds_files_next_to_video_and_flags_pictures(tmp_path):
         {"index": 3, "type": "subtitle", "codec": "ass", "language": "eng", "title": "Full"},
         {"index": 4, "type": "subtitle", "codec": "hdmv_pgs_subtitle", "language": "eng", "title": None},
     ]
-    found = {(s["kind"], s["locator"].split("/")[-1]): (s["lang"], s["image"]) for s in subtitle_sources(video, streams)}
+    found = {(s["kind"], Path(s["locator"]).name): (s["lang"], s["image"]) for s in subtitle_sources(video, streams)}
     assert found == {
         ("external", "Movie.en.vtt"): ("en", False),
         ("external", "Movie.srt"): (None, False),
@@ -70,8 +83,38 @@ def test_extracts_and_parses_embedded_ass(client, tmp_path):
     [source] = media["subtitle_sources"]
     assert (source["kind"], source["codec"], source["lang"], source["image"]) == ("embedded", "ass", "eng", False)
     body = {"media_id": media["media_id"], **{k: source[k] for k in ("kind", "locator", "codec", "lang")}}
-    [cue] = client.post("/subtitles/load", json=body).json()["cues"]
+    [cue] = load_until_ready(client, body)["cues"]
     assert (cue["start_ms"], cue["end_ms"], cue["text"]) == (500, 1500, "Embedded line")
+
+
+def test_an_embedded_track_is_answered_as_it_is_read(client, tmp_path, monkeypatch):
+    video = tmp_path / "film.mkv"
+    video.write_bytes(b"x" * 100)
+    media = client.post("/media/open", json={"path": str(video)}).json()
+    # The reading itself is the windowed reader's job; here it is held open, so the answer before it ends
+    # is the one a learner's first load gets.
+    started, release = threading.Event(), threading.Event()
+
+    def held(*args, **kwargs):
+        started.set()
+        release.wait(10)
+        return []
+
+    monkeypatch.setattr("controllers.subtitle_controller.read_track", held)
+    body = {"media_id": media["media_id"], "kind": "embedded", "locator": "2", "codec": "subrip",
+            "lang": "eng"}
+
+    first = client.post("/subtitles/load", json=body).json()
+
+    assert started.wait(10), "the first load starts the read"
+    assert (first["cues"], first["source_id"], first["ready"]) == ([], None, False)
+    assert client.post("/subtitles/load", json=body).json()["ready"] is False
+
+    release.set()
+    done = load_until_ready(client, body)
+    assert (done["source_id"], done["ready"]) != (None, False)
+    stored = client.post("/subtitles/load", json=body).json()
+    assert (stored["source_id"], stored["ready"]) == (done["source_id"], True)
 
 
 def test_unknown_media_is_404(client):
