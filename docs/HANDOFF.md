@@ -1,7 +1,7 @@
 # Handoff · Subtitle loading: findings, issue and plan
 
 Working note for whoever continues this work (a human or another agent). Last updated 2026-10-18,
-after commit `00d2107`. It describes the original problem, everything measured while diagnosing it,
+after commit `d7173be`. It describes the original problem, everything measured while diagnosing it,
 what is already fixed, and the three-step plan the user chose. It is not part of the product
 documentation; `docs/SPEC.md` and `docs/DECISIONS.md` remain the record of what the app does and why.
 
@@ -213,24 +213,33 @@ from the diagnosis session, compared on `(start_ms, end_ms, text)`):
 not bugs, and the index serves them fine; ffprobe's stream order equals `Tracks` entry order on all three
 files; a file where some cues lack `CueRelativePosition` falls back whole (none found in the library).
 
-## 7. Step 3 — unblock the screen early (the remaining step; step 2 is verified)
+## 7. Step 3 — unblock the screen early (**done**)
 
-Step 2 is done — fast and cue-identical on real files (see `§6`), so this is the last step of the plan.
+Committed as `d7173be` (code + tests). Shape that landed, which was smaller than the estimate above:
 
-Today `SubtitlesCubit.selectSource` answers only when `ready` (whole track), so the deck — and the
-learner's sense that loading finished — waits for the full read. Change: treat the track as
-**playable** once the first windows cover the playhead (the cue list is already on screen), let the
-screen say "ready" and start watching, and keep the deck start on `ready` (its cache key must stay a
-complete track). Touches `subtitles_state.dart` (a `ready`-vs-`preparing` distinction), `pre_watch.dart`
-(progress line ends earlier), `player_screen.dart` (`followDeck` timing), plus tests in
-`subtitles_cubit_test.dart` and `pre_watch_test.dart`.
+- **The status turns loaded the moment the read passes the playhead.** In `selectSource`'s not-ready
+  branch, once `_readPast(cues, at)` is true, the status is `SubtitleLinesLoaded(count)` — cues on screen —
+  instead of `SubtitlePreparing(progress)`; the read itself runs on to the end unchanged. `selectSource`
+  still answers only when the whole track has been read, so `followDeck` still builds the deck on the
+  complete track only (its gate is `loaded.sourceId`, which is still set only at ready).
+- **No new state type was needed.** `subtitles_state.dart` was expected to gain a ready-vs-preparing
+  distinction, but a grep showed nothing besides the pre-watch screen reads `SubtitlePreparing` vs
+  `SubtitleLinesLoaded`, and it only asks "is it preparing" — so the existing two statuses already carry
+  the distinction. `pre_watch.dart` changed by a comment only: its progress line keys off
+  `status is SubtitlePreparing`, which is now false from the playhead on.
+- **Switching tracks mid-film is unchanged:** the old line stays and the share shows until the new track
+  has been read past the playhead.
+- Tests: the cubit suite pins the status sequence (`Loading → LinesLoaded` at the playhead, not
+  `Preparing`; and for a mid-film switch `Loading → Preparing → LinesLoaded`), and the pre-watch suite
+  pins the screen (share only while the lines have not reached the playhead; no progress line, no Whisper
+  offer, after they have). `flutter analyze` clean; full `flutter test` 594 passed at `d7173be`.
 
 ---
 
 ## 8. Verification commands
 
 ```bash
-cd app     && flutter analyze && flutter test        # expect clean / 590 tests (green at 2e83057)
+cd app     && flutter analyze && flutter test        # expect clean / 594 tests (green at d7173be)
 cd sidecar && .venv/Scripts/python.exe -m pytest -q  # expect 892 passed, 17 failed
 ```
 
@@ -240,7 +249,7 @@ settings related is green. There is also `uv run pytest` per AGENTS.md; the venv
 what has been used in this session.
 
 Git: commits are one logical change each, detailed messages, **never push without asking**; ask the
-user whether to commit at the end or as we go (they chose commits at the end so far).
+user whether to commit at the end or as we go (this session chose as we go).
 
 ## 9. Environment
 
@@ -251,12 +260,10 @@ user whether to commit at the end or as we go (they chose commits at the end so 
 
 ## 10. Immediate next actions when resuming
 
-1. Start step 3 (`§7`): stop gating the screen on the whole track. Step 2 is done and verified (`§6`), so
-   the premise for step 3 — a read that finishes in seconds for MKV `subrip`, minutes only on the ffmpeg
-   fallback — is now in place; keep the deck start on `ready` as `§7` says.
-2. Optional, only if a fast MP4 path is ever wanted: the `mov_text` decoding work listed in the original
-   plan note is untouched; MP4s still read through the windowed ffmpeg path (they were never the slow case:
-   `moov` enumeration on a 21.7 GB MP4 took 8.8 s).
-3. Re-run the full suite before finishing any commit: `cd app && flutter analyze && flutter test` and
-   `cd sidecar && .venv/Scripts/python.exe -m pytest -q`. Commit one logical change at a time; never push
-   without asking.
+1. The three-step plan is done and committed: `§5` (pickers, `364e106`), `§6` (index-driven read,
+   `00d2107`), `§7` (screen unblocked, `d7173be`). What is left is optional, not a pending step: the
+   MP4 `mov_text` fast path was never needed for speed (mp4 `moov` enumeration on a 21.7 GB file took
+   8.8 s), so MP4s stay on the windowed ffmpeg read.
+2. Before finishing any future change: `cd app && flutter analyze && flutter test` and
+   `cd sidecar && .venv/Scripts/python.exe -m pytest -q`. Commit one logical change at a time; never
+   push without asking.
