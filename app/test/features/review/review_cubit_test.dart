@@ -65,7 +65,8 @@ void main() {
       (_) async =>
           Right((count: 2, entries: [word(1, 'reckless'), word(2, 'bail')])),
     );
-    when(() => review.grade(any(), any())).thenAnswer((_) async => const Right('learning'));
+    when(() => review.grade(any(), any()))
+        .thenAnswer((_) async => const Right('learning'));
     await cubit.load();
     await cubit.reveal();
 
@@ -88,7 +89,8 @@ void main() {
             : (count: 0, entries: <VocabEntry>[]),
       );
     });
-    when(() => review.grade(any(), any())).thenAnswer((_) async => const Right('learning'));
+    when(() => review.grade(any(), any()))
+        .thenAnswer((_) async => const Right('learning'));
     await cubit.load();
     await cubit.reveal();
 
@@ -126,27 +128,29 @@ void main() {
     verifyNever(() => review.grade(any(), any()));
   });
 
-  test('a picked word is the one reviewed, and a graded one is not picked', () async {
-    when(() => review.due(limit: any(named: 'limit'))).thenAnswer(
-      (_) async => Right((
-        count: 3,
-        entries: [word(1, 'reckless'), word(2, 'bail'), word(3, 'heard')],
-      )),
-    );
-    when(() => review.grade(any(), any())).thenAnswer(
-      (_) async => const Right('learning'),
-    );
-    await cubit.load();
+  test(
+    'a picked word is the one reviewed, and a graded one is not picked',
+    () async {
+      when(() => review.due(limit: any(named: 'limit'))).thenAnswer(
+        (_) async => Right((
+          count: 3,
+          entries: [word(1, 'reckless'), word(2, 'bail'), word(3, 'heard')],
+        )),
+      );
+      when(() => review.grade(any(), any()))
+          .thenAnswer((_) async => const Right('learning'));
+      await cubit.load();
 
-    cubit.select(2);
-    await cubit.reveal();
-    await cubit.grade('good');
+      cubit.select(2);
+      await cubit.reveal();
+      await cubit.grade('good');
 
-    // Back round to the first word not yet graded.
-    expect(cubit.state.current?.term, 'reckless');
-    cubit.select(2);
-    expect(cubit.state.current?.term, 'reckless');
-  });
+      // Back round to the first word not yet graded.
+      expect(cubit.state.current?.term, 'reckless');
+      cubit.select(2);
+      expect(cubit.state.current?.term, 'reckless');
+    },
+  );
 
   test('stepping films lands on the next film still to grade', () async {
     when(() => review.due(limit: any(named: 'limit'))).thenAnswer(
@@ -170,20 +174,22 @@ void main() {
     expect(cubit.state.current?.term, 'reckless');
   });
 
-  test("a film's session ends when its words are graded, and counts the known", () async {
-    when(() => review.film('m1', limit: any(named: 'limit'))).thenAnswer(
-      (_) async => Right((count: 1, entries: [word(1, 'reckless')])),
-    );
-    when(() => review.grade(any(), any())).thenAnswer(
-      (_) async => const Right('known'),
-    );
-    await cubit.load(film: 'm1');
-    await cubit.reveal();
+  test(
+    "a film's session ends when its words are graded, and counts the known",
+    () async {
+      when(() => review.film('m1', limit: any(named: 'limit'))).thenAnswer(
+        (_) async => Right((count: 1, entries: [word(1, 'reckless')])),
+      );
+      when(() => review.grade(any(), any()))
+          .thenAnswer((_) async => const Right('known'));
+      await cubit.load(film: 'm1');
+      await cubit.reveal();
 
-    await cubit.grade('easy');
+      await cubit.grade('easy');
 
-    expect(cubit.state.current, isNull);
-    expect(cubit.state.known, 1);
-    verifyNever(() => review.due(limit: any(named: 'limit')));
-  });
+      expect(cubit.state.current, isNull);
+      expect(cubit.state.known, 1);
+      verifyNever(() => review.due(limit: any(named: 'limit')));
+    },
+  );
 }
