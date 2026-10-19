@@ -52,24 +52,6 @@ def test_probe_lists_container_and_streams(tmp_path):
 
 
 @needs_ffmpeg
-def test_probe_reports_subtitle_dispositions(tmp_path):
-    video = tmp_path / "film.mkv"
-    subtitles = tmp_path / "film.srt"
-    subtitles.write_text("1\n00:00:00,000 --> 00:00:01,000\nHello\n")
-    subprocess.run(
-        [
-            "ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=d=1:s=64x64",
-            "-i", str(subtitles), "-c:v", "ffv1", "-c:s", "srt",
-            "-disposition:s:0", "default+forced+hearing_impaired", str(video),
-        ],
-        check=True,
-    )
-
-    [track] = [s for s in probe(video)["streams"] if s["type"] == "subtitle"]
-    assert (track["default"], track["forced"], track["hearing_impaired"]) == (True, True, True)
-
-
-@needs_ffmpeg
 def test_probe_of_garbage_returns_error(tmp_path):
     f = tmp_path / "broken.mp4"
     f.write_bytes(b"\0" * 10_000)

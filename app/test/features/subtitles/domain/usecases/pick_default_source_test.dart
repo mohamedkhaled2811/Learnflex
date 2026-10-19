@@ -6,19 +6,11 @@ SubtitleSource src(
   SubtitleSourceKind kind,
   String? lang, {
   bool image = false,
-  bool isDefault = false,
-  bool isForced = false,
-  bool isHearingImpaired = false,
-  String? title,
 }) => SubtitleSource(
   kind: kind,
-  locator: '${kind.name}-$lang-${title ?? ''}',
+  locator: '${kind.name}-$lang',
   lang: lang,
-  title: title,
   isImageBased: image,
-  isDefault: isDefault,
-  isForced: isForced,
-  isHearingImpaired: isHearingImpaired,
 );
 
 void main() {
@@ -47,86 +39,6 @@ void main() {
     expect(lines.main, only);
     expect(lines.native, isNull);
   });
-
-  test('falls back to the native language, then any readable language', () {
-    final arabic = src(SubtitleSourceKind.embedded, 'ara');
-    final lines = pick([arabic], targetLang: 'en', nativeLang: 'ar');
-    expect(lines.main, arabic);
-
-    final japanese = src(SubtitleSourceKind.embedded, 'jpn');
-    final otherLines = pick([japanese], targetLang: 'en', nativeLang: 'ar');
-    expect(otherLines.main, japanese);
-  });
-
-  test(
-    'chooses readable SDH text instead of unsupported picture subtitles',
-    () {
-      final pgs = src(
-        SubtitleSourceKind.embedded,
-        'eng',
-        image: true,
-        title: 'English',
-      );
-      final sdhText = src(
-        SubtitleSourceKind.external,
-        'eng',
-        title: 'English SDH',
-        isHearingImpaired: true,
-      );
-
-      final lines = pick([pgs, sdhText], targetLang: 'en', nativeLang: 'ar');
-
-      expect(lines.main, sdhText);
-    },
-  );
-
-  test('uses the selected audio locale to break subtitle-language ties', () {
-    final us = src(SubtitleSourceKind.embedded, 'en-US');
-    final gb = src(SubtitleSourceKind.embedded, 'en-GB', isDefault: true);
-
-    final lines = pick(
-      [gb, us],
-      targetLang: 'en',
-      nativeLang: 'ar',
-      audioLanguage: 'en-US',
-    );
-
-    expect(lines.main, us);
-  });
-
-  test(
-    'prefers full dialogue text over forced, SDH, commentary and default flags',
-    () {
-      final regular = src(SubtitleSourceKind.embedded, 'eng', title: 'English');
-      final forced = src(
-        SubtitleSourceKind.embedded,
-        'eng',
-        title: 'English Forced',
-        isForced: true,
-        isDefault: true,
-      );
-      final sdh = src(
-        SubtitleSourceKind.embedded,
-        'eng',
-        title: 'English SDH',
-        isHearingImpaired: true,
-        isDefault: true,
-      );
-      final commentary = src(
-        SubtitleSourceKind.embedded,
-        'eng',
-        title: 'English Commentary',
-      );
-
-      final lines = pick(
-        [forced, sdh, commentary, regular],
-        targetLang: 'en',
-        nativeLang: 'ar',
-      );
-
-      expect(lines.main, regular);
-    },
-  );
 
   test('an untagged file counts for the main line but not for the second', () {
     final untagged = src(SubtitleSourceKind.external, null);

@@ -132,7 +132,6 @@ class MediaKitVideoPlayer implements VideoPlayerRepository {
               language: track.language,
               codec: track.codec,
               channels: track.channelscount,
-              isDefault: track.isDefault ?? false,
             ),
       ],
     );

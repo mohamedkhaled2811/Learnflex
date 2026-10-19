@@ -37,9 +37,6 @@ def probe(path: Path) -> dict:
             "channels": s.get("channels"),
             "language": s.get("tags", {}).get("language"),
             "title": s.get("tags", {}).get("title"),
-            "default": bool(s.get("disposition", {}).get("default", 0)),
-            "forced": bool(s.get("disposition", {}).get("forced", 0)),
-            "hearing_impaired": bool(s.get("disposition", {}).get("hearing_impaired", 0)),
             "fps": _rate(s.get("avg_frame_rate")),
             "rotate": _rotation(s),
         }

@@ -17,17 +17,6 @@ final class SubtitleLoading extends SubtitleStatus {
   const SubtitleLoading();
 }
 
-/// The source is being read a stretch at a time, and [progress] is the share of
-/// it that is behind the reader, from 0 to 1. Its lines arrive as they are read.
-final class SubtitlePreparing extends SubtitleStatus {
-  const SubtitlePreparing(this.progress);
-
-  final double progress;
-
-  @override
-  List<Object?> get props => [progress];
-}
-
 /// The source loaded with [count] lines on it.
 final class SubtitleLinesLoaded extends SubtitleStatus {
   const SubtitleLinesLoaded(this.count);

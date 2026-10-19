@@ -1,45 +1,25 @@
 import 'package:learnflex/core/error/result.dart';
 import 'package:learnflex/core/sidecar/sidecar_client.dart';
 import 'package:learnflex/features/subtitles/data/subtitle_dto.dart';
-import 'package:learnflex/features/subtitles/domain/entities/subtitle_load_update.dart';
+import 'package:learnflex/features/subtitles/domain/entities/loaded_cues.dart';
 import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dart';
 import 'package:learnflex/features/subtitles/domain/repositories/subtitle_repository.dart';
 
+/// [SubtitleRepository] over the sidecar's HTTP API.
+///
+/// Every load goes to `POST /subtitles/load`: a subtitle file the learner
+/// picked is an ordinary external source, not an endpoint of its own. Nothing is
+/// cached here — a repeat load asks the sidecar again, which reads its stored
+/// rows back and answers the same `source_id`.
 class SubtitlesApiRepository implements SubtitleRepository {
   SubtitlesApiRepository(this._sidecar);
-
-  static const _pollInterval = Duration(milliseconds: 400);
 
   final SidecarClient _sidecar;
 
   @override
-  Stream<Result<SubtitleLoadUpdate>> watchCues({
+  Future<Result<LoadedCues>> loadCues({
     required String mediaId,
     required SubtitleSource source,
-  }) async* {
-    var since = 0;
-    while (true) {
-      final result = await _loadCues(
-        mediaId: mediaId,
-        source: source,
-        since: since,
-      );
-      yield result;
-      switch (result) {
-        case Left():
-          return;
-        case Right(value: final update):
-          since += update.cues.length;
-          if (update.isComplete) return;
-      }
-      await Future<void>.delayed(_pollInterval);
-    }
-  }
-
-  Future<Result<SubtitleLoadUpdate>> _loadCues({
-    required String mediaId,
-    required SubtitleSource source,
-    required int since,
   }) => attempt(
     () => _sidecar
         .send('POST', '/subtitles/load', {
@@ -48,9 +28,26 @@ class SubtitlesApiRepository implements SubtitleRepository {
           'locator': source.locator,
           'codec': source.codec,
           'lang': source.lang,
-          'since': since,
         })
-        .then((json) => SubtitleLoadUpdateDto.fromJson(json).toDomain()),
+        .then((json) => LoadedCuesDto.fromJson(json).toDomain()),
+  );
+
+  @override
+  Future<Result<LoadedCues>> loadExternalSubtitleFile({
+    required String mediaId,
+    required String absolutePath,
+    required String codec,
+    required String title,
+  }) => attempt(
+    () => _sidecar
+        .send('POST', '/subtitles/load', {
+          'media_id': mediaId,
+          'kind': SubtitleSourceKind.external.wire,
+          'locator': absolutePath,
+          'codec': codec,
+          'lang': null,
+        })
+        .then((json) => LoadedCuesDto.fromJson(json).toDomain()),
   );
 
   @override

@@ -7,8 +7,7 @@ router = APIRouter()
 
 @router.post("/subtitles/load")
 def load_subtitles(body: LoadSubtitles, request: Request):
-    return request.app.state.subtitles.load(body.media_id, body.kind, body.locator, body.codec, body.lang,
-                                            body.since)
+    return request.app.state.subtitles.load(body.media_id, body.kind, body.locator, body.codec, body.lang)
 
 
 @router.post("/transcribe")

@@ -4,9 +4,9 @@ import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
 import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dart';
 
 void main() {
-  group('a subtitle load update', () {
-    test('carries the source id and its lines', () {
-      final loaded = SubtitleLoadUpdateDto.fromJson({
+  group('the cues of a loaded source', () {
+    test('come with the sidecar\'s id for it and its lines', () {
+      final loaded = LoadedCuesDto.fromJson({
         'source_id': 7,
         'cues': [
           {'index': 0, 'start_ms': 0, 'end_ms': 1000, 'text': 'line 0'},
@@ -28,29 +28,12 @@ void main() {
       expect(loaded.toDomain().cues, loaded.cues);
     });
 
-    test('a partial answer reports progress and read coverage', () {
-      final reading = SubtitleLoadUpdateDto.fromJson(const {
-        'source_id': null,
-        'cues': <dynamic>[],
-        'ready': false,
-        'progress': 0.4,
-        'read_through_ms': 45_000,
-      }).toDomain();
-
-      expect(reading.isComplete, isFalse);
-      expect(reading.sourceId, isNull);
-      expect(reading.progress, 0.4);
-      expect(reading.readThrough, const Duration(seconds: 45));
-    });
-
-    test('a whole answer is complete without saying so', () {
-      final whole = SubtitleLoadUpdateDto.fromJson(const {
-        'source_id': 9,
-        'cues': <dynamic>[],
-      }).toDomain();
-
-      expect(whole.isComplete, isTrue);
-      expect(whole.progress, 1);
+    test('are none at all when the source has none yet', () {
+      expect(
+        LoadedCuesDto.fromJson(const {'source_id': 9, 'cues': <dynamic>[]})
+            .cues,
+        isEmpty,
+      );
     });
 
     test('a line is read into the durations a player asks for', () {
@@ -77,9 +60,6 @@ void main() {
         'codec': 'subrip',
         'title': 'English',
         'image': true,
-        'default': true,
-        'forced': true,
-        'hearing_impaired': true,
       }).toDomain();
 
       expect(source.kind, SubtitleSourceKind.embedded);
@@ -89,9 +69,6 @@ void main() {
       expect(source.title, 'English');
       // The wire says 'image'; the app says what the track is.
       expect(source.isImageBased, isTrue);
-      expect(source.isDefault, isTrue);
-      expect(source.isForced, isTrue);
-      expect(source.isHearingImpaired, isTrue);
     });
 
     test('with no kind named is a file beside the film', () {

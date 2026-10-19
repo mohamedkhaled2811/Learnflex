@@ -1,12 +1,15 @@
-import 'package:learnflex/core/strings/languages_manager.dart';
 import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dart';
 
 /// The two lines a film opens with.
 typedef DefaultLines = ({SubtitleSource? main, SubtitleSource? native});
 
-/// Picks readable subtitles in the learner's target language, then their own,
-/// then any remaining language. A second line is only shown when the main line
-/// is in the target language and a separate source exists in the native one.
+/// Which two subtitle sources a film opens with: the learner's target language
+/// first, then their own from whatever the first one did not take, where an
+/// untagged file does not count for the second.
+///
+/// The rule is [defaultSource] over a list that the first pick has already had
+/// its way with. It needs no state and no sidecar, so it is asked here and the
+/// cubit keeps only the answer.
 class PickDefaultSource {
   const PickDefaultSource();
 
@@ -14,35 +17,15 @@ class PickDefaultSource {
     List<SubtitleSource> sources, {
     required String targetLang,
     required String nativeLang,
-    String? audioLanguage,
   }) {
-    final target = Languages.normalize(targetLang) ?? targetLang;
-    final native = Languages.normalize(nativeLang) ?? nativeLang;
-    final main =
-        defaultSource(
-          sources,
-          target,
-          untaggedCounts: false,
-          audioLanguage: audioLanguage,
-        ) ??
-        defaultSource(
-          sources,
-          native,
-          untaggedCounts: false,
-          audioLanguage: audioLanguage,
-        ) ??
-        bestAvailableSource(sources, audioLanguage: audioLanguage);
-    final nativeSource =
-        main != null &&
-            target != native &&
-            Languages.normalize(main.lang) == target
-        ? defaultSource(
-            sources.where((source) => source != main).toList(),
-            native,
-            untaggedCounts: false,
-            audioLanguage: audioLanguage,
-          )
-        : null;
-    return (main: main, native: nativeSource);
+    final main = defaultSource(sources, targetLang);
+    return (
+      main: main,
+      native: defaultSource(
+        sources.where((s) => s != main).toList(),
+        nativeLang,
+        untaggedCounts: false,
+      ),
+    );
   }
 }

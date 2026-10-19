@@ -34,7 +34,6 @@ import 'package:learnflex/features/player/domain/entities/marker.dart';
 import 'package:learnflex/features/player/domain/entities/media_session.dart';
 import 'package:learnflex/features/player/domain/repositories/video_file_picker.dart';
 import 'package:learnflex/features/player/domain/repositories/video_player_repository.dart';
-import 'package:learnflex/features/player/domain/usecases/pick_default_audio_track.dart';
 import 'package:learnflex/features/player/presentation/cubit/controls_cubit.dart';
 import 'package:learnflex/features/player/presentation/cubit/playback_cubit.dart';
 import 'package:learnflex/features/player/presentation/cubit/playback_state.dart';
@@ -190,13 +189,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// ready to make subtitles for a file that has none.
   void onSession(MediaSession session) {
     final learner = context.read<ProfilesCubit>().state.active;
-    final audioLanguage = const PickDefaultAudioTrack()
-        .call(
-          widget.player.now.audioTracks,
-          targetLang: learner.targetLang,
-          nativeLang: learner.nativeLang,
-        )
-        ?.language;
     setState(() {
       transcription = TranscriptionCubit(
         widget.transcriptions,
@@ -211,7 +203,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
           offset: session.subtitleOffset,
           targetLang: learner.targetLang,
           nativeLang: learner.nativeLang,
-          audioLanguage: audioLanguage,
           mediaId: session.mediaId,
         ),
       ),
@@ -233,11 +224,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Future<void> followDeck(Future<LoadedCues?> pending) async {
     closeDeck();
     final loaded = await pending;
-    // No id on the answer means the track was still being read when it was
-    // dropped, and a track with no lines has nothing to analyse.
-    if (!mounted || loaded == null || loaded.sourceId == null) return;
-    if (loaded.cues.isEmpty) return;
-    startDeck(loaded.sourceId!);
+    if (!mounted || loaded == null || loaded.cues.isEmpty) return;
+    startDeck(loaded.sourceId);
   }
 
   /// Analyses the cues that have just arrived, unless they are stale by the time
@@ -331,9 +319,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// New speech-recognition subtitles: load them as the main line, which also
   /// lists them in the tracks menu. The recognition says it is done by putting
   /// the track in its own state, so this is the only thing watching for it.
-  void onTranscribed(SubtitleSource source) => unawaited(
-    followDeck(sub.selectSource(source, mediaId: mediaId, at: playhead)),
-  );
+  void onTranscribed(SubtitleSource source) =>
+      unawaited(followDeck(sub.selectSource(source, mediaId: mediaId)));
 
   /// What the recognition is doing is said under the title, beside the
   /// subtitles' own status: from the reader's side it is the same job.
@@ -384,23 +371,20 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// Asks the OS for a subtitle file and loads it. Cancelling changes nothing.
   Future<void> loadSubtitleFile() => followDeck(
-    sub.loadExternalSubtitleFile(
-      (subtitles: context.l10n.subtitles, allFiles: context.l10n.allFiles),
-      mediaId: mediaId,
-      at: playhead,
-    ),
+    sub.loadExternalSubtitleFile((
+      subtitles: context.l10n.subtitles,
+      allFiles: context.l10n.allFiles,
+    ), mediaId: mediaId),
   );
-
-  /// The playback position used when selecting a subtitle source.
-  Duration get playhead => widget.player.positionNow - sub.state.offset;
 
   /// The tracks menu's main line, or null for none at all.
   Future<void> selectSource(SubtitleSource? s) =>
-      followDeck(sub.selectSource(s, mediaId: mediaId, at: playhead));
+      followDeck(sub.selectSource(s, mediaId: mediaId));
 
-  /// Selects the native subtitle track.
+  /// The tracks menu's second line, which never touches the status line and
+  /// never starts an analysis.
   void selectNative(SubtitleSource? s) =>
-      unawaited(sub.selectNative(s, mediaId: mediaId, at: playhead));
+      unawaited(sub.selectNative(s, mediaId: mediaId));
 
   /// Back to the library once the position is saved, so the library shows it.
   Future<void> backToLibrary() async {
@@ -714,20 +698,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       child: SingleChildScrollView(
                         child: PreWatch(
                           cues: sub.cues,
-                          discovering: session.session == null,
-                          player: widget.player,
-                          targetLang: learner.targetLang,
-                          nativeLang: learner.nativeLang,
-                          onRetrySubtitles: () => unawaited(
-                            followDeck(
-                              this.sub.selectSource(
-                                sub.source,
-                                mediaId: mediaId,
-                                at: playhead,
-                              ),
-                            ),
-                          ),
-                          onSource: (s) => unawaited(selectSource(s)),
                           onAnswer: answerQuiz,
                           onStart: startWatching,
                           onSettings: openSettings,
