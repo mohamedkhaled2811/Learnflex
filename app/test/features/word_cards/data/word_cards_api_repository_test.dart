@@ -75,6 +75,23 @@ void main() {
     },
   );
 
+  test('asking again sends the rejected translation past the cache and keeps the new card', () async {
+    repository.remember(key, card);
+
+    final result = await repository.cardFor(key, rejected: 'متهور');
+
+    verify(
+      () => sidecar.send('POST', '/cards/single', {
+        'source_id': 3,
+        'cue_index': 12,
+        'term': 'Reckless',
+        'rejected': 'متهور',
+      }),
+    ).called(1);
+    expect(result, Right<Failure, WordCard>(card));
+    expect(repository.cached(key), card);
+  });
+
   test('nothing is cached for a word that was never asked for', () {
     expect(repository.cached(key), isNull);
   });

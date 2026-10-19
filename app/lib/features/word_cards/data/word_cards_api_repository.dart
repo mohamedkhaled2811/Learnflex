@@ -21,8 +21,8 @@ class WordCardsApiRepository implements WordCardRepository {
   WordCard? cached(WordCardKey key) => _cache[key];
 
   @override
-  Future<Result<WordCard>> cardFor(WordCardKey key) async {
-    final held = _cache[key];
+  Future<Result<WordCard>> cardFor(WordCardKey key, {String? rejected}) async {
+    final held = rejected == null ? _cache[key] : null;
     if (held != null) return Right(held);
 
     final result = await attempt(
@@ -31,6 +31,7 @@ class WordCardsApiRepository implements WordCardRepository {
             'source_id': key.sourceId,
             'cue_index': key.cueIndex,
             'term': key.term,
+            'rejected': ?rejected,
           })
           .then((json) => WordCardDto.fromJson(json).toDomain()),
     );

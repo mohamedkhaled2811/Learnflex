@@ -591,6 +591,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       onReplay: replayCue,
       onAskMore: askAboutCard,
       onRetry: feed.loadCard,
+      onAskAgain: feed.askAgain,
       onSave: saveCard,
       onKnown: markKnown,
     );

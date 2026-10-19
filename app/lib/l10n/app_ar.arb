@@ -119,6 +119,7 @@
   "makingCard": "جارٍ إنشاء بطاقة لـ «{word}»…",
   "@makingCard": {"placeholders": {"word": {"type": "Object"}}},
   "askMore": "اسأل المزيد",
+  "clearerTranslation": "ترجمة أوضح",
   "beforeYouWatch": "قبل أن تشاهد",
   "findingWords": "جارٍ البحث عن كلمات قد لا تعرفها… {percent}% · {cards}",
   "@findingWords": {"placeholders": {"percent": {"type": "Object"}, "cards": {"type": "Object"}}},

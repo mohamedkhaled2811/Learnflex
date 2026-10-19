@@ -16,3 +16,4 @@ class SingleCard(BaseModel):
     source_id: int
     cue_index: int
     term: str
+    rejected: str | None = None  # a translation the learner did not understand

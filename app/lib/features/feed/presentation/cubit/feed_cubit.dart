@@ -125,7 +125,7 @@ class FeedCubit extends Cubit<FeedState> {
     final generation = _generation;
     final waiting = entry.copyWith(error: null);
     _replace(at, waiting);
-    final result = await _cards.cardFor(key);
+    final result = await _cards.cardFor(key, rejected: entry.rejected);
     // The file was closed, or another was opened while this was in flight.
     if (isClosed || generation != _generation || at >= state.entries.length) {
       return;
@@ -139,6 +139,18 @@ class FeedCubit extends Cubit<FeedState> {
           waiting.copyWith(card: card, saved: waiting.saved || card.saved),
         );
     }
+  }
+
+  /// The learner did not understand the card at [at]: it is made again, the
+  /// model told which translation did not help.
+  void askAgain(int at) {
+    if (at < 0 || at >= state.entries.length) return;
+    final entry = state.entries[at];
+    if (entry is! CardEntry) return;
+    final translation = entry.card?.translation;
+    if (translation == null) return;
+    _replace(at, entry.copyWith(card: null, rejected: translation));
+    loadCard(at);
   }
 
   /// Playback reached [cue]. Every unknown word heard in it is posted once: the

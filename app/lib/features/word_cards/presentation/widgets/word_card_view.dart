@@ -25,6 +25,7 @@ class WordCardView extends StatelessWidget {
     required this.onReplay,
     required this.onRetry,
     required this.onAskMore,
+    this.onAskAgain,
     this.onKnown,
     this.onSave,
     this.saved = false,
@@ -42,6 +43,7 @@ class WordCardView extends StatelessWidget {
   final VoidCallback onReplay;
   final VoidCallback onRetry;
   final VoidCallback onAskMore;
+  final VoidCallback? onAskAgain; // the translation was not clear: make another
   final VoidCallback? onKnown; // "I know this": marks the lemma known
   final VoidCallback? onSave; // adds the card to the vocabulary
   final bool saved;
@@ -149,6 +151,12 @@ class WordCardView extends StatelessWidget {
                 icon: const Icon(AppIcons.chat, size: AppScale.s18),
                 label: Text(context.l10n.askMore),
               ),
+              if (onAskAgain != null)
+                TextButton.icon(
+                  onPressed: onAskAgain,
+                  icon: const Icon(AppIcons.translate, size: AppScale.s18),
+                  label: Text(context.l10n.clearerTranslation),
+                ),
               if (onSave != null)
                 TextButton.icon(
                   onPressed: saved ? null : onSave,
