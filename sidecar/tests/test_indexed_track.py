@@ -53,6 +53,22 @@ def test_a_track_the_index_names_is_read_whole(tmp_path):
 
 
 @needs_ffmpeg
+def test_block_durations_use_the_segment_timestamp_scale(tmp_path):
+    video = build_mkv(tmp_path, SRT_ONE)
+    data = bytearray(video.read_bytes())
+    scale_id = data.index(bytes((0x2A, 0xD7, 0xB1)))
+    size = data[scale_id + 3] & 0x7f
+    payload = scale_id + 4
+    data[payload:payload + size] = (2_000_000).to_bytes(size, "big")
+    video.write_bytes(data)
+
+    data = read_indexed_track(video, 1, "subrip")
+
+    assert data is not None
+    assert cues_of(data)[0][:2] == (3000, 5500)
+
+
+@needs_ffmpeg
 def test_each_stream_gets_the_lines_of_its_own_track(tmp_path):
     video = build_mkv(tmp_path, SRT_ONE, SRT_TWO)
     first, second = read_indexed_track(video, 1, "subrip"), read_indexed_track(video, 2, "subrip")
