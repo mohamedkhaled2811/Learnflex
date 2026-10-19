@@ -31,8 +31,14 @@ def test_finds_files_next_to_video_and_flags_pictures(tmp_path):
         (tmp_path / name).touch()
     streams = [
         {"index": 0, "type": "video", "codec": "h264", "language": None, "title": None},
-        {"index": 3, "type": "subtitle", "codec": "ass", "language": "eng", "title": "Full"},
-        {"index": 4, "type": "subtitle", "codec": "hdmv_pgs_subtitle", "language": "eng", "title": None},
+        {
+            "index": 3, "type": "subtitle", "codec": "ass", "language": "eng", "title": "Full",
+            "default": True, "forced": False, "hearing_impaired": True,
+        },
+        {
+            "index": 4, "type": "subtitle", "codec": "hdmv_pgs_subtitle", "language": "eng", "title": None,
+            "default": False, "forced": True, "hearing_impaired": False,
+        },
     ]
     found = {(s["kind"], Path(s["locator"]).name): (s["lang"], s["image"]) for s in subtitle_sources(video, streams)}
     assert found == {
@@ -42,6 +48,8 @@ def test_finds_files_next_to_video_and_flags_pictures(tmp_path):
         ("embedded", "3"): ("eng", False),
         ("embedded", "4"): ("eng", True),  # PGS
     }
+    english = next(s for s in subtitle_sources(video, streams) if s["locator"] == "3")
+    assert (english["default"], english["forced"], english["hearing_impaired"]) == (True, False, True)
 
 
 @needs_ffmpeg
