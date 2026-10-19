@@ -36,6 +36,7 @@ class SubtitlesCubit extends Cubit<SubtitlesState> {
     required Duration offset,
     required String targetLang,
     required String nativeLang,
+    String? audioLanguage,
     String? mediaId,
   }) async {
     ++_mainRequest;
@@ -45,6 +46,7 @@ class SubtitlesCubit extends Cubit<SubtitlesState> {
       sources,
       targetLang: targetLang,
       nativeLang: nativeLang,
+      audioLanguage: audioLanguage,
     );
 
     emit(

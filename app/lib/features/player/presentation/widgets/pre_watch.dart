@@ -37,6 +37,8 @@ class PreWatch extends StatelessWidget {
     required this.cues,
     required this.discovering,
     required this.player,
+    required this.targetLang,
+    required this.nativeLang,
     required this.onRetrySubtitles,
     required this.onSource,
     required this.onAnswer,
@@ -56,6 +58,8 @@ class PreWatch extends StatelessWidget {
 
   /// The engine, for the audio track the learner picks here.
   final VideoPlayerRepository player;
+  final String targetLang;
+  final String nativeLang;
 
   /// Asks for the chosen track again after reading it failed.
   final VoidCallback onRetrySubtitles;
@@ -122,6 +126,8 @@ class PreWatch extends StatelessWidget {
               sources: subtitles.sources,
               source: subtitles.source,
               onSource: onSource,
+              targetLang: targetLang,
+              nativeLang: nativeLang,
             ),
             // A film's subtitles are read a stretch at a time: this says how far
             // the read has come until the lines cover the playhead, after which

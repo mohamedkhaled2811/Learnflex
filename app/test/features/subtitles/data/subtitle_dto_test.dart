@@ -77,6 +77,9 @@ void main() {
         'codec': 'subrip',
         'title': 'English',
         'image': true,
+        'default': true,
+        'forced': true,
+        'hearing_impaired': true,
       }).toDomain();
 
       expect(source.kind, SubtitleSourceKind.embedded);
@@ -86,6 +89,9 @@ void main() {
       expect(source.title, 'English');
       // The wire says 'image'; the app says what the track is.
       expect(source.isImageBased, isTrue);
+      expect(source.isDefault, isTrue);
+      expect(source.isForced, isTrue);
+      expect(source.isHearingImpaired, isTrue);
     });
 
     test('with no kind named is a file beside the film', () {

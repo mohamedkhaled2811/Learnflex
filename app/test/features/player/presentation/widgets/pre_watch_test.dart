@@ -91,6 +91,8 @@ void main() {
                   cues: subtitles.state.cues,
                   discovering: discovering,
                   player: player,
+                  targetLang: 'en',
+                  nativeLang: 'ar',
                   onRetrySubtitles: () => retries++,
                   onSource: picks.add,
                   onAnswer: (_, _) {},
@@ -317,6 +319,35 @@ void main() {
 
     expect(find.byType(DropdownButton<SubtitleSource>), findsNothing);
     expect(find.byType(DropdownButton<PlayerTrack>), findsNothing);
+  });
+
+  testWidgets('a film defaults to its best target-language audio track', (
+    tester,
+  ) async {
+    unawaited(discover([source]));
+    player.report(
+      audioTracks: const [
+        PlayerTrack(
+          id: 'commentary',
+          language: 'eng',
+          title: 'English Commentary by Director',
+        ),
+        PlayerTrack(
+          id: 'main',
+          language: 'eng',
+          title: 'English',
+          channels: 6,
+          isDefault: true,
+        ),
+        PlayerTrack(id: 'native', language: 'ara'),
+      ],
+    );
+
+    await pump(tester);
+    await tester.pump();
+
+    expect(player.audioTrack, 'main');
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a film with several audio tracks is asked which one', (

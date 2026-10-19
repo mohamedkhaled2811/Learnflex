@@ -34,6 +34,7 @@ import 'package:learnflex/features/player/domain/entities/marker.dart';
 import 'package:learnflex/features/player/domain/entities/media_session.dart';
 import 'package:learnflex/features/player/domain/repositories/video_file_picker.dart';
 import 'package:learnflex/features/player/domain/repositories/video_player_repository.dart';
+import 'package:learnflex/features/player/domain/usecases/pick_default_audio_track.dart';
 import 'package:learnflex/features/player/presentation/cubit/controls_cubit.dart';
 import 'package:learnflex/features/player/presentation/cubit/playback_cubit.dart';
 import 'package:learnflex/features/player/presentation/cubit/playback_state.dart';
@@ -189,6 +190,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// ready to make subtitles for a file that has none.
   void onSession(MediaSession session) {
     final learner = context.read<ProfilesCubit>().state.active;
+    final audioLanguage = const PickDefaultAudioTrack()
+        .call(
+          widget.player.now.audioTracks,
+          targetLang: learner.targetLang,
+          nativeLang: learner.nativeLang,
+        )
+        ?.language;
     setState(() {
       transcription = TranscriptionCubit(
         widget.transcriptions,
@@ -203,6 +211,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           offset: session.subtitleOffset,
           targetLang: learner.targetLang,
           nativeLang: learner.nativeLang,
+          audioLanguage: audioLanguage,
           mediaId: session.mediaId,
         ),
       ),
@@ -707,6 +716,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
                           cues: sub.cues,
                           discovering: session.session == null,
                           player: widget.player,
+                          targetLang: learner.targetLang,
+                          nativeLang: learner.nativeLang,
                           onRetrySubtitles: () => unawaited(
                             followDeck(
                               this.sub.selectSource(
