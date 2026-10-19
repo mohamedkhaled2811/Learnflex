@@ -107,7 +107,7 @@ def test_a_matroska_file_without_cues_falls_back_to_the_windowed_read(tmp_path, 
     monkeypatch.setattr(embedded_track, "extract_track", fake_extract)
     published = []
     cues = embedded_track.read_track(video, 0, "subrip", 30_000,
-                                     publish=lambda read, share: published.append(share))
+                                     publish=lambda read, share, through: published.append(share))
 
     assert [c["text"] for c in cues] == ["A line"], "the windowed read has it"
     assert published[-1] == pytest.approx(1.0)
@@ -123,13 +123,13 @@ def test_read_track_reads_an_indexed_track_without_calling_ffmpeg(tmp_path, monk
     monkeypatch.setattr(embedded_track, "extract_track", explode)
     published = []
     cues = embedded_track.read_track(video, 1, "subrip", 30_000,
-                                     publish=lambda read, share: published.append((len(read), share)))
+                                     publish=lambda read, share, through: published.append((len(read), share, through)))
 
     assert [(c["start_ms"], c["end_ms"], c["text"]) for c in cues] == [
         (1500, 2750, "First line"),
         (4000, 5000, "Second line"),
     ]
-    assert published == [(2, 1.0)], "an indexed track arrives whole, in one answer"
+    assert published == [(2, 1.0, 30_000)], "an indexed track arrives whole, in one answer"
 
 
 @needs_ffmpeg

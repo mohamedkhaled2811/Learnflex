@@ -32,14 +32,16 @@ class _Reading:
     def __init__(self):
         self.cues: list[dict] = []
         self.progress = 0.0
+        self.read_through_ms: int | None = None
         self.ready = False
         self.source_id: int | None = None
         self.error: str | None = None
         self.lock = threading.Lock()
 
-    def advance(self, cues: list[dict], progress: float):
+    def advance(self, cues: list[dict], progress: float, read_through_ms: int | None):
         with self.lock:
             self.cues, self.progress = cues, progress
+            self.read_through_ms = read_through_ms
 
     def finish(self, source_id: int):
         with self.lock:
@@ -52,7 +54,7 @@ class _Reading:
     def snapshot(self, since: int) -> dict:
         with self.lock:
             return {"source_id": self.source_id, "cues": self.cues[since:], "ready": self.ready,
-                    "progress": self.progress}
+                    "progress": self.progress, "read_through_ms": self.read_through_ms}
 
 
 class SubtitleController:
@@ -85,7 +87,8 @@ class SubtitleController:
             source = repo.find_source(media_id, kind, locator, content_hash)
             if source is None:
                 return None
-            return {"source_id": source.id, "cues": repo.cues(source.id)[since:], "ready": True, "progress": 1.0}
+            return {"source_id": source.id, "cues": repo.cues(source.id)[since:], "ready": True,
+                    "progress": 1.0, "read_through_ms": None}
 
     def _load_file(self, media_id: str, path: Path, video: Path, codec: str, lang: str | None, since: int) -> dict:
         """A file beside the film: read and parsed here, as it is small enough to answer in one go."""
@@ -103,7 +106,8 @@ class SubtitleController:
         # ponytail: an edited external file gets a new source; the old one stays for decks that point at it.
         with self.sessions.begin() as s:
             source = SubtitleRepository(s).add_source(media_id, "external", lang, str(path), content_hash, cues)
-        return {"source_id": source.id, "cues": cues[since:], "ready": True, "progress": 1.0}
+        return {"source_id": source.id, "cues": cues[since:], "ready": True,
+                "progress": 1.0, "read_through_ms": None}
 
     def _load_embedded(self, media_id: str, locator: str, codec: str, lang: str | None, since: int) -> dict:
         """A track inside the film: read in the background, and answered as far as it has got."""

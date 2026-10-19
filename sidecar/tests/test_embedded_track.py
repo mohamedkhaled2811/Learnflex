@@ -35,13 +35,25 @@ def test_a_track_is_read_window_by_window_in_the_films_own_times(monkeypatch):
     monkeypatch.setattr(embedded_track, "extract_track", fake_extract)
 
     cues = embedded_track.read_track("film.mkv", 2, "subrip", 25 * 60 * 1000,
-                                     publish=lambda read, share: progress.append((len(read), share)))
+                                     publish=lambda read, share, through: progress.append((len(read), share, through)))
 
     assert [c["start_ms"] for c in cues][:2] == [4000, embedded_track.FIRST_WINDOW_MS + 4000]
     assert [c["index"] for c in cues] == list(range(len(cues))), "the quiz counts cues from the first one"
     assert all(duration is not None for _, duration in calls), "each window is bounded, so playback can start"
     assert progress[0][0] == 1, "the first window's cues are published before the next one is read"
     assert progress[-1][1] == pytest.approx(1.0)
+
+
+def test_read_coverage_advances_through_a_window_with_no_cues(monkeypatch):
+    monkeypatch.setattr(embedded_track, "extract_track", lambda *args, **kwargs: b"")
+    coverage = []
+
+    embedded_track.read_track(
+        "film.mkv", 2, "subrip", 15 * 60 * 1000,
+        publish=lambda cues, progress, read_through: coverage.append(read_through),
+    )
+
+    assert coverage[0] == embedded_track.FIRST_WINDOW_MS
 
 
 def test_a_window_with_no_dialogue_in_it_is_not_a_failure(monkeypatch):
