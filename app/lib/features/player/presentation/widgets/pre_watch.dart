@@ -99,7 +99,8 @@ class PreWatch extends StatelessWidget {
     final preparing = status is SubtitleLoading || status is SubtitlePreparing;
     // Nothing read yet that could be read: no track in the film at all, or the
     // chosen one turned out to have no lines in it.
-    final noWords = status is SubtitleEmpty ||
+    final noWords =
+        status is SubtitleEmpty ||
         subtitles.sources.every((s) => s.isImageBased);
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: AppSize.dialogMaxWidth),

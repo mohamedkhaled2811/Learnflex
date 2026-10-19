@@ -52,7 +52,11 @@ class PreWatchTracks extends StatelessWidget {
           children: [
             const SizedBox(height: AppScale.s10),
             if (hasSubtitles)
-              _SubtitlePicker(sources: sources, source: source, onSource: onSource),
+              _SubtitlePicker(
+                sources: sources,
+                source: source,
+                onSource: onSource,
+              ),
             if (hasSubtitles && hasAudio) const SizedBox(height: AppScale.s8),
             if (hasAudio) _AudioPicker(player: player, tracks: audio),
           ],

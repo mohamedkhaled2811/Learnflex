@@ -127,7 +127,8 @@ class TracksMenu extends StatelessWidget {
       for (final s in sources.where((s) => !s.isImageBased))
         CheckedPopupMenuItem(
           value: ('native', s),
-          checked: s == nativeSource,            child: Text(subtitleTrackLabel(s)),
+          checked: s == nativeSource,
+          child: Text(subtitleTrackLabel(s)),
         ),
     ];
   }

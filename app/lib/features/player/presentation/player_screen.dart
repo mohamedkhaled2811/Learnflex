@@ -375,26 +375,23 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// Asks the OS for a subtitle file and loads it. Cancelling changes nothing.
   Future<void> loadSubtitleFile() => followDeck(
-    sub.loadExternalSubtitleFile((
-      subtitles: context.l10n.subtitles,
-      allFiles: context.l10n.allFiles,
-    ), mediaId: mediaId, at: playhead),
+    sub.loadExternalSubtitleFile(
+      (subtitles: context.l10n.subtitles, allFiles: context.l10n.allFiles),
+      mediaId: mediaId,
+      at: playhead,
+    ),
   );
 
-  /// Where playback is in cue time: what a track being read has to reach before
-  /// it replaces the one on screen.
+  /// The playback position used when selecting a subtitle source.
   Duration get playhead => widget.player.positionNow - sub.state.offset;
 
   /// The tracks menu's main line, or null for none at all.
-  Future<void> selectSource(SubtitleSource? s) => followDeck(
-    sub.selectSource(s, mediaId: mediaId, at: playhead),
-  );
+  Future<void> selectSource(SubtitleSource? s) =>
+      followDeck(sub.selectSource(s, mediaId: mediaId, at: playhead));
 
-  /// The tracks menu's second line, which never touches the status line and
-  /// never starts an analysis.
-  void selectNative(SubtitleSource? s) => unawaited(
-    sub.selectNative(s, mediaId: mediaId, at: playhead),
-  );
+  /// Selects the native subtitle track.
+  void selectNative(SubtitleSource? s) =>
+      unawaited(sub.selectNative(s, mediaId: mediaId, at: playhead));
 
   /// Back to the library once the position is saved, so the library shows it.
   Future<void> backToLibrary() async {
