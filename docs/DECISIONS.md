@@ -986,7 +986,8 @@ thread and answers with what has been read so far.
 
 - **The read is windowed**: one minute of the film, then stretches that double, up to five minutes, each
   overlapping the next by five seconds. The first lines are on screen in seconds, and the rest arrive long
-  before playback reaches them. A line read twice because of the overlap is kept once, by start time.
+  before playback reaches them. Repeated cues in the overlap are kept once by full cue identity, preserving
+  distinct lines that start at the same time.
 - **The first window is short and the cap is low because `progress` moves once per window.** ffmpeg's
   `-progress` reports nothing at all while `-copyts` keeps the film's own times, so the share read can only
   be published when a window ends. With ten-minute stretches the number sat still for one window at a time —

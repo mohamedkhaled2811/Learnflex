@@ -1,10 +1,4 @@
-"""An embedded text track, read whole through the file's own index or a stretch of the film at a time.
-
-ffmpeg has to demux a file from the start to reach a track inside it, which on a large film on a hard disk
-takes minutes. Matroska's own cue index names where each subtitle block sits, so a track it serves is read
-in one call. Anything else is read in windows, which puts the first lines in front of the learner within
-seconds, and the rest there before playback reaches them.
-"""
+"""Read embedded subtitle tracks through the Matroska cue index or in time windows."""
 
 from collections.abc import Iterator
 from pathlib import Path
