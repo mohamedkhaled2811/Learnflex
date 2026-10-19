@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from services.subtitles import embedded_track
+from services.subtitles import embedded_track, indexed_track
 from services.subtitles.indexed_track import read_indexed_track
 from services.subtitles.subtitle_parser import parse_subtitles
 
@@ -66,6 +66,37 @@ def test_block_durations_use_the_segment_timestamp_scale(tmp_path):
 
     assert data is not None
     assert cues_of(data)[0][:2] == (3000, 5500)
+
+
+@needs_ffmpeg
+def test_cues_without_indexed_durations_fall_back_to_ffmpeg(tmp_path, monkeypatch):
+    video = build_mkv(tmp_path, SRT_ONE)
+    read_entries = indexed_track._cue_entries
+    read_block = indexed_track._block_in_window
+    extracted = []
+
+    def without_index_durations(f, at, size, track, scale):
+        return [(*entry[:3], None) for entry in read_entries(f, at, size, track, scale)]
+
+    def without_block_durations(data, track):
+        block = read_block(data, track)
+        return None if block is None else (block[0], None, block[2])
+
+    def extract(video, index, codec, start_ms=0, duration_ms=None):
+        extracted.append((start_ms, duration_ms))
+        return SRT_ONE.encode()
+
+    monkeypatch.setattr(indexed_track, "_cue_entries", without_index_durations)
+    monkeypatch.setattr(indexed_track, "_block_in_window", without_block_durations)
+    monkeypatch.setattr(embedded_track, "extract_track", extract)
+
+    cues = embedded_track.read_track(video, 1, "subrip", 30_000)
+
+    assert [(cue["start_ms"], cue["end_ms"], cue["text"]) for cue in cues] == [
+        (1500, 2750, "First line"),
+        (4000, 5000, "Second line"),
+    ]
+    assert extracted == [(0, 65_000)]
 
 
 @needs_ffmpeg

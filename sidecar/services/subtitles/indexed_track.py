@@ -1,14 +1,4 @@
-"""An embedded text track read through the file's own index, in one call.
-
-ffmpeg has to demux a file from the start to reach a track inside it, which on a large film on a hard disk
-takes minutes. Matroska carries a `Cues` index that names, for every subtitle cue, the block's cluster and
-its offset inside that cluster, so a block can be read by seeking straight to it. Anything the index cannot
-serve — a file that is not Matroska, a codec whose blocks are not plain SRT text, a track the file has no
-cues for — answers None, and the caller reads the film a window at a time instead.
-
-The `index` is ffmpeg's stream index: for Matroska that is the position of the track's entry in `Tracks`,
-which is the order the `Cues` entries and `ffprobe` agree on.
-"""
+"""Read indexed Matroska S_TEXT/UTF8 tracks as SRT bytes when the cue index can serve them."""
 
 from pathlib import Path
 
@@ -310,7 +300,10 @@ def _read_blocks(f, seg_data: int, entries: list, track: int, scale: int) -> lis
         _, duration_ticks, text = found
         duration_ms = (None if duration_ticks is None else
                        duration_ticks * scale // NANOSECONDS_PER_MILLISECOND)
-        rows.append((start, duration_ms if duration_ms is not None else cue_duration, text))
+        duration_ms = duration_ms if duration_ms is not None else cue_duration
+        if duration_ms is None:
+            raise _Unusable("cue duration unavailable")
+        rows.append((start, duration_ms, text))
     return rows
 
 
