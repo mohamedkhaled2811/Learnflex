@@ -43,7 +43,8 @@ BLOCK_DURATION = 0x9B
 SRT_CODEC = "subrip"  # ffprobe's name for Matroska's S_TEXT/UTF8, raw SRT text in plain blocks
 CODEC_NAME = "S_TEXT/UTF8"
 SUBTITLE_TRACK = 17  # Matroska's track type for subtitles
-DEFAULT_SCALE = 1_000_000  # TimestampScale when the file does not say: one tick, one millisecond
+NANOSECONDS_PER_MILLISECOND = 1_000_000
+DEFAULT_SCALE = NANOSECONDS_PER_MILLISECOND
 
 BLOCK_WINDOW = 4096  # bytes read around one block: its headers sit just before it, its text right inside
 PAD = 16  # the block sits up to twelve bytes after the cue's relative position; keep its header in view
@@ -74,7 +75,7 @@ def read_indexed_track(video: Path, index: int, codec: str) -> bytes | None:
             entries = _cue_entries(f, *cues_at, track, scale)
             if not entries:
                 raise _Unusable("no cues for this track")
-            return _srt(_read_blocks(f, seg_data, entries, track))
+            return _srt(_read_blocks(f, seg_data, entries, track, scale))
     except (_Unusable, ValueError, EOFError, IndexError, OSError):
         return None
 
@@ -289,12 +290,13 @@ def _cue_entries(f, at: int, size: int, track: int, scale: int) -> list[tuple[in
                 continue
             if ticks is None or cluster is None or rel is None:
                 raise _Unusable("a cue without a reachable block")
-            start = ticks * scale // 1_000_000
-            entries.append((start, cluster, rel, None if duration is None else duration * scale // 1_000_000))
+            start = ticks * scale // NANOSECONDS_PER_MILLISECOND
+            entries.append((start, cluster, rel, None if duration is None else
+                            duration * scale // NANOSECONDS_PER_MILLISECOND))
     return entries
 
 
-def _read_blocks(f, seg_data: int, entries: list, track: int) -> list[tuple[int, int | None, bytes]]:
+def _read_blocks(f, seg_data: int, entries: list, track: int, scale: int) -> list[tuple[int, int | None, bytes]]:
     """(start ms, duration ms or None, text) read block by block, straight from each cue's position."""
     rows = []
     for start, cluster, rel, cue_duration in entries:
@@ -305,13 +307,15 @@ def _read_blocks(f, seg_data: int, entries: list, track: int) -> list[tuple[int,
         found = _block_in_window(f.read(BLOCK_WINDOW), track)
         if found is None:
             raise _Unusable("block not found")
-        _, duration, text = found
-        rows.append((start, duration if duration is not None else cue_duration, text))
+        _, duration_ticks, text = found
+        duration_ms = (None if duration_ticks is None else
+                       duration_ticks * scale // NANOSECONDS_PER_MILLISECOND)
+        rows.append((start, duration_ms if duration_ms is not None else cue_duration, text))
     return rows
 
 
 def _block_in_window(buf: bytes, track: int) -> tuple[int, int | None, bytes] | None:
-    """(relative timestamp, duration, text) of the block of `track` in the window, or None.
+    """(relative timestamp, duration ticks, text) of the block of `track` in the window, or None.
 
     The block starts three to ten bytes after the cue's relative position — or right at it, when a muxer
     counts that position from the cluster's data — so every offset the two readings allow is tried.
