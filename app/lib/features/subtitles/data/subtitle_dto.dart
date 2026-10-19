@@ -1,34 +1,46 @@
 import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
-import 'package:learnflex/features/subtitles/domain/entities/loaded_cues.dart';
+import 'package:learnflex/features/subtitles/domain/entities/subtitle_load_update.dart';
 import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dart';
 
-/// The subtitles' wire shapes: `POST /subtitles/load`, and the tracks that
-/// `POST /media/open` lists.
-///
-/// These answers arrive from two places — a load of its own, and the answer to
-/// opening the file, which the player reads before it can ask for anything — and
-/// both are read here rather than at each call site.
-class LoadedCuesDto {
-  const LoadedCuesDto({required this.sourceId, this.cues = const []});
+class SubtitleLoadUpdateDto {
+  const SubtitleLoadUpdateDto({
+    this.sourceId,
+    this.cues = const [],
+    this.isComplete = true,
+    this.progress = 1,
+    this.readThroughMs,
+  });
 
-  factory LoadedCuesDto.fromJson(Map<String, dynamic> json) => LoadedCuesDto(
-    // The sidecar's id for the source, which word cards refer to by cue index.
-    sourceId: json['source_id'] as int,
-    cues: [
-      for (final cue in json['cues'] as List)
-        CueDto.fromJson(cue as Map<String, dynamic>).toDomain(),
-    ],
-  );
+  factory SubtitleLoadUpdateDto.fromJson(Map<String, dynamic> json) =>
+      SubtitleLoadUpdateDto(
+        sourceId: json['source_id'] as int?,
+        cues: [
+          for (final cue in json['cues'] as List)
+            CueDto.fromJson(cue as Map<String, dynamic>).toDomain(),
+        ],
+        isComplete: json['ready'] as bool? ?? true,
+        progress: (json['progress'] as num?)?.toDouble() ?? 1,
+        readThroughMs: json['read_through_ms'] as int?,
+      );
 
-  final int sourceId;
-
-  /// The lines, in start order. A source with no lines yet answers with none.
+  final int? sourceId;
   final List<Cue> cues;
+  final bool isComplete;
+  final double progress;
+  final int? readThroughMs;
 
-  LoadedCues toDomain() => LoadedCues(sourceId: sourceId, cues: cues);
+  SubtitleLoadUpdate toDomain() => SubtitleLoadUpdate(
+    sourceId: sourceId,
+    cues: cues,
+    isComplete: isComplete,
+    progress: progress,
+    readThrough: readThroughMs == null
+        ? null
+        : Duration(milliseconds: readThroughMs!),
+  );
 }
 
-/// One subtitle line as the sidecar returns it.
+/// A subtitle cue from the sidecar.
 class CueDto {
   const CueDto({
     required this.index,
@@ -57,7 +69,7 @@ class CueDto {
   );
 }
 
-/// One subtitle track as the sidecar names it.
+/// A subtitle source from the sidecar.
 class SubtitleSourceDto {
   const SubtitleSourceDto({
     required this.kind,
@@ -66,27 +78,34 @@ class SubtitleSourceDto {
     this.codec,
     this.title,
     this.image = false,
+    this.isDefault = false,
+    this.isForced = false,
+    this.isHearingImpaired = false,
   });
 
-  factory SubtitleSourceDto.fromJson(
-    Map<String, dynamic> json,
-  ) => SubtitleSourceDto(
-    kind: json['kind'] as String?,
-    locator: json['locator'] as String,
-    lang: json['lang'] as String?,
-    codec: json['codec'] as String?,
-    title: json['title'] as String?,
-    // The wire calls a picture track 'image'; the entity calls it what it is.
-    image: json['image'] == true,
-  );
+  factory SubtitleSourceDto.fromJson(Map<String, dynamic> json) =>
+      SubtitleSourceDto(
+        kind: json['kind'] as String?,
+        locator: json['locator'] as String,
+        lang: json['lang'] as String?,
+        codec: json['codec'] as String?,
+        title: json['title'] as String?,
+        image: json['image'] == true,
+        isDefault: json['default'] == true,
+        isForced: json['forced'] == true,
+        isHearingImpaired: json['hearing_impaired'] == true,
+      );
 
-  /// The kind as the sidecar names it, or null for a file beside the film.
+  /// The source kind, or null when the wire omits it.
   final String? kind;
   final String locator;
   final String? lang;
   final String? codec;
   final String? title;
   final bool image;
+  final bool isDefault;
+  final bool isForced;
+  final bool isHearingImpaired;
 
   SubtitleSource toDomain() => SubtitleSource(
     kind: SubtitleSourceKind.fromWire(kind),
@@ -95,5 +114,8 @@ class SubtitleSourceDto {
     codec: codec,
     title: title,
     isImageBased: image,
+    isDefault: isDefault,
+    isForced: isForced,
+    isHearingImpaired: isHearingImpaired,
   );
 }

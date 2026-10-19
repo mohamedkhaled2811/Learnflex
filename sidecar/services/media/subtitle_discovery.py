@@ -32,5 +32,8 @@ def find_subtitle_tracks(video: Path, streams: list[dict]) -> list[dict]:
                 "codec": s["codec"],
                 "title": s["title"],
                 "image": s["codec"] not in TEXT_SUBS,
+                "default": s.get("default", False),
+                "forced": s.get("forced", False),
+                "hearing_impaired": s.get("hearing_impaired", False),
             })
     return found

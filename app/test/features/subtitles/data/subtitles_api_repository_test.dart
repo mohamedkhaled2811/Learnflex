@@ -5,7 +5,7 @@ import 'package:learnflex/core/sidecar/error/sidecar_exception.dart';
 import 'package:learnflex/core/sidecar/sidecar_client.dart';
 import 'package:learnflex/features/subtitles/data/subtitles_api_repository.dart';
 import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
-import 'package:learnflex/features/subtitles/domain/entities/loaded_cues.dart';
+import 'package:learnflex/features/subtitles/domain/entities/subtitle_load_update.dart';
 import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -43,7 +43,10 @@ void main() {
       },
     );
 
-    final result = await repository.loadCues(mediaId: 'm1', source: source);
+    final updates = await repository
+        .watchCues(mediaId: 'm1', source: source)
+        .toList();
+    final result = updates.single;
 
     verify(
       () => sidecar.send('POST', '/subtitles/load', {
@@ -52,12 +55,13 @@ void main() {
         'locator': '/films/one.en.srt',
         'codec': 'srt',
         'lang': 'en',
+        'since': 0,
       }),
     ).called(1);
     expect(
       result,
-      Right<Failure, LoadedCues>(
-        const LoadedCues(
+      Right<Failure, SubtitleLoadUpdate>(
+        const SubtitleLoadUpdate(
           sourceId: 7,
           cues: [
             Cue(0, Duration.zero, Duration(milliseconds: 1000), 'line 0'),
@@ -68,42 +72,79 @@ void main() {
               'line 1',
             ),
           ],
+          isComplete: true,
+          progress: 1,
         ),
       ),
     );
   });
 
-  test(
-    'a picked file is an ordinary external source, not its own endpoint',
-    () async {
-      when(() => sidecar.send(any(), any(), any()))
-          .thenAnswer((_) async => {'source_id': 9, 'cues': <dynamic>[]});
+  test('polls until complete and advances the cue cursor', () async {
+    var calls = 0;
+    when(() => sidecar.send(any(), any(), any())).thenAnswer((_) async {
+      calls++;
+      return calls == 1
+          ? {
+              'source_id': null,
+              'cues': [cueJson(0, 0, 1000)],
+              'ready': false,
+              'progress': 0.4,
+              'read_through_ms': 45_000,
+            }
+          : {
+              'source_id': 7,
+              'cues': [cueJson(1, 1000, 2000)],
+              'ready': true,
+              'progress': 1,
+              'read_through_ms': 90_000,
+            };
+    });
 
-      await repository.loadExternalSubtitleFile(
-        mediaId: 'm1',
-        absolutePath: '/films/other.srt',
-        codec: 'srt',
-        title: 'other.srt',
-      );
+    final updates = await repository
+        .watchCues(mediaId: 'm1', source: source)
+        .toList();
 
-      verify(
-        () => sidecar.send('POST', '/subtitles/load', {
-          'media_id': 'm1',
-          'kind': 'external',
-          'locator': '/films/other.srt',
-          'codec': 'srt',
-          'lang': null,
-        }),
-      ).called(1);
-    },
-  );
+    expect(updates, hasLength(2));
+    expect(
+      updates.first,
+      const Right<Failure, SubtitleLoadUpdate>(
+        SubtitleLoadUpdate(
+          cues: [Cue(0, Duration.zero, Duration(milliseconds: 1000), 'line 0')],
+          isComplete: false,
+          progress: 0.4,
+          readThrough: Duration(seconds: 45),
+        ),
+      ),
+    );
+    expect(updates.last, isA<Right<Failure, SubtitleLoadUpdate>>());
+    verify(
+      () => sidecar.send('POST', '/subtitles/load', {
+        'media_id': 'm1',
+        'kind': 'external',
+        'locator': '/films/one.en.srt',
+        'codec': 'srt',
+        'lang': 'en',
+        'since': 0,
+      }),
+    ).called(1);
+    verify(
+      () => sidecar.send('POST', '/subtitles/load', {
+        'media_id': 'm1',
+        'kind': 'external',
+        'locator': '/films/one.en.srt',
+        'codec': 'srt',
+        'lang': 'en',
+        'since': 1,
+      }),
+    ).called(1);
+  });
 
-  test('a repeat load asks the sidecar again and nothing is cached', () async {
+  test('a repeat watch asks the sidecar again and nothing is cached', () async {
     when(() => sidecar.send(any(), any(), any()))
         .thenAnswer((_) async => {'source_id': 7, 'cues': <dynamic>[]});
 
-    await repository.loadCues(mediaId: 'm1', source: source);
-    await repository.loadCues(mediaId: 'm1', source: source);
+    await repository.watchCues(mediaId: 'm1', source: source).toList();
+    await repository.watchCues(mediaId: 'm1', source: source).toList();
 
     verify(() => sidecar.send('POST', '/subtitles/load', any())).called(2);
   });
@@ -113,10 +154,12 @@ void main() {
         .thenThrow(const SidecarException(503, 'the sidecar is not ready'));
 
     expect(
-      await repository.loadCues(mediaId: 'm1', source: source),
-      const Left(
-        ServerFailure(status: 503, message: 'the sidecar is not ready'),
-      ),
+      await repository.watchCues(mediaId: 'm1', source: source).toList(),
+      const [
+        Left<Failure, SubtitleLoadUpdate>(
+          ServerFailure(status: 503, message: 'the sidecar is not ready'),
+        ),
+      ],
     );
   });
 

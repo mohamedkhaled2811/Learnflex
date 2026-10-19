@@ -35,8 +35,7 @@ abstract final class SidecarPath {
   static const windowsExecutable = '.exe';
 
   /// The entry point inside the [repositoryRoot] the launcher walked up to.
-  static String mainIn(String repositoryRoot) =>
-      joinPath(repositoryRoot, main);
+  static String mainIn(String repositoryRoot) => joinPath(repositoryRoot, main);
 
   /// The interpreter that runs [mainIn], from the same `uv` environment.
   static String pythonIn(String repositoryRoot, {required bool windows}) =>

@@ -976,3 +976,64 @@ endpoints between them. They are `DeckCubit` and `TranscriptionCubit` now, and `
 - `PROMPT_VERSION` is 3, so decks built with expressions are rebuilt without them. Quiz answers live in
   `word_status`, not in the deck, so nothing the learner said is lost.
 - Card and vocabulary kinds (`phrasal_verb`, `idiom`, …) stay: a card asked for on demand can still be one.
+
+## 2026-10-18 · An embedded subtitle track is read a window at a time
+
+ffmpeg has to demux a film from its first byte to reach a track inside it, so a 12–18 GB MKV on a hard
+disk took minutes to open, twice over (the main line and the second line were read at the same time), and
+the app had nothing to show while it happened. `POST /subtitles/load` now starts that read on a background
+thread and answers with what has been read so far.
+
+- **The read is windowed**: one minute of the film, then stretches that double, up to five minutes, each
+  overlapping the next by five seconds. The first lines are on screen in seconds, and the rest arrive long
+  before playback reaches them. Repeated cues in the overlap are kept once by full cue identity, preserving
+  distinct lines that start at the same time.
+- **The first window is short and the cap is low because `progress` moves once per window.** ffmpeg's
+  `-progress` reports nothing at all while `-copyts` keeps the film's own times, so the share read can only
+  be published when a window ends. With ten-minute stretches the number sat still for one window at a time —
+  27 s on a large remux — which read as a frozen screen. Growing from one minute to a five-minute cap costs
+  a few extra ffmpeg starts over the film and keeps the number moving every few seconds: on a 60 fps 4K
+  remux the first answer came back before the first poll, the first percent at 2.8 s, the next every 3–11 s,
+  and the whole 1 719-line track at 148 s. The 16.5 GB film that the ten-minute windows were measured on
+  still finishes in 229.8 s against 229 s, so the shorter windows cost the read nothing. A 2 448-cue track
+  read the same way matches one full read cue for cue, with nothing missing and nothing read twice.
+- **`ready` says whether the track has been read to its end, `progress` how much of the film is behind the
+  reader.** `source_id` is null until the whole track is stored. `since` asks only for the lines after the
+  ones already in hand, so a poll stays small.
+- **The source is written once, complete, when the read ends.** A half-read track never reaches the database,
+  so a later open can never mistake it for a complete one.
+- **The app polls every 400 ms.** `selectSource` answers only when the track is complete, so the deck is still
+  started on a whole track and its cache key stays honest.
+- **The line already on screen stays while another track is read**, until the new one has been read past the
+  playhead (`selectSource(at:)`). Switching a track mid-film no longer blanks the screen.
+- **The second line is read after the main line, not beside it.** Both read the same file, and a second reader
+  halves the speed of the one the learner is reading.
+- **The pre-watch screen shows the share read** instead of the "make subtitles from the audio" offer, which
+  was answering for a film that had subtitles all along.
+
+## 2026-10-18 — An indexed subtitle track is read whole; windows stay for what the index cannot serve
+
+The windowed read above made a track usable while it arrived, but a full track still cost 148–230 s on the
+library's films, because ffmpeg demuxes from the file's first byte. Matroska carries an index of its own,
+so a track it can serve no longer waits for ffmpeg at all.
+
+- **`Cues` names every subtitle block's position, so the track is read block by block and the SRT is built
+  in the sidecar.** For each cue the index holds the cluster's segment-relative position and the block's
+  offset inside it; `services/subtitles/indexed_track.py` seeks straight to each block and reads a 4 KB
+  window around it — one I/O per cue, no demux walk over video bytes. Cold reads on the hard disk: the
+  16.46 GB film 227.9 s → ~16 s, a 2,462-cue film 92.3 s → ~16 s, Obsession 148 s → ~11 s.
+- **All or nothing: the index serves a track whole or not at all.** `read_track` tries
+  `read_indexed_track` first and keeps its answer only when it is complete; a single unreachable cue, a
+  file that is not Matroska, a codec that is not `subrip`, a compressed track or a file with no cues for
+  the stream returns None and the windowed ffmpeg read runs unchanged. A partial fast read never reaches
+  the database.
+- **`index` is ffmpeg's stream counting, spelled out.** The caller's stream index is the position of the
+  track's entry in `Tracks`, which is the order `ffprobe` numbers streams and `Cues` entries agree on —
+  checked against `ffprobe`'s stream list on films with 38+ subtitle tracks.
+- **The fast read publishes once, at 1.0.** The controller contract is untouched: the whole track arrives
+  in one answer, and `preparing` ends within seconds instead of moving percent by percent.
+- **Verified cue-for-cue against the ffmpeg readings taken during the diagnosis** (temp baselines, not
+  committed), on `(start_ms, end_ms, text)`: Spider-Man track 2 1775/1775, F1 track 2 2462/2462, Obsession
+  track 6 1719/1719 — the last matching the committed 148 s baseline's count too. `test_indexed_track.py`
+  covers the tiny ffmpeg-built fixtures, the refused cases, a cue-less Matroska exercising the fallback,
+  and that a load never calls ffmpeg for a track the index serves.

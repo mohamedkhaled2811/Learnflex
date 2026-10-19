@@ -13,6 +13,7 @@ class PlayerTrack extends Equatable {
     this.language,
     this.codec,
     this.channels,
+    this.isDefault = false,
   });
 
   /// The engine's id for the track.
@@ -29,6 +30,8 @@ class PlayerTrack extends Equatable {
   /// one. Null while the engine has not read the stream.
   final int? channels;
 
+  final bool isDefault;
+
   @override
-  List<Object?> get props => [id, title, language, codec, channels];
+  List<Object?> get props => [id, title, language, codec, channels, isDefault];
 }
