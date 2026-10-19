@@ -57,6 +57,20 @@ def test_a_window_with_no_dialogue_in_it_is_not_a_failure(monkeypatch):
     assert [c["start_ms"] for c in cues][:2] == [windows[1][0] + 4000, windows[2][0] + 4000]
 
 
+def test_distinct_cues_with_the_same_start_are_kept(monkeypatch):
+    def fake_extract(video, index, codec, start_ms=0, duration_ms=None):
+        return srt(1000, 2000, "first") + srt(1000, 2500, "second")
+
+    monkeypatch.setattr(embedded_track, "extract_track", fake_extract)
+
+    cues = embedded_track.read_track("film.mkv", 2, "subrip", 30_000)
+
+    assert [(cue["start_ms"], cue["end_ms"], cue["text"]) for cue in cues] == [
+        (1000, 2000, "first"),
+        (1000, 2500, "second"),
+    ]
+
+
 def test_a_cue_read_in_two_windows_is_kept_once(monkeypatch):
     def fake_extract(video, index, codec, start_ms=0, duration_ms=None):
         # A line that straddles the first window's end is read inside that window's overlap and again by
