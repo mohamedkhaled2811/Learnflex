@@ -9,6 +9,7 @@ import 'package:learnflex/features/player/domain/entities/player_track.dart';
 import 'package:learnflex/features/player/presentation/widgets/pre_watch.dart';
 import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
 import 'package:learnflex/features/subtitles/domain/entities/loaded_cues.dart';
+import 'package:learnflex/features/subtitles/domain/entities/subtitle_load_update.dart';
 import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dart';
 import 'package:learnflex/features/subtitles/domain/repositories/subtitle_repository.dart';
 import 'package:learnflex/features/subtitles/domain/usecases/pick_default_source.dart';
@@ -40,7 +41,7 @@ void main() {
   late FakeSubtitles repository;
   late SubtitlesCubit subtitles;
   late FakeVideoPlayer player;
-  late Completer<Result<LoadedCues>> pending;
+  late StreamController<Result<SubtitleLoadUpdate>> pending;
   var retries = 0;
   final picks = <SubtitleSource>[];
 
@@ -48,15 +49,10 @@ void main() {
     repository = FakeSubtitles();
     retries = 0;
     picks.clear();
-    when(
-      () => repository.loadCues(
-        mediaId: 'film',
-        source: source,
-        since: any(named: 'since'),
-      ),
-    ).thenAnswer((_) {
-          pending = Completer<Result<LoadedCues>>();
-          return pending.future;
+    pending = StreamController<Result<SubtitleLoadUpdate>>();
+    when(() => repository.watchCues(mediaId: 'film', source: source))
+        .thenAnswer((_) {
+          return pending.stream;
         });
     subtitles = SubtitlesCubit(
       repository,
@@ -69,6 +65,7 @@ void main() {
   tearDown(() async {
     await subtitles.close();
     await player.close();
+    unawaited(pending.close());
   });
 
   Future<LoadedCues?> discover(List<SubtitleSource> sources) =>
@@ -139,17 +136,19 @@ void main() {
   testWidgets('loaded cues awaiting a deck do not offer Whisper', (
     tester,
   ) async {
-    final loading = discover([source]);
-    pending.complete(
+    unawaited(discover([source]));
+    await pump(tester);
+    pending.add(
       Right(
-        LoadedCues(
+        SubtitleLoadUpdate(
           sourceId: 1,
           cues: [Cue(0, Duration.zero, const Duration(seconds: 1), 'Hello')],
+          isComplete: true,
+          progress: 1,
         ),
       ),
     );
-    await loading;
-    await pump(tester);
+    await tester.pump();
 
     expect(find.text(l10n(tester).makeSubtitles), findsNothing);
     expect(find.text(l10n(tester).wordsShowUpHere), findsOneWidget);
@@ -161,29 +160,32 @@ void main() {
   ) async {
     unawaited(discover([source]));
     await pump(tester);
-    // A film that opens on silence: the first stretch is read and has nothing
-    // in it, so the share of the read is what says how it goes.
-    pending.complete(
-      const Right(LoadedCues(cues: [], ready: false, progress: 0.25)),
+    // This update has made progress but contains no cues.
+    pending.add(
+      const Right(
+        SubtitleLoadUpdate(cues: [], isComplete: false, progress: 0.25),
+      ),
     );
     await tester.pump();
 
     expect(find.text(l10n(tester).makeSubtitles), findsNothing);
     expect(find.text(l10n(tester).preparingSubtitles(25)), findsOneWidget);
     expect(
-      tester.widget<LinearProgressIndicator>(
-        find.byType(LinearProgressIndicator),
-      ).value,
+      tester
+          .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
+          .value,
       0.25,
     );
 
-    // The rest of the track arrives on the next ask, and the asking stops.
-    await tester.pump(SubtitlesCubit.pollEvery);
-    pending.complete(
+    // A later update completes the track.
+    pending.add(
       const Right(
-        LoadedCues(
+        SubtitleLoadUpdate(
           sourceId: 1,
           cues: [Cue(0, Duration.zero, Duration(seconds: 1), 'Hello')],
+          isComplete: true,
+          progress: 1,
+          readThrough: Duration(minutes: 1),
         ),
       ),
     );
@@ -195,31 +197,33 @@ void main() {
   ) async {
     unawaited(discover([source]));
     await pump(tester);
-    pending.complete(
+    pending.add(
       const Right(
-        LoadedCues(
+        SubtitleLoadUpdate(
           cues: [Cue(0, Duration.zero, Duration(seconds: 1), 'Hello')],
-          ready: false,
+          isComplete: false,
           progress: 0.25,
+          readThrough: Duration(minutes: 1),
         ),
       ),
     );
     await tester.pump();
 
-    // The lines already cover what playback will reach first, so the screen
-    // stops asking the learner to wait even though the read runs on.
+    // The read covers the playhead before the full track is available.
     expect(find.byType(LinearProgressIndicator), findsNothing);
     expect(find.text(l10n(tester).preparingSubtitles(25)), findsNothing);
     expect(find.text(l10n(tester).wordsShowUpHere), findsOneWidget);
     expect(find.text(l10n(tester).makeSubtitles), findsNothing);
 
-    // The rest of the track arrives on the next ask, for the deck.
-    await tester.pump(SubtitlesCubit.pollEvery);
-    pending.complete(
+    // A later update completes the track for deck creation.
+    pending.add(
       const Right(
-        LoadedCues(
+        SubtitleLoadUpdate(
           sourceId: 1,
           cues: [Cue(1, Duration(seconds: 2), Duration(seconds: 3), 'More')],
+          isComplete: true,
+          progress: 1,
+          readThrough: Duration(minutes: 2),
         ),
       ),
     );
@@ -232,9 +236,7 @@ void main() {
   ) async {
     unawaited(discover([source]));
     await pump(tester);
-    pending.complete(
-      const Left(UnexpectedFailure(message: 'Extraction failed')),
-    );
+    pending.add(const Left(UnexpectedFailure(message: 'Extraction failed')));
     await tester.pump();
 
     expect(find.text(l10n(tester).makeSubtitles), findsNothing);
@@ -263,10 +265,19 @@ void main() {
   testWidgets('an empty subtitle track can fall back to speech recognition', (
     tester,
   ) async {
-    final loading = discover([source]);
-    pending.complete(const Right(LoadedCues(sourceId: 1, cues: [])));
-    await loading;
+    unawaited(discover([source]));
     await pump(tester);
+    pending.add(
+      const Right(
+        SubtitleLoadUpdate(
+          sourceId: 1,
+          cues: [],
+          isComplete: true,
+          progress: 1,
+        ),
+      ),
+    );
+    await tester.pump();
 
     expect(find.text(l10n(tester).loadingSubtitles), findsNothing);
     expect(find.text(l10n(tester).makeSubtitles), findsOneWidget);
@@ -296,7 +307,9 @@ void main() {
     tester,
   ) async {
     unawaited(discover([source]));
-    player.report(audioTracks: const [PlayerTrack(id: '1', language: 'eng')]);
+    player.report(
+      audioTracks: const [PlayerTrack(id: '1', language: 'eng')],
+    );
     await pump(tester);
 
     expect(find.byType(DropdownButton<SubtitleSource>), findsNothing);
@@ -307,10 +320,12 @@ void main() {
     tester,
   ) async {
     unawaited(discover([source]));
-    player.report(audioTracks: const [
-      PlayerTrack(id: '1', language: 'eng'),
-      PlayerTrack(id: '2', language: 'jpn'),
-    ]);
+    player.report(
+      audioTracks: const [
+        PlayerTrack(id: '1', language: 'eng'),
+        PlayerTrack(id: '2', language: 'jpn'),
+      ],
+    );
     await pump(tester);
 
     final picker = find.byType(DropdownButton<PlayerTrack>);

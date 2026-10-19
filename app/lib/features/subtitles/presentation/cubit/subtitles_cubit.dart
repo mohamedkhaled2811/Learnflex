@@ -10,13 +10,7 @@ import 'package:learnflex/features/subtitles/domain/repositories/subtitle_reposi
 import 'package:learnflex/features/subtitles/domain/usecases/pick_default_source.dart';
 import 'package:learnflex/features/subtitles/presentation/cubit/subtitles_state.dart';
 
-/// The subtitles of the file being watched: which sources there are, which one
-/// is the main line, which one is the second line, how far they run ahead of
-/// the audio, and what the status line says.
-///
-/// [mediaId] is the open file the sidecar knows by. It is a parameter on the
-/// methods that need it rather than a field, so nothing here caches a media
-/// session it does not own.
+/// Coordinates subtitle sources and display state for the open media file.
 class SubtitlesCubit extends Cubit<SubtitlesState> {
   SubtitlesCubit(this._subtitles, this._picker, this._pickDefault)
     : super(const SubtitlesState());
@@ -25,29 +19,18 @@ class SubtitlesCubit extends Cubit<SubtitlesState> {
   final SubtitleFilePicker _picker;
   final PickDefaultSource _pickDefault;
 
-  /// One counter per line, moved when a load starts and re-read after the
-  /// await, so a reply that arrives too late is dropped. They are not one
-  /// counter: the two lines load at the same time, and a shared one would let
-  /// the second line cancel the first line's reply in flight.
+  /// Request generations invalidate stale main and native subtitle updates.
   int _mainRequest = 0;
   int _nativeRequest = 0;
 
-  /// How long to wait before asking for the rest of a track that is still being
-  /// read. A track inside the film arrives a stretch of the film at a time.
-  static const pollEvery = Duration(milliseconds: 400);
-
-  /// A new file: everything goes, except the two display toggles, which survive
-  /// a switch the way they do today. Both counters move too, so whatever the
-  /// last file's loads were about to answer is stale from here on.
+  /// Resets subtitle data for the next media file.
   void clear() {
     ++_mainRequest;
     ++_nativeRequest;
     emit(SubtitlesState(showNative: state.showNative, blur: state.blur));
   }
 
-  /// What the sidecar found for the open file, and the shift it had stored. The
-  /// two default lines are [PickDefaultSource]'s answer and are then loaded.
-  /// Answers the main line's cues, for whatever wants to follow them.
+  /// Loads the selected sources and returns the main source's completed cues.
   Future<LoadedCues?> sourcesLoaded(
     List<SubtitleSource> sources, {
     required Duration offset,
@@ -74,18 +57,14 @@ class SubtitlesCubit extends Cubit<SubtitlesState> {
       ),
     );
     final mainLoad = main == null ? null : selectSource(main, mediaId: mediaId);
-    // The second line waits for the first: both are read from the same file, and
-    // the main line is the one the learner is reading. It is not awaited here.
+    // Load the native source after the main source.
     if (native != null) {
-      unawaited(
-        _after(mainLoad, () => selectNative(native, mediaId: mediaId)),
-      );
+      unawaited(_after(mainLoad, () => selectNative(native, mediaId: mediaId)));
     }
     return await mainLoad;
   }
 
-  /// Runs [next] once [first] is over, however it ended: the second line has its
-  /// own failures to report and none of them are the main line's.
+  /// Runs [next] after [first] completes.
   static Future<void> _after(
     Future<void>? first,
     Future<void> Function() next,
@@ -94,20 +73,8 @@ class SubtitlesCubit extends Cubit<SubtitlesState> {
     await next();
   }
 
-  /// The main line becomes [source], or none at all when it is null. A source
-  /// that is not in the menu yet joins it, which is how a picked file and a
-  /// finished transcription both reach the tracks menu.
-  ///
-  /// A track inside the film is read a stretch at a time: its lines are put on
-  /// screen as they arrive, and once they reach [at] the status says loaded —
-  /// the film can be watched — while the read runs on to the end. This answers
-  /// when the whole track has been read, so a deck is only ever built on a
-  /// complete track. Null comes back when there is nothing to load or the reply
-  /// was stale.
-  ///
-  /// [at] is where playback is. The line of the track being replaced stays until
-  /// the new one has been read past that point, so switching a track in the
-  /// middle of a film never leaves the screen without subtitles.
+  /// Selects [source], retaining the current cues until the new source covers
+  /// [at]. Returns all cues after the source has finished loading.
   Future<LoadedCues?> selectSource(
     SubtitleSource? source, {
     String? mediaId,
@@ -120,8 +87,6 @@ class SubtitlesCubit extends Cubit<SubtitlesState> {
       state.copyWith(
         sources: sources,
         source: source,
-        // The line already on screen stays while another track is read: a blank
-        // line is worse than the track before it, and the status says why.
         cues: source == null ? const [] : state.cues,
         status: source == null ? null : const SubtitleLoading(),
       ),
@@ -130,14 +95,11 @@ class SubtitlesCubit extends Cubit<SubtitlesState> {
 
     final request = ++_mainRequest;
     final cues = <Cue>[];
-    while (true) {
-      final result = await _subtitles.loadCues(
-        mediaId: mediaId,
-        source: source,
-        since: cues.length,
-      );
-      // Stale if a newer source was chosen, or if the file was closed and
-      // another opened while this was in flight.
+    int? sourceId;
+    await for (final result in _subtitles.watchCues(
+      mediaId: mediaId,
+      source: source,
+    )) {
       if (isClosed || request != _mainRequest || state.source != source) {
         return null;
       }
@@ -145,46 +107,40 @@ class SubtitlesCubit extends Cubit<SubtitlesState> {
         case Left(value: final failure):
           emit(state.copyWith(status: SubtitleLoadFailed(failure.message)));
           return null;
-        case Right(value: final loaded):
-          cues.addAll(loaded.cues);
-          if (loaded.ready) {
-            final lines = List<Cue>.unmodifiable(cues);
+        case Right(value: final update):
+          cues.addAll(update.cues);
+          sourceId = update.sourceId ?? sourceId;
+          final read = List<Cue>.unmodifiable(cues);
+          if (update.isComplete) {
             emit(
               state.copyWith(
-                sourceId: loaded.sourceId,
-                cues: lines,
-                status: lines.isEmpty
+                sourceId: sourceId,
+                cues: read,
+                status: read.isEmpty
                     ? const SubtitleEmpty()
-                    : SubtitleLinesLoaded(lines.length),
+                    : SubtitleLinesLoaded(read.length),
               ),
             );
-            return LoadedCues(sourceId: loaded.sourceId, cues: lines);
+            return LoadedCues(sourceId: sourceId, cues: read);
           }
-          final read = List<Cue>.unmodifiable(cues);
-          // Lines that have reached the playhead are what watching needs, so the
-          // status stops saying the track is still being read; the read itself
-          // runs on for the deck, which is built on the complete track.
-          final reached = _readPast(read, at);
+          final reached = _readPast(update.readThrough, at);
           emit(
             state.copyWith(
               cues: reached ? read : state.cues,
               status: reached
                   ? SubtitleLinesLoaded(read.length)
-                  : SubtitlePreparing(loaded.progress),
+                  : SubtitlePreparing(update.progress),
             ),
           );
       }
-      await Future<void>.delayed(pollEvery);
     }
+    return null;
   }
 
-  /// Whether the lines read so far reach [at]: the last of them starts at or
-  /// after it, so the line being watched is among them.
-  static bool _readPast(List<Cue> cues, Duration at) =>
-      cues.isNotEmpty && cues.last.start >= at;
+  static bool _readPast(Duration? readThrough, Duration at) =>
+      readThrough != null && readThrough >= at;
 
-  /// The second line becomes [source], or none at all when it is null. It never
-  /// touches the status line: a second line that will not load is silent.
+  /// Selects the native subtitle source without changing the main status.
   Future<void> selectNative(
     SubtitleSource? source, {
     String? mediaId,
@@ -200,37 +156,35 @@ class SubtitlesCubit extends Cubit<SubtitlesState> {
 
     final request = ++_nativeRequest;
     final cues = <Cue>[];
-    while (true) {
-      final result = await _subtitles.loadCues(
-        mediaId: mediaId,
-        source: source,
-        since: cues.length,
-      );
-      if (isClosed || request != _nativeRequest || state.nativeSource != source) {
+    await for (final result in _subtitles.watchCues(
+      mediaId: mediaId,
+      source: source,
+    )) {
+      if (isClosed ||
+          request != _nativeRequest ||
+          state.nativeSource != source) {
         return;
       }
       switch (result) {
         case Left(value: final failure):
           debugPrint('native subtitles failed: ${failure.message}');
           return;
-        case Right(value: final loaded):
-          cues.addAll(loaded.cues);
+        case Right(value: final update):
+          cues.addAll(update.cues);
           final read = List<Cue>.unmodifiable(cues);
           emit(
             state.copyWith(
-              nativeCues: loaded.ready || _readPast(read, at)
+              nativeCues: update.isComplete || _readPast(update.readThrough, at)
                   ? read
                   : state.nativeCues,
             ),
           );
-          if (loaded.ready) return;
+          if (update.isComplete) return;
       }
-      await Future<void>.delayed(pollEvery);
     }
   }
 
-  /// Asks the OS for a subtitle file and loads it as the main line. A cancelled
-  /// dialog changes nothing at all.
+  /// Picks a subtitle file and selects it as the main source.
   Future<LoadedCues?> loadExternalSubtitleFile(
     SubtitleFileTypeLabels labels, {
     String? mediaId,
