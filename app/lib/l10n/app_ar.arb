@@ -37,6 +37,7 @@
   "blurSubtitles": "تمويه الترجمة (B)",
   "audioSubtitles": "الصوت والترجمة",
   "audio": "الصوت",
+  "chooseTrack": "اختر مسارًا",
   "noAudioTracks": "لا توجد مسارات صوت",
   "audioMono": "أحادي",
   "audioStereo": "ستيريو",

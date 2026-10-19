@@ -299,8 +299,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('spa · subrip'));
     await tester.pump();
+    await subtitles.selectSource(otherSource);
+    await tester.pump();
 
     expect(picks, [otherSource]);
+    expect(find.text(l10n(tester).subtitles), findsOneWidget);
   });
 
   testWidgets('one line of subtitles and one track of sound offer no choice', (
@@ -338,5 +341,6 @@ void main() {
     await tester.pump();
 
     expect(player.audioTrack, '2');
+    expect(find.text(l10n(tester).audio), findsOneWidget);
   });
 }

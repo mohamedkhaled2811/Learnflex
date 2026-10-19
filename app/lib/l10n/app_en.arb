@@ -37,6 +37,7 @@
   "blurSubtitles": "Blur subtitles (B)",
   "audioSubtitles": "Audio and subtitles",
   "audio": "Audio",
+  "chooseTrack": "Choose a track",
   "noAudioTracks": "No audio tracks",
   "audioMono": "mono",
   "audioStereo": "stereo",

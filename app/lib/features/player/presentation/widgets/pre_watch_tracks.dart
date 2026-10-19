@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:learnflex/core/design/font_manager.dart';
+import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/features/player/domain/entities/playback_snapshot.dart';
@@ -52,18 +54,42 @@ class PreWatchTracks extends StatelessWidget {
           children: [
             const SizedBox(height: AppScale.s10),
             if (hasSubtitles)
-              _SubtitlePicker(
-                sources: sources,
-                source: source,
-                onSource: onSource,
+              _TrackField(
+                label: context.l10n.subtitles,
+                child: _SubtitlePicker(
+                  sources: sources,
+                  source: source,
+                  onSource: onSource,
+                ),
               ),
             if (hasSubtitles && hasAudio) const SizedBox(height: AppScale.s8),
-            if (hasAudio) _AudioPicker(player: player, tracks: audio),
+            if (hasAudio)
+              _TrackField(
+                label: context.l10n.audio,
+                child: _AudioPicker(player: player, tracks: audio),
+              ),
           ],
         );
       },
     );
   }
+}
+
+class _TrackField extends StatelessWidget {
+  const _TrackField({required this.label, required this.child});
+
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(label, style: AppTextStyles.mutedAt(AppFontSize.s13)),
+      const SizedBox(height: AppScale.s4),
+      child,
+    ],
+  );
 }
 
 /// Which subtitle track the film starts with. A track the film does not have —
@@ -84,7 +110,7 @@ class _SubtitlePicker extends StatelessWidget {
   Widget build(BuildContext context) => DropdownButton<SubtitleSource>(
     value: sources.contains(source) ? source : null,
     isExpanded: true,
-    hint: Text(context.l10n.subtitles),
+    hint: Text(context.l10n.chooseTrack),
     items: [
       for (final s in sources)
         DropdownMenuItem(
@@ -161,7 +187,7 @@ class _AudioPickerState extends State<_AudioPicker> {
   Widget build(BuildContext context) => DropdownButton<PlayerTrack>(
     value: _chosen,
     isExpanded: true,
-    hint: Text(context.l10n.audio),
+    hint: Text(context.l10n.chooseTrack),
     items: [
       for (final track in widget.tracks)
         DropdownMenuItem(
