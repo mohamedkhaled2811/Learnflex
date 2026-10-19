@@ -56,6 +56,19 @@ abstract final class AppBorders {
     start: BorderSide(color: ColorManager.glassBorder, width: AppScale.s2),
   );
 
+  /// The outline around a word picked in the subtitles. A side that meets the
+  /// next picked word is left open, so words picked side by side read as one
+  /// box.
+  static Border picked({required bool openLeft, required bool openRight}) {
+    const side = BorderSide(color: ColorManager.accent, width: AppScale.s2);
+    return Border(
+      top: side,
+      bottom: side,
+      left: openLeft ? BorderSide.none : side,
+      right: openRight ? BorderSide.none : side,
+    );
+  }
+
   /// A one-pixel outline on every side, in [color]. The caller names the
   /// colour, because it is the piece that changes with the state.
   static Border around(Color color) => Border.all(color: color);

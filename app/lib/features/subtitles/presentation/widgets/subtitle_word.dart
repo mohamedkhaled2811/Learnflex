@@ -2,9 +2,9 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 
-/// One clickable word of a subtitle line, drawn in [style]. A picked word stays
-/// highlighted while playback moves on; the word under the pointer turns to the
-/// accent colour.
+/// One clickable word of a subtitle line, drawn in [style]. The word under the
+/// pointer turns to the accent colour; the line draws the outline of a picked
+/// word around it.
 ///
 /// The word only reports the pointer: [onPress] when a click or a drag starts on
 /// it, [onReach] when the pointer comes over it. The line decides what that was.
@@ -13,14 +13,12 @@ class SubtitleWord extends StatefulWidget {
     super.key,
     required this.text,
     required this.style,
-    required this.selected,
     required this.onPress,
     required this.onReach,
   });
 
   final String text;
   final TextStyle style;
-  final bool selected;
   final VoidCallback onPress;
   final VoidCallback onReach;
 
@@ -45,11 +43,7 @@ class _SubtitleWordState extends State<SubtitleWord> {
       },
       child: Text(
         widget.text,
-        style: widget.selected
-            ? widget.style.copyWith(
-                backgroundColor: ColorManager.accent.withValues(alpha: .55),
-              )
-            : hover
+        style: hover
             ? widget.style.copyWith(color: ColorManager.accentSoft)
             : widget.style,
       ),
