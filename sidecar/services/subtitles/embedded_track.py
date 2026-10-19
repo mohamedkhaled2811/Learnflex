@@ -46,6 +46,7 @@ def read_track(video: Path, index: int, codec: str, duration_ms: int | None, fps
         publish(list(cues), 1.0)
         return cues
     cues: list[dict] = []
+    seen: set[tuple] = set()
     for start, length in windows(duration_ms):
         data = extract_track(video, index, codec, start, None if length is None else length + OVERLAP_MS)
         # The window's lines carry the film's own times, so they go in as they came; only the overlap's
@@ -53,8 +54,10 @@ def read_track(video: Path, index: int, codec: str, duration_ms: int | None, fps
         # which is not a broken track.
         if data.strip():
             for cue in _cues(data, fps):
-                if cues and cue["start_ms"] <= cues[-1]["start_ms"]:
+                identity = (cue["start_ms"], cue["end_ms"], cue["text"], cue["raw_text"])
+                if identity in seen:
                     continue
+                seen.add(identity)
                 cues.append({**cue, "index": len(cues)})
         progress = min((start + length) / duration_ms, 1.0) if length and duration_ms else 0.0
         publish(list(cues), progress)
