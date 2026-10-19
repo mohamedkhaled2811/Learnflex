@@ -44,6 +44,26 @@ def test_finds_files_next_to_video_and_flags_pictures(tmp_path):
     }
 
 
+@needs_ffmpeg
+def test_external_microdvd_uses_the_video_frame_rate(client, tmp_path):
+    video = tmp_path / "Movie.mkv"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=black:s=64x64:r=25:d=2",
+         "-c:v", "ffv1", str(video)],
+        check=True,
+    )
+    (tmp_path / "Movie.sub").write_text("{0}{25}One second\\n")
+    media = client.post("/media/open", json={"path": str(video)}).json()
+    [source] = media["subtitle_sources"]
+
+    answer = client.post("/subtitles/load", json={
+        "media_id": media["media_id"],
+        **{key: source[key] for key in ("kind", "locator", "codec", "lang")},
+    }).json()
+
+    assert [(cue["start_ms"], cue["end_ms"]) for cue in answer["cues"]] == [(0, 1000)]
+
+
 def test_loads_external_vtt_and_reuses_stored_cues(client, tmp_path):
     video = tmp_path / "Movie.webm"
     video.write_bytes(b"not really a video")
