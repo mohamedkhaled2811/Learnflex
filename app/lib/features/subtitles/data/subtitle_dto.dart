@@ -78,6 +78,9 @@ class SubtitleSourceDto {
     this.codec,
     this.title,
     this.image = false,
+    this.isDefault = false,
+    this.isForced = false,
+    this.isHearingImpaired = false,
   });
 
   factory SubtitleSourceDto.fromJson(Map<String, dynamic> json) =>
@@ -88,6 +91,9 @@ class SubtitleSourceDto {
         codec: json['codec'] as String?,
         title: json['title'] as String?,
         image: json['image'] == true,
+        isDefault: json['default'] == true,
+        isForced: json['forced'] == true,
+        isHearingImpaired: json['hearing_impaired'] == true,
       );
 
   /// The source kind, or null when the wire omits it.
@@ -97,6 +103,9 @@ class SubtitleSourceDto {
   final String? codec;
   final String? title;
   final bool image;
+  final bool isDefault;
+  final bool isForced;
+  final bool isHearingImpaired;
 
   SubtitleSource toDomain() => SubtitleSource(
     kind: SubtitleSourceKind.fromWire(kind),
@@ -105,5 +114,8 @@ class SubtitleSourceDto {
     codec: codec,
     title: title,
     isImageBased: image,
+    isDefault: isDefault,
+    isForced: isForced,
+    isHearingImpaired: isHearingImpaired,
   );
 }

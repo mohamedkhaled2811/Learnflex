@@ -9,6 +9,7 @@ import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/features/player/domain/entities/playback_snapshot.dart';
 import 'package:learnflex/features/player/domain/entities/player_track.dart';
 import 'package:learnflex/features/player/domain/repositories/video_player_repository.dart';
+import 'package:learnflex/features/player/domain/usecases/pick_default_audio_track.dart';
 import 'package:learnflex/features/player/presentation/widgets/track_labels.dart';
 import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dart';
 
@@ -25,6 +26,8 @@ class PreWatchTracks extends StatelessWidget {
     required this.sources,
     required this.source,
     required this.onSource,
+    required this.targetLang,
+    required this.nativeLang,
   });
 
   final VideoPlayerRepository player;
@@ -36,6 +39,8 @@ class PreWatchTracks extends StatelessWidget {
   final SubtitleSource? source;
 
   final ValueChanged<SubtitleSource> onSource;
+  final String targetLang;
+  final String nativeLang;
 
   @override
   Widget build(BuildContext context) {
@@ -66,7 +71,12 @@ class PreWatchTracks extends StatelessWidget {
             if (hasAudio)
               _TrackField(
                 label: context.l10n.audio,
-                child: _AudioPicker(player: player, tracks: audio),
+                child: _AudioPicker(
+                  player: player,
+                  tracks: audio,
+                  targetLang: targetLang,
+                  nativeLang: nativeLang,
+                ),
               ),
           ],
         );
@@ -132,10 +142,17 @@ class _SubtitlePicker extends StatelessWidget {
 /// Which audio track the film starts with: the engine's own pick until the
 /// learner chooses another one.
 class _AudioPicker extends StatefulWidget {
-  const _AudioPicker({required this.player, required this.tracks});
+  const _AudioPicker({
+    required this.player,
+    required this.tracks,
+    required this.targetLang,
+    required this.nativeLang,
+  });
 
   final VideoPlayerRepository player;
   final List<PlayerTrack> tracks;
+  final String targetLang;
+  final String nativeLang;
 
   @override
   State<_AudioPicker> createState() => _AudioPickerState();
@@ -149,29 +166,48 @@ class _AudioPickerState extends State<_AudioPicker> {
   /// The learner's pick here, which stands until the film's tracks change.
   String? _picked;
 
+  bool _autoSelectionAttempted = false;
+  int _selectionRequest = 0;
+
   @override
   void initState() {
     super.initState();
-    _readEngine();
+    unawaited(_applyDefault());
   }
 
   /// A new file under the same screen leaves no pick of the old one behind.
   @override
   void didUpdateWidget(covariant _AudioPicker old) {
     super.didUpdateWidget(old);
-    if (!listEquals(old.tracks, widget.tracks)) {
+    if (!listEquals(old.tracks, widget.tracks) ||
+        old.targetLang != widget.targetLang ||
+        old.nativeLang != widget.nativeLang) {
+      ++_selectionRequest;
       setState(() {
         _picked = null;
         _engine = null;
+        _autoSelectionAttempted = false;
       });
-      _readEngine();
+      unawaited(_applyDefault());
     }
   }
 
-  Future<void> _readEngine() async {
-    final id = await widget.player.playingAudioTrackId();
-    if (!mounted || _picked != null) return;
-    setState(() => _engine = id);
+  Future<void> _applyDefault() async {
+    if (_autoSelectionAttempted || widget.tracks.isEmpty) return;
+    _autoSelectionAttempted = true;
+    final request = ++_selectionRequest;
+    final preferred = const PickDefaultAudioTrack()(
+      widget.tracks,
+      targetLang: widget.targetLang,
+      nativeLang: widget.nativeLang,
+    );
+    if (preferred == null) return;
+    final playing = await widget.player.playingAudioTrackId();
+    if (!mounted || _picked != null || request != _selectionRequest) return;
+    setState(() => _engine = preferred.id);
+    if (playing != preferred.id) {
+      unawaited(widget.player.selectAudioTrack(preferred));
+    }
   }
 
   PlayerTrack? get _chosen {
