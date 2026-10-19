@@ -19,6 +19,13 @@ from services.subtitles import parse_subtitles, read_track
 FRAME_BASED = ("sub", "microdvd")  # times are frame numbers, so the video's frame rate is needed
 
 
+def _subtitle_fps(info: dict, codec: str) -> float | None:
+    if codec not in FRAME_BASED:
+        return None
+    return next((stream["fps"] for stream in info.get("streams", [])
+                 if stream["type"] == "video" and stream["fps"]), None)
+
+
 class _Reading:
     """One embedded track being read in the background: the cues so far, and how far into the film they go."""
 
@@ -68,7 +75,7 @@ class SubtitleController:
                 raise NotFound("No speech-recognition subtitles for this file yet")
             return stored
         if kind == "external":
-            return self._load_file(media_id, Path(locator), lang, since)
+            return self._load_file(media_id, Path(locator), Path(media.path), codec, lang, since)
         return self._load_embedded(media_id, locator, codec, lang, since)
 
     def _stored(self, media_id: str, kind: str, locator: str, content_hash: str, since: int) -> dict | None:
@@ -80,7 +87,7 @@ class SubtitleController:
                 return None
             return {"source_id": source.id, "cues": repo.cues(source.id)[since:], "ready": True, "progress": 1.0}
 
-    def _load_file(self, media_id: str, path: Path, lang: str | None, since: int) -> dict:
+    def _load_file(self, media_id: str, path: Path, video: Path, codec: str, lang: str | None, since: int) -> dict:
         """A file beside the film: read and parsed here, as it is small enough to answer in one go."""
         if not path.is_file():
             raise NotFound(f"No such file: {path}")
@@ -89,7 +96,8 @@ class SubtitleController:
         if stored := self._stored(media_id, "external", str(path), content_hash, since):
             return stored
         try:
-            cues = parse_subtitles(data)
+            fps = _subtitle_fps(probe(video), codec) if codec in FRAME_BASED else None
+            cues = parse_subtitles(data, **({"fps": fps} if fps else {}))
         except (RuntimeError, ValueError) as e:
             raise Invalid(f"Can't read these subtitles: {e}") from None
         # ponytail: an edited external file gets a new source; the old one stays for decks that point at it.
@@ -126,9 +134,7 @@ class SubtitleController:
                 video = Path(MediaRepository(s).get(media_id).path)
             info = probe(video)
             duration = round(info["duration_s"] * 1000) if info.get("duration_s") else None
-            fps = None
-            if codec in FRAME_BASED:
-                fps = next((s["fps"] for s in info.get("streams", []) if s["type"] == "video" and s["fps"]), None)
+            fps = _subtitle_fps(info, codec)
             cues = read_track(video, int(locator), codec, duration, fps=fps, publish=state.advance)
             with self.sessions.begin() as s:
                 source = SubtitleRepository(s).add_source(media_id, "embedded", lang, locator, content_hash, cues)
