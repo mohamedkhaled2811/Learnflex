@@ -4,11 +4,11 @@ import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dar
 
 /// What one subtitle track is called in a menu: the language, the title and
 /// the codec, whichever of them the file actually has.
-String subtitleTrackLabel(SubtitleSource s) =>
-    [s.lang, s.title, s.codec]
-        .whereType<String>()
-        .where((part) => part.isNotEmpty)
-        .join(' · ');
+String subtitleTrackLabel(SubtitleSource s) => [
+  s.lang,
+  s.title,
+  s.codec,
+].whereType<String>().where((part) => part.isNotEmpty).join(' · ');
 
 /// What one audio track is called: language, title, codec and channels, or the
 /// engine's own number when the file names none of them.
