@@ -116,6 +116,7 @@ def test_an_embedded_track_is_answered_as_it_is_read(client, tmp_path, monkeypat
     started, release = threading.Event(), threading.Event()
 
     def held(*args, **kwargs):
+        kwargs["publish"]([], 0.1, 60_000)
         started.set()
         release.wait(10)
         return []
@@ -124,10 +125,13 @@ def test_an_embedded_track_is_answered_as_it_is_read(client, tmp_path, monkeypat
     body = {"media_id": media["media_id"], "kind": "embedded", "locator": "2", "codec": "subrip",
             "lang": "eng"}
 
-    first = client.post("/subtitles/load", json=body).json()
+    client.post("/subtitles/load", json=body)
 
     assert started.wait(10), "the first load starts the read"
-    assert (first["cues"], first["source_id"], first["ready"]) == ([], None, False)
+    first = client.post("/subtitles/load", json=body).json()
+    assert (first["cues"], first["source_id"], first["ready"], first["read_through_ms"]) == (
+        [], None, False, 60_000,
+    )
     assert client.post("/subtitles/load", json=body).json()["ready"] is False
 
     release.set()
