@@ -14,7 +14,7 @@ import 'package:learnflex/features/player/presentation/cubit/controls_cubit.dart
 import 'package:learnflex/features/player/presentation/cubit/playback_cubit.dart';
 import 'package:learnflex/features/player/presentation/services/keyboard_shortcuts.dart';
 import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
-import 'package:learnflex/features/subtitles/domain/entities/loaded_cues.dart';
+import 'package:learnflex/features/subtitles/domain/entities/subtitle_load_update.dart';
 import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dart';
 import 'package:learnflex/features/subtitles/domain/repositories/subtitle_repository.dart';
 import 'package:learnflex/features/subtitles/domain/usecases/pick_default_source.dart';
@@ -105,11 +105,22 @@ void main() {
       ),
     ).thenAnswer((_) async => const Right(unit));
     when(
-      () => subtitleRepo.loadCues(
+      () => subtitleRepo.watchCues(
         mediaId: any(named: 'mediaId'),
         source: any(named: 'source'),
       ),
-    ).thenAnswer((_) async => Right(LoadedCues(sourceId: 7, cues: oneLine)));
+    ).thenAnswer(
+      (_) => Stream.value(
+        Right(
+          SubtitleLoadUpdate(
+            sourceId: 7,
+            cues: oneLine,
+            isComplete: true,
+            progress: 1,
+          ),
+        ),
+      ),
+    );
     when(
       () => subtitleRepo.saveOffset(
         mediaId: any(named: 'mediaId'),
@@ -321,12 +332,14 @@ void main() {
 
   testWidgets('R replays the line being heard', (tester) async {
     final shortcuts = await mounted(tester);
-    await subtitles.sourcesLoaded(
-      const [english],
-      offset: Duration.zero,
-      targetLang: 'en',
-      nativeLang: 'ar',
-      mediaId: 'm1',
+    await tester.runAsync(
+      () => subtitles.sourcesLoaded(
+        const [english],
+        offset: Duration.zero,
+        targetLang: 'en',
+        nativeLang: 'ar',
+        mediaId: 'm1',
+      ),
     );
     player.at = const Duration(milliseconds: 500);
 
