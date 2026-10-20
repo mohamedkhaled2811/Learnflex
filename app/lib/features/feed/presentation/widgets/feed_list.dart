@@ -41,21 +41,21 @@ class FeedActions {
   final bool nativeRtl;
 }
 
-/// The panel's stream, oldest first, filtered by the tab. Empty until the
-/// learner clicks a word or asks something.
+/// The panel's stream, filtered by the tab, newest at the bottom. The list is
+/// anchored at its bottom, so it opens on the newest entry and stays there as
+/// entries arrive and grow. Empty until the learner clicks a word or asks
+/// something.
 class FeedList extends StatelessWidget {
   const FeedList({
     super.key,
     required this.entries,
     required this.tab,
     required this.actions,
-    this.controller,
   });
 
   final List<FeedEntry> entries;
   final FeedTab tab;
   final FeedActions actions;
-  final ScrollController? controller;
 
   @override
   Widget build(BuildContext context) {
@@ -65,11 +65,12 @@ class FeedList extends StatelessWidget {
       );
     }
     return ListView(
-      controller: controller,
+      reverse: true,
       children: [
         for (final (at, entry) in entries.indexed)
           if (tab.takes(entry))
             Padding(
+              key: ValueKey(at),
               padding: const EdgeInsets.only(bottom: AppScale.s12),
               child: switch (entry) {
                 final CardEntry card => WordCardView(
@@ -97,7 +98,7 @@ class FeedList extends StatelessWidget {
                 final ChatEntry chat => ChatBubble(entry: chat),
               },
             ),
-      ],
+      ].reversed.toList(),
     );
   }
 }

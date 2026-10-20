@@ -35,13 +35,8 @@ class FeedPanel extends StatefulWidget {
 }
 
 class _FeedPanelState extends State<FeedPanel> {
-  final _scroll = ScrollController();
   final _ask = TextEditingController();
   final _askFocus = FocusNode();
-
-  /// How far back from the end the reader may be and still be followed. Above
-  /// it they have scrolled up to read something, and the feed stops moving.
-  static const _stickThreshold = 40;
 
   /// The last [FeedState.focusRequest] put into the ask box, so a redraw that
   /// did not ask for the focus does not take it.
@@ -49,21 +44,9 @@ class _FeedPanelState extends State<FeedPanel> {
 
   @override
   void dispose() {
-    _scroll.dispose();
     _ask.dispose();
     _askFocus.dispose();
     super.dispose();
-  }
-
-  /// Keeps the feed at its newest entry unless the reader has scrolled away from
-  /// it, which is what the feed has always done.
-  void _follow() {
-    if (!_scroll.hasClients) return;
-    final position = _scroll.position;
-    if (position.pixels < position.maxScrollExtent - _stickThreshold) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
-    });
   }
 
   /// Puts the caret in the ask box when something asked for it. The box may not
@@ -104,7 +87,6 @@ class _FeedPanelState extends State<FeedPanel> {
       listener: (context, chat) => _writeAnswer(chat),
       builder: (context, chat) => BlocBuilder<FeedCubit, FeedState>(
         builder: (context, feed) {
-          _follow();
           _focusAskBox(feed);
           final panel = context.read<FeedCubit>();
           return GlassPanel(
@@ -136,7 +118,6 @@ class _FeedPanelState extends State<FeedPanel> {
                     entries: feed.entries,
                     tab: feed.tab,
                     actions: widget.actions,
-                    controller: _scroll,
                   ),
                 ),
                 const SizedBox(height: AppScale.s14),
