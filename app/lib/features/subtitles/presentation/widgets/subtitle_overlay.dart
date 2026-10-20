@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -42,7 +41,8 @@ class SubtitleOverlay extends StatelessWidget {
   final Set<WordRef> selected;
   final void Function(Cue cue, String word, int line, int token) onWord;
 
-  /// A drag across neighbouring words of one line: the phrase as it is written.
+  /// A drag across neighbouring words of one cue, over its line breaks too: the
+  /// phrase as it is written, a line break read as a space.
   final void Function(Cue cue, String phrase) onPhrase;
 
   /// A drag has reached past the word it started on: a phrase is being picked.
@@ -113,9 +113,9 @@ class _SubtitleLayerState extends State<_SubtitleLayer> {
   List<Cue> shownNative = [];
   bool hover = false;
 
-  /// The word a press started on and the word the pointer is over now, both in
-  /// one line of one cue; null while no button is down.
-  ({Cue cue, int line, int from, int to})? drag;
+  /// The word a press started on and the word the pointer is over now, each as
+  /// (line, token) in one cue; null while no button is down.
+  ({Cue cue, _Spot from, _Spot to})? drag;
 
   @override
   void initState() {
@@ -154,34 +154,54 @@ class _SubtitleLayerState extends State<_SubtitleLayer> {
     }
   }
 
-  bool _dragged(Cue cue, int line, int token) => switch (drag) {
-    final d? when identical(d.cue, cue) && d.line == line =>
-      token >= min(d.from, d.to) && token <= max(d.from, d.to),
-    _ => false,
-  };
+  /// The drag's two ends, earlier first.
+  static (_Spot, _Spot) _ends(_Spot a, _Spot b) =>
+      _before(b, a) ? (b, a) : (a, b);
+
+  static bool _before(_Spot a, _Spot b) =>
+      a.line < b.line || (a.line == b.line && a.token < b.token);
+
+  bool _dragged(Cue cue, int line, int token) {
+    final d = drag;
+    if (d == null || !identical(d.cue, cue)) return false;
+    final (lo, hi) = _ends(d.from, d.to);
+    final at = (line: line, token: token);
+    return !_before(at, lo) && !_before(hi, at);
+  }
 
   void _reach(Cue cue, int line, int token) {
     final d = drag;
-    if (d == null || !identical(d.cue, cue) || d.line != line) return;
-    if (d.from == d.to && token != d.from) widget.onSelecting();
-    setState(() => drag = (cue: cue, line: line, from: d.from, to: token));
+    if (d == null || !identical(d.cue, cue)) return;
+    final to = (line: line, token: token);
+    if (d.from == d.to && to != d.from) widget.onSelecting();
+    setState(() => drag = (cue: cue, from: d.from, to: to));
   }
 
   /// Letting go on the word the press started on is a click; anywhere else,
-  /// the words between become one phrase.
+  /// the words between become one phrase, each line break read as a space.
   void _release() {
     final d = drag;
     if (d == null) return;
     setState(() => drag = null);
-    final tokens = tokenize(d.cue.text.split('\n')[d.line]);
-    final (lo, hi) = d.from <= d.to ? (d.from, d.to) : (d.to, d.from);
+    final lines = d.cue.text.split('\n').map(tokenize).toList();
+    final (lo, hi) = _ends(d.from, d.to);
     if (lo == hi) {
-      widget.onWord(d.cue, tokens[lo].text, d.line, lo);
+      widget.onWord(d.cue, lines[lo.line][lo.token].text, lo.line, lo.token);
       return;
     }
     widget.onPhrase(
       d.cue,
-      tokens.sublist(lo, hi + 1).map((t) => t.text).join(),
+      [
+        for (var l = lo.line; l <= hi.line; l++)
+          lines[l]
+              .sublist(
+                l == lo.line ? lo.token : 0,
+                l == hi.line ? hi.token + 1 : lines[l].length,
+              )
+              .map((t) => t.text)
+              .join()
+              .trim(),
+      ].join(' '),
     );
   }
 
@@ -224,7 +244,11 @@ class _SubtitleLayerState extends State<_SubtitleLayer> {
                       text: t.text,
                       style: _main,
                       onPress: () => setState(
-                        () => drag = (cue: cue, line: l, from: i, to: i),
+                        () => drag = (
+                          cue: cue,
+                          from: (line: l, token: i),
+                          to: (line: l, token: i),
+                        ),
                       ),
                       onReach: () => _reach(cue, l, i),
                     )
@@ -303,6 +327,9 @@ class _SubtitleLayerState extends State<_SubtitleLayer> {
     );
   }
 }
+
+/// A word's place in a cue: its line, and its token in that line.
+typedef _Spot = ({int line, int token});
 
 final _main = AppTextStyles.onPicture(
   size: AppFontSize.s30,
