@@ -35,7 +35,7 @@ def cancel_deck(deck_id: int, request: Request):
 
 @router.post("/cards/single")
 async def single_card(body: SingleCard, request: Request):
-    return await request.app.state.cards.card_for(body.source_id, body.cue_index, body.term)
+    return await request.app.state.cards.card_for(body.source_id, body.cue_index, body.term, body.rejected)
 
 
 @router.post("/words/status")

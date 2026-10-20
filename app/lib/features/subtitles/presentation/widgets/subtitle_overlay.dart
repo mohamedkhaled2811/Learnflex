@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/design/blur_manager.dart';
+import 'package:learnflex/core/design/borders_manager.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
@@ -184,6 +185,76 @@ class _SubtitleLayerState extends State<_SubtitleLayer> {
     );
   }
 
+  /// Line [l] of [cue], a word at a time. Picked words are outlined, and the
+  /// outlines of words picked side by side, with the gap between them, merge
+  /// into one box.
+  Widget _line(Cue cue, int l, String line) {
+    final tokens = tokenize(line);
+    final rtl = isRtlText(line);
+    bool picked(int i) =>
+        tokens[i].word &&
+        (widget.selected.contains(WordRef(cue.index, l, i)) ||
+            _dragged(cue, l, i));
+    bool outlined(int i) =>
+        i >= 0 &&
+        i < tokens.length &&
+        (picked(i) ||
+            (!tokens[i].word &&
+                i > 0 &&
+                i < tokens.length - 1 &&
+                picked(i - 1) &&
+                picked(i + 1)));
+    return Wrap(
+      alignment: WrapAlignment.center,
+      // Words are separate widgets, so an Arabic line must be laid out right to left here.
+      textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+      children: [
+        for (final (i, t) in tokens.indexed)
+          DecoratedBox(
+            decoration: outlined(i)
+                ? _outline(
+                    openLeft: outlined(rtl ? i + 1 : i - 1),
+                    openRight: outlined(rtl ? i - 1 : i + 1),
+                  )
+                : const BoxDecoration(),
+            child: Padding(
+              padding: t.word ? _wordInset : _gapInset,
+              child: t.word
+                  ? SubtitleWord(
+                      text: t.text,
+                      style: _main,
+                      onPress: () => setState(
+                        () => drag = (cue: cue, line: l, from: i, to: i),
+                      ),
+                      onReach: () => _reach(cue, l, i),
+                    )
+                  : Text(t.text, style: _main),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// The outline of a picked token, square where it is left open.
+  static BoxDecoration _outline({
+    required bool openLeft,
+    required bool openRight,
+  }) {
+    const corner = Radius.circular(AppRadii.pick);
+    return BoxDecoration(
+      border: AppBorders.picked(openLeft: openLeft, openRight: openRight),
+      borderRadius: BorderRadius.horizontal(
+        left: openLeft ? Radius.zero : corner,
+        right: openRight ? Radius.zero : corner,
+      ),
+    );
+  }
+
+  /// Room for the outline, kept around every token whether picked or not, so
+  /// picking a word does not move the line.
+  static const _wordInset = EdgeInsets.all(AppScale.s4);
+  static const _gapInset = EdgeInsets.symmetric(vertical: AppScale.s4);
+
   @override
   Widget build(BuildContext context) {
     if (shown.isEmpty && shownNative.isEmpty) return const SizedBox.shrink();
@@ -192,31 +263,7 @@ class _SubtitleLayerState extends State<_SubtitleLayer> {
       children: [
         for (final cue in shown)
           for (final (l, line) in cue.text.split('\n').indexed)
-            Wrap(
-              alignment: WrapAlignment.center,
-              // Words are separate widgets, so an Arabic line must be laid out right to left here.
-              textDirection: isRtlText(line)
-                  ? TextDirection.rtl
-                  : TextDirection.ltr,
-              children: [
-                for (final (i, t) in tokenize(line).indexed)
-                  t.word
-                      ? SubtitleWord(
-                          text: t.text,
-                          style: _main,
-                          selected:
-                              widget.selected.contains(
-                                WordRef(cue.index, l, i),
-                              ) ||
-                              _dragged(cue, l, i),
-                          onPress: () => setState(
-                            () => drag = (cue: cue, line: l, from: i, to: i),
-                          ),
-                          onReach: () => _reach(cue, l, i),
-                        )
-                      : Text(t.text, style: _main),
-              ],
-            ),
+            _line(cue, l, line),
         for (final cue in shownNative)
           Text(
             cue.text,

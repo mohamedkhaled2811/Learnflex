@@ -17,6 +17,7 @@ class FeedActions {
     required this.onReplay,
     required this.onAskMore,
     required this.onRetry,
+    required this.onAskAgain,
     required this.onSave,
     required this.onKnown,
     this.nativeRtl = false,
@@ -29,6 +30,9 @@ class FeedActions {
 
   /// The card at a place in the feed could not be made; ask again.
   final void Function(int at) onRetry;
+
+  /// The card at a place in the feed was not understood; make a clearer one.
+  final void Function(int at) onAskAgain;
 
   final void Function(CardEntry entry) onSave;
   final void Function(String lemma) onKnown;
@@ -78,6 +82,9 @@ class FeedList extends StatelessWidget {
                   onReplay: () => actions.onReplay(card.cue),
                   onRetry: () => actions.onRetry(at),
                   onAskMore: () => actions.onAskMore(card),
+                  onAskAgain: card.card?.translation == null
+                      ? null
+                      : () => actions.onAskAgain(at),
                   onSave: card.card == null ? null : () => actions.onSave(card),
                   onKnown: card.card == null
                       ? null

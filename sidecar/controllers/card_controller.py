@@ -15,8 +15,9 @@ class CardController:
         self.settings = settings
         self.profiles = profiles
 
-    async def card_for(self, source_id: int, cue_index: int, term: str) -> dict:
+    async def card_for(self, source_id: int, cue_index: int, term: str, rejected: str | None = None) -> dict:
         """One card for `term` as used in line `cue_index`, with `saved` if it is in the vocabulary.
+        `rejected` is a translation the learner did not understand; the new card is written more clearly.
         LLMError goes to the caller."""
         with self.sessions.begin() as s:
             text_by_cue = {c["index"]: c["text"] for c in SubtitleRepository(s).cues(source_id)
@@ -26,7 +27,10 @@ class CardController:
         llm = self.settings.make_llm("analysis")
         try:
             translator = CardTranslator(llm, self.profiles.active_learner()[1])
-            card = await translator.translate_one(card_request(f"c{cue_index}", term, cue_index, text_by_cue))
+            request = card_request(f"c{cue_index}", term, cue_index, text_by_cue)
+            if rejected:
+                request["rejected"] = rejected
+            card = await translator.translate_one(request)
         finally:
             await llm.aclose()
         with self.sessions.begin() as s:
