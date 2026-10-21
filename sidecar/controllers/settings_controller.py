@@ -27,7 +27,7 @@ DEFAULT_SETTINGS = {
     "pause_on_unknown": False,  # player: pause at the start of a line with an unknown word
     "whisper_model": "small",  # speech recognition: small, medium or large-v3
     "ui_language": "en",  # the language the interface is drawn in; a learner's own languages are on the profile
-    "last_folder": None,  # the folder the library shows at launch
+    "media_folders": [],  # the folders the library reads videos from, and their subfolders
 }
 
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "0.0.0.0"}
@@ -65,6 +65,9 @@ class SettingsController:
         unknown = set(changes) - set(DEFAULT_SETTINGS)
         if unknown:
             raise Invalid(f"Unknown settings: {', '.join(sorted(unknown))}")
+        folders = changes.get("media_folders")
+        if "media_folders" in changes and (not isinstance(folders, list) or not all(isinstance(p, str) for p in folders)):
+            raise Invalid("media_folders must be a list of folder paths")
         with self.sessions.begin() as s:
             SettingsRepository(s).put(changes)
         if api_key is not None:
