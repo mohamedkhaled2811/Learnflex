@@ -1,46 +1,53 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:learnflex/core/error/result.dart';
 import 'package:learnflex/features/library/domain/repositories/library_repository.dart';
 import 'package:learnflex/features/library/presentation/cubit/library_state.dart';
+import 'package:learnflex/features/settings/domain/usecases/add_media_folder.dart';
 
-/// The library: which folder it shows, going to another, and narrowing the
-/// grid.
+/// The library: every video the added folders hold, adding another folder, and
+/// narrowing the grid.
 class LibraryCubit extends Cubit<LibraryState> {
-  LibraryCubit(this._library) : super(const LibraryState());
+  LibraryCubit(this._library, this._addFolder) : super(const LibraryState());
 
   final LibraryRepository _library;
+  final AddMediaFolder _addFolder;
 
-  /// The number of the newest folder request; answers to older ones are dropped.
+  /// The number of the newest library request; answers to older ones are
+  /// dropped.
   int _request = 0;
 
-  /// The first load: the folder shown last and the provider.
-  Future<void> load() => Future.wait([open(), loadProvider()]);
+  /// The first load: the library and the provider.
+  Future<void> load() => Future.wait([refresh(), loadProvider()]);
 
-  /// Shows the folder at [path], or without one the folder shown last. Going to
-  /// another folder resets the filter and the search.
-  Future<void> open([String? path]) async {
+  /// Reads the folders again, for the files added since the last read; a folder
+  /// added or dropped in the settings is seen here too.
+  Future<void> refresh() async {
     final request = ++_request;
-    final moving = path != null && path != state.folder?.path;
-    emit(
-      state.copyWith(
-        loading: true,
-        error: null,
-        filter: moving ? LibraryFilter.all : null,
-        query: moving ? '' : null,
-      ),
-    );
-    final result = await _library.folder(path);
+    emit(state.copyWith(loading: true, error: null));
+    final result = await _library.library();
     if (isClosed || request != _request) return;
     result.fold(
       (failure) => emit(state.copyWith(loading: false, error: failure.message)),
-      (folder) => emit(state.copyWith(folder: folder, loading: false)),
+      (library) => emit(state.copyWith(library: library, loading: false)),
     );
   }
 
-  /// Loads the folder shown again, for the progress made in the player.
-  Future<void> refresh() => open(state.folder?.path);
+  /// Adds [path] to the folders the library reads, then shows what it holds. A
+  /// failure is reported and the library stays as it was.
+  Future<void> addFolder(String path) async {
+    final request = ++_request;
+    emit(state.copyWith(loading: true, error: null));
+    final added = await _addFolder(path);
+    if (isClosed || request != _request) return;
+    if (added case Left(value: final failure)) {
+      emit(state.copyWith(loading: false, error: failure.message));
+      return;
+    }
+    await refresh();
+  }
 
-  /// Loads the provider's preset and whether it is remote; the folder shows
+  /// Loads the provider's preset and whether it is remote; the library shows
   /// without either, so a failure is logged and left out.
   Future<void> loadProvider() async {
     final result = await _library.provider();

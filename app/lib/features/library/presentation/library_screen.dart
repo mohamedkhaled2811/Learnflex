@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -12,7 +10,6 @@ import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/routing/routes.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/strings/languages_manager.dart';
-import 'package:learnflex/features/library/domain/entities/library_video.dart';
 import 'package:learnflex/features/library/presentation/cubit/library_cubit.dart';
 import 'package:learnflex/features/library/presentation/cubit/library_state.dart';
 import 'package:learnflex/features/library/presentation/widgets/library_header.dart';
@@ -21,13 +18,13 @@ import 'package:learnflex/features/library/presentation/widgets/videos_section.d
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
 import 'package:learnflex/features/profiles/presentation/profile_picker.dart';
 
-/// The home screen: the videos in the folder shown last, where the learner is
-/// in each, and the way to the player, the vocabulary and other folders.
+/// The home screen: every video in the folders the learner added, where they
+/// are in each, and the way to the player, the vocabulary and another folder.
 /// Reads [LibraryCubit] and [ProfilesCubit] from the tree.
 class LibraryScreen extends StatefulWidget {
   const LibraryScreen({super.key, this.initialVideo});
 
-  /// A file given on the command line: played at once, its folder behind it.
+  /// A file given on the command line: played at once.
   final String? initialVideo;
 
   @override
@@ -40,15 +37,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
   @override
   void initState() {
     super.initState();
+    cubit.load();
     final video = widget.initialVideo;
-    if (video == null) {
-      cubit.load();
-      return;
+    if (video != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => play(video));
     }
-    cubit
-      ..open(File(video).parent.path)
-      ..loadProvider();
-    WidgetsBinding.instance.addPostFrameCallback((_) => play(video));
   }
 
   /// Opens [path] in the player and, back from it, shows the progress made.
@@ -61,12 +54,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
     library.refresh();
   }
 
-  Future<void> chooseFolder() async {
+  /// Adds a folder of videos to the library. Cancelling changes nothing.
+  Future<void> addFolder() async {
     final path = await getDirectoryPath(
-      initialDirectory: cubit.state.folder?.path,
       confirmButtonText: context.l10n.chooseFolder,
     );
-    if (path != null) cubit.open(path);
+    if (path != null && mounted) cubit.addFolder(path);
   }
 
   Future<void> vocabulary() async {
@@ -86,7 +79,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
-  /// Another learner sees their own progress in the same folder.
+  /// Another learner sees their own progress in the same library.
   Future<void> switchProfile() async {
     final library = cubit;
     final before = context.read<ProfilesCubit>().state.activeId;
@@ -101,7 +94,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
         listener: (context, state) => ScaffoldMessenger.of(context)
             .showSnackBar(
               SnackBar(
-                content: Text(context.l10n.couldntOpenFolder(state.error!)),
+                content: Text(context.l10n.couldntReadLibrary(state.error!)),
               ),
             ),
         builder: (context, state) {
@@ -110,18 +103,19 @@ class _LibraryScreenState extends State<LibraryScreen> {
             LibrarySize.gutterMin,
             LibrarySize.gutterMax,
           );
+          final library = state.library;
           final header = LibraryHeader(
             gutter: gutter,
-            searchable: state.folder != null,
+            searchable: library != null && library.folders.isNotEmpty,
             onVocabulary: vocabulary,
             onReview: review,
-            onOpenFolder: chooseFolder,
+            onRefresh: cubit.refresh,
             onProfile: switchProfile,
           );
-          final folder = state.folder;
+          final empty = library == null || library.folders.isEmpty;
           return Scaffold(
             backgroundColor: ColorManager.libraryBase,
-            body: folder == null
+            body: empty
                 ? HeroBackdrop(
                     child: Column(
                       children: [
@@ -130,7 +124,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                           child: Center(
                             child: state.loading
                                 ? const CircularProgressIndicator()
-                                : _ChooseFolder(onChoose: chooseFolder),
+                                : _ChooseFolder(onChoose: addFolder),
                           ),
                         ),
                       ],
@@ -156,7 +150,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                           child: VideosSection(
                             state: state,
                             gutter: gutter,
-                            onFolder: cubit.open,
+                            onAddFolder: addFolder,
                             onOpen: (v) => play(v.path),
                           ),
                         ),
@@ -168,30 +162,19 @@ class _LibraryScreenState extends State<LibraryScreen> {
       );
 
   Widget _hero(BuildContext context, LibraryState state, double gutter) {
-    final folder = state.folder!;
+    final library = state.library!;
     final learner = context.watch<ProfilesCubit>().state.activeOrNull;
-    // Where the learner stopped, else the first video not watched yet.
-    final video =
-        folder.resumeVideo ??
-        folder.videos
-            .where((v) => v.status != VideoStatus.watched)
-            .firstOrNull ??
-        folder.videos.firstOrNull;
     return LibraryHero(
-      folder: folder,
+      library: library,
       gutter: gutter,
-      video: video,
-      level: learner?.level,
       nativeRtl: learner != null && Languages.isRtl(learner.nativeLang),
-      onLibrary: chooseFolder,
-      onFolder: cubit.open,
       onPlay: (v, {resume, prewatch = true}) =>
           play(v.path, resume: resume, prewatch: prewatch),
     );
   }
 }
 
-/// The first launch, before any folder was chosen.
+/// The first launch, before any folder was added.
 class _ChooseFolder extends StatelessWidget {
   const _ChooseFolder({required this.onChoose});
 
@@ -221,7 +204,7 @@ class _ChooseFolder extends StatelessWidget {
           ),
           const SizedBox(height: AppScale.s28),
           BigButton(
-            label: l10n.chooseFolder,
+            label: l10n.addFolder,
             icon: AppIcons.folderOpen,
             primary: true,
             onPressed: onChoose,

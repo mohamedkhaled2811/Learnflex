@@ -1,9 +1,9 @@
 import 'package:learnflex/core/error/result.dart';
 import 'package:learnflex/core/sidecar/sidecar_client.dart';
 import 'package:learnflex/core/sidecar/wire/media_settings_dto.dart';
-import 'package:learnflex/features/library/data/library_folder_dto.dart';
+import 'package:learnflex/features/library/data/media_library_dto.dart';
 import 'package:learnflex/features/library/data/system_thumbnails.dart';
-import 'package:learnflex/features/library/domain/entities/library_folder.dart';
+import 'package:learnflex/features/library/domain/entities/media_library.dart';
 import 'package:learnflex/features/library/domain/repositories/library_repository.dart';
 import 'package:learnflex/features/settings/domain/entities/provider_settings.dart';
 
@@ -15,17 +15,12 @@ class LibraryApiRepository implements LibraryRepository {
   final SidecarClient _sidecar;
 
   @override
-  Future<Result<LibraryFolder?>> folder([String? path]) => attempt(() async {
-    final uri = path == null
-        ? '/library'
-        : '${Uri(path: '/library', queryParameters: {'path': path})}';
-    final res = await _sidecar.send('GET', uri);
-    return res['path'] == null
-        ? null
-        : LibraryFolderDto.fromJson(
-            res,
-            thumbnailOf: systemThumbnail,
-          ).toDomain();
+  Future<Result<MediaLibrary>> library() => attempt(() async {
+    final res = await _sidecar.send('GET', '/library');
+    return MediaLibraryDto.fromJson(
+      res,
+      thumbnailOf: systemThumbnail,
+    ).toDomain();
   });
 
   @override

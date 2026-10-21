@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:learnflex/features/library/data/library_folder_dto.dart';
-import 'package:learnflex/features/library/domain/entities/library_folder.dart';
+import 'package:learnflex/features/library/data/media_library_dto.dart';
 import 'package:learnflex/features/library/domain/entities/library_video.dart';
 import 'package:learnflex/features/library/domain/entities/resume_point.dart';
 
@@ -24,60 +23,48 @@ Map<String, dynamic> videoJson({
   'saved_words': 0,
 };
 
-Map<String, dynamic> folderJson({
-  Map<String, dynamic>? parent,
+Map<String, dynamic> libraryJson({
+  List<Map<String, dynamic>> folders = const [
+    {'path': '/films', 'name': 'films', 'count': 2},
+  ],
   List<Map<String, dynamic>> videos = const [],
   Map<String, dynamic>? resume,
-}) => {
-  'path': '/films/season 1',
-  'name': 'season 1',
-  'parent': parent,
-  'siblings': <Map<String, dynamic>>[
-    {'path': '/films/season 1', 'name': 'season 1', 'count': 2},
-  ],
-  'children': <Map<String, dynamic>>[],
-  'videos': videos,
-  'resume': resume,
-};
+}) => {'folders': folders, 'videos': videos, 'resume': resume};
 
 void main() {
-  group('a folder', () {
-    test('is its path, its name and the folders around it', () {
-      final folder = LibraryFolderDto.fromJson(
-        folderJson(parent: {'path': '/films', 'name': 'films'}),
+  group('a library', () {
+    test('is the folders it reads and the videos they hold', () {
+      final library = MediaLibraryDto.fromJson(
+        libraryJson(
+          folders: [
+            {'path': '/films', 'name': 'films', 'count': 2},
+            {'path': '/shows', 'name': 'shows', 'count': 40},
+          ],
+          videos: [videoJson()],
+        ),
       ).toDomain();
 
-      expect(folder.path, '/films/season 1');
-      expect(folder.name, 'season 1');
-      expect(folder.parent?.path, '/films');
-      expect(
-        folder.parent?.count,
-        0,
-        reason:
-            'the sidecar counts only the '
-            'siblings and the children, never the folder above',
-      );
-      expect(folder.siblings.single.count, 2);
-      expect(folder.children, isEmpty);
-      expect(folder.videos, isEmpty);
-      expect(folder.resume, isNull);
+      expect([for (final f in library.folders) f.name], ['films', 'shows']);
+      expect(library.folders.last.count, 40);
+      expect(library.videos.single.path, '/films/one.mkv');
+      expect(library.resume, isNull);
     });
 
-    test('counts the siblings it is given', () {
-      final folder = LibraryFolderDto.fromJson(
-        folderJson(parent: {'path': '/films', 'name': 'films'}),
+    test('has no videos and no folders until one is added', () {
+      final library = MediaLibraryDto.fromJson(
+        libraryJson(folders: [], videos: []),
       ).toDomain();
 
-      expect(folder.siblings, [
-        const FolderLink(path: '/films/season 1', name: 'season 1', count: 2),
-      ]);
+      expect(library.folders, isEmpty);
+      expect(library.videos, isEmpty);
+      expect(library.featured, isNull);
     });
   });
 
-  group('a video in a folder', () {
+  group('a video in the library', () {
     test('reads what the sidecar measured', () {
-      final video = LibraryFolderDto.fromJson(
-        folderJson(videos: [videoJson(durationMs: 125000, positionMs: 30000)]),
+      final video = MediaLibraryDto.fromJson(
+        libraryJson(videos: [videoJson(durationMs: 125000, positionMs: 30000)]),
       ).toDomain().videos.single;
 
       expect(video.path, '/films/one.mkv');
@@ -91,8 +78,8 @@ void main() {
     });
 
     test('has no duration when ffprobe could not read one', () {
-      final video = LibraryFolderDto.fromJson(
-        folderJson(videos: [videoJson(durationMs: null)]),
+      final video = MediaLibraryDto.fromJson(
+        libraryJson(videos: [videoJson(durationMs: null)]),
       ).toDomain().videos.single;
 
       expect(video.duration, isNull);
@@ -100,8 +87,8 @@ void main() {
     });
 
     test('reads its status as where the learner got to', () {
-      VideoStatus statusOf(String status) => LibraryFolderDto.fromJson(
-        folderJson(videos: [videoJson(status: status)]),
+      VideoStatus statusOf(String status) => MediaLibraryDto.fromJson(
+        libraryJson(videos: [videoJson(status: status)]),
       ).toDomain().videos.single.status;
 
       expect(statusOf('progress'), VideoStatus.inProgress);
@@ -113,7 +100,7 @@ void main() {
 
     test('carries the analysis counts once there are any', () {
       final json = videoJson()..addAll({'known_pct': 40, 'new_words': 12});
-      final video = LibraryFolderDto.fromJson(folderJson(videos: [json]))
+      final video = MediaLibraryDto.fromJson(libraryJson(videos: [json]))
           .toDomain()
           .videos
           .single;
@@ -123,15 +110,15 @@ void main() {
     });
 
     test('takes its still from this machine, which is not on the wire', () {
-      final video = LibraryFolderDto.fromJson(
-        folderJson(videos: [videoJson(path: '/films/one.mkv')]),
+      final video = MediaLibraryDto.fromJson(
+        libraryJson(videos: [videoJson(path: '/films/one.mkv')]),
         thumbnailOf: (path) => '/thumbs/${path.hashCode}.png',
       ).toDomain().videos.single;
 
       expect(video.thumbnail, isNotNull);
       expect(
-        LibraryFolderDto.fromJson(
-          folderJson(videos: [videoJson(path: '/films/one.mkv')]),
+        MediaLibraryDto.fromJson(
+          libraryJson(videos: [videoJson(path: '/films/one.mkv')]),
         ).toDomain().videos.single.thumbnail,
         isNull,
         reason: 'no lookup, no still',
@@ -141,8 +128,8 @@ void main() {
 
   group('the video to resume', () {
     test('is the last one opened, and what is waiting after it', () {
-      final resume = LibraryFolderDto.fromJson(
-        folderJson(
+      final library = MediaLibraryDto.fromJson(
+        libraryJson(
           videos: [videoJson(status: 'progress', positionMs: 30000)],
           resume: {
             'path': '/films/one.mkv',
@@ -167,15 +154,16 @@ void main() {
         ),
       ).toDomain();
 
-      expect(resume.resume?.path, '/films/one.mkv');
-      expect(resume.resume?.minutes, 6);
-      expect(resume.resume?.count, 2);
-      expect(resume.resumeVideo?.path, '/films/one.mkv');
+      expect(library.resume?.path, '/films/one.mkv');
+      expect(library.resume?.minutes, 6);
+      expect(library.resume?.count, 2);
+      expect(library.resumeVideo?.path, '/films/one.mkv');
+      expect(library.featured?.path, '/films/one.mkv');
     });
 
     test('lists the words waiting, in the time they are heard', () {
-      final resume = LibraryFolderDto.fromJson(
-        folderJson(
+      final resume = MediaLibraryDto.fromJson(
+        libraryJson(
           resume: {
             'path': '/films/one.mkv',
             'upcoming': {
