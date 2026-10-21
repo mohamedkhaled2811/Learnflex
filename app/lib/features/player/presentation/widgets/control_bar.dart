@@ -13,7 +13,6 @@ import 'package:learnflex/features/player/domain/entities/loop_range.dart';
 import 'package:learnflex/features/player/domain/entities/marker.dart';
 import 'package:learnflex/features/player/domain/entities/playback_snapshot.dart';
 import 'package:learnflex/features/player/domain/repositories/video_player_repository.dart';
-import 'package:learnflex/features/player/domain/usecases/replay_line.dart';
 import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dart';
 
 import 'timeline.dart';
@@ -31,7 +30,7 @@ String _rate(double r) => '${r == r.roundToDouble() ? r.toInt() : r}×';
 ///
 /// What the engine is doing is read from [player]; the loop and fullscreen come
 /// from the caller's controls cubit, and everything that needs the open file or
-/// the deck — the sources, the blur, the replay — is a callback.
+/// the deck — the sources, the replay — is a callback.
 class ControlBar extends StatelessWidget {
   const ControlBar({
     super.key,
@@ -39,7 +38,6 @@ class ControlBar extends StatelessWidget {
     required this.loop,
     required this.fullscreen,
     required this.onAbLoop,
-    required this.onFrameStep,
     required this.onFullscreen,
     required this.sources,
     required this.source,
@@ -47,10 +45,7 @@ class ControlBar extends StatelessWidget {
     required this.onLoadFile,
     required this.nativeSource,
     required this.onNative,
-    required this.blur,
-    required this.onBlur,
     required this.onReplay,
-    required this.onReplaySlow,
     required this.onTranslateLine,
     this.onSpeech,
     this.markers = const [],
@@ -62,7 +57,6 @@ class ControlBar extends StatelessWidget {
   final LoopRange loop;
   final bool fullscreen;
   final VoidCallback onAbLoop;
-  final VoidCallback onFrameStep;
   final VoidCallback onFullscreen;
   final List<SubtitleSource> sources;
   final SubtitleSource? source;
@@ -70,10 +64,7 @@ class ControlBar extends StatelessWidget {
   final VoidCallback onLoadFile;
   final SubtitleSource? nativeSource;
   final ValueChanged<SubtitleSource?> onNative;
-  final bool blur;
-  final VoidCallback onBlur;
   final VoidCallback onReplay;
-  final VoidCallback onReplaySlow;
   final VoidCallback onTranslateLine;
   final VoidCallback? onSpeech; // make subtitles from the audio
   final List<Marker> markers; // unknown and saved words, at player time
@@ -125,25 +116,12 @@ class ControlBar extends StatelessWidget {
                 child: const Icon(AppIcons.replay, size: AppSize.controlIcon),
               ),
               CtlButton(
-                label: context.l10n.replaySlowKey,
-                onPressed: onReplaySlow,
-                child: Text(
-                  _rate(ReplayLine.slowRate),
-                  style: AppTextStyles.bold(size: AppFontSize.s13),
-                ),
-              ),
-              CtlButton(
                 label: context.l10n.translateLineKey,
                 onPressed: onTranslateLine,
                 child: const Icon(
                   AppIcons.translate,
                   size: AppSize.controlIconSmall,
                 ),
-              ),
-              CtlButton(
-                label: context.l10n.nextFrame,
-                onPressed: onFrameStep,
-                child: const Icon(AppIcons.skipNext, size: AppSize.controlIcon),
               ),
               CtlButton(
                 label: a == null
@@ -203,17 +181,6 @@ class ControlBar extends StatelessWidget {
                 onPressed: onPauseOnUnknown,
                 background: pauseOnUnknown ? ColorManager.accent : null,
                 child: const Icon(AppIcons.frontHand, size: AppScale.s19),
-              ),
-              CtlButton(
-                label: blur
-                    ? context.l10n.showSubtitles
-                    : context.l10n.blurSubtitles,
-                onPressed: onBlur,
-                background: blur ? ColorManager.accent : null,
-                child: Icon(
-                  blur ? AppIcons.visibilityOff : AppIcons.visibility,
-                  size: AppSize.controlIconSmall,
-                ),
               ),
               TracksMenu(
                 player: player,

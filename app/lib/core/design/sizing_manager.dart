@@ -44,6 +44,9 @@ abstract final class AppSize {
   static const controlBarBottom = AppScale.s28;
   static const subtitleBottom = AppScale.s140;
   static const feedItemGap = AppScale.s12;
+
+  /// The clearance between the side panel and the control bar under it.
+  static const panelBarGap = AppScale.s12;
 }
 
 /// The library page.
