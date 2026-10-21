@@ -9,11 +9,16 @@ import 'package:learnflex/core/error/result.dart';
 import 'package:learnflex/features/settings/domain/entities/connection_test.dart';
 import 'package:learnflex/features/settings/domain/entities/provider_settings.dart';
 import 'package:learnflex/features/settings/domain/repositories/interface_language_repository.dart';
+import 'package:learnflex/features/settings/domain/repositories/media_folder_repository.dart';
 import 'package:learnflex/features/settings/domain/repositories/settings_repository.dart';
+import 'package:learnflex/features/settings/domain/usecases/add_media_folder.dart';
+import 'package:learnflex/features/settings/domain/usecases/load_media_folders.dart';
 import 'package:learnflex/features/settings/domain/usecases/load_provider_settings.dart';
+import 'package:learnflex/features/settings/domain/usecases/remove_media_folder.dart';
 import 'package:learnflex/features/settings/domain/usecases/save_provider_settings.dart';
 import 'package:learnflex/features/settings/domain/usecases/test_connection.dart';
 import 'package:learnflex/features/settings/presentation/cubit/interface_language_cubit.dart';
+import 'package:learnflex/features/settings/presentation/cubit/media_folders_cubit.dart';
 import 'package:learnflex/features/settings/presentation/cubit/provider_settings_cubit.dart';
 import 'package:learnflex/features/settings/presentation/provider_settings_dialog.dart';
 import 'package:learnflex/features/settings/presentation/widgets/remote_provider_notice.dart';
@@ -23,6 +28,8 @@ import 'package:mocktail/mocktail.dart';
 class FakeSettings extends Mock implements SettingsRepository {}
 
 class FakeLanguages extends Mock implements InterfaceLanguageRepository {}
+
+class FakeFolders extends Mock implements MediaFolderRepository {}
 
 const stored = ProviderSettings(
   preset: ProviderPreset.ollama,
@@ -80,6 +87,15 @@ void main() {
     when(languages.load).thenAnswer((_) async => const Right('en'));
     final languageCubit = InterfaceLanguageCubit(languages);
     addTearDown(languageCubit.close);
+    final folders = FakeFolders();
+    when(folders.folders).thenAnswer((_) async => const Right([]));
+    final foldersCubit = MediaFoldersCubit(
+      LoadMediaFolders(folders),
+      AddMediaFolder(folders),
+      RemoveMediaFolder(folders),
+    );
+    addTearDown(foldersCubit.close);
+    await foldersCubit.open();
 
     tester.view
       ..physicalSize = const Size(900, 1400)
@@ -91,6 +107,7 @@ void main() {
         providers: [
           BlocProvider.value(value: languageCubit),
           BlocProvider.value(value: cubit),
+          BlocProvider.value(value: foldersCubit),
         ],
         child: MaterialApp(
           theme: cinemaGlassTheme(),

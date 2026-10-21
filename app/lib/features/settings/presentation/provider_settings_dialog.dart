@@ -8,15 +8,20 @@ import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/di/injection.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/widgets/glass.dart';
+import 'package:learnflex/features/settings/domain/usecases/add_media_folder.dart';
+import 'package:learnflex/features/settings/domain/usecases/load_media_folders.dart';
 import 'package:learnflex/features/settings/domain/usecases/load_provider_settings.dart';
+import 'package:learnflex/features/settings/domain/usecases/remove_media_folder.dart';
 import 'package:learnflex/features/settings/domain/usecases/save_provider_settings.dart';
 import 'package:learnflex/features/settings/domain/usecases/test_connection.dart';
+import 'package:learnflex/features/settings/presentation/cubit/media_folders_cubit.dart';
 import 'package:learnflex/features/settings/presentation/cubit/provider_settings_cubit.dart';
 import 'package:learnflex/features/settings/presentation/cubit/provider_settings_state.dart';
 import 'package:learnflex/features/settings/presentation/services/clipboard.dart';
 import 'package:learnflex/features/settings/presentation/settings_labels.dart';
 import 'package:learnflex/features/settings/presentation/widgets/connection_hint.dart';
 import 'package:learnflex/features/settings/presentation/widgets/interface_language_picker.dart';
+import 'package:learnflex/features/settings/presentation/widgets/media_folders_section.dart';
 import 'package:learnflex/features/settings/presentation/widgets/model_picker.dart';
 import 'package:learnflex/features/settings/presentation/widgets/preset_chips.dart';
 import 'package:learnflex/features/settings/presentation/widgets/remote_provider_notice.dart';
@@ -81,6 +86,8 @@ class _ProviderSettingsDialogState extends State<ProviderSettingsDialog> {
                 ),
                 const SizedBox(height: AppScale.s12),
                 const InterfaceLanguagePicker(),
+                const Divider(height: AppScale.s32),
+                const MediaFoldersSection(),
                 const Divider(height: AppScale.s32),
                 Text(
                   context.l10n.languageModel,
@@ -177,12 +184,23 @@ Future<void> showProviderSettingsDialog(BuildContext context) => showDialog(
   barrierColor: ColorManager.scrimBarrier,
   builder: (_) => Dialog(
     backgroundColor: ColorManager.transparent,
-    child: BlocProvider(
-      create: (_) => ProviderSettingsCubit(
-        sl<LoadProviderSettings>(),
-        sl<SaveProviderSettings>(),
-        sl<TestConnection>(),
-      )..open(),
+    child: MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          create: (_) => ProviderSettingsCubit(
+            sl<LoadProviderSettings>(),
+            sl<SaveProviderSettings>(),
+            sl<TestConnection>(),
+          )..open(),
+        ),
+        BlocProvider(
+          create: (_) => MediaFoldersCubit(
+            sl<LoadMediaFolders>(),
+            sl<AddMediaFolder>(),
+            sl<RemoveMediaFolder>(),
+          )..open(),
+        ),
+      ],
       child: const ProviderSettingsDialog(),
     ),
   ),
