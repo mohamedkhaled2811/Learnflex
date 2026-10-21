@@ -1,19 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/icons_manager.dart';
+import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/features/chat/presentation/cubit/chat_cubit.dart';
 import 'package:learnflex/features/chat/presentation/cubit/chat_state.dart';
-import 'package:learnflex/features/feed/domain/entities/feed_entry.dart';
 import 'package:learnflex/features/feed/presentation/cubit/feed_cubit.dart';
 import 'package:learnflex/features/feed/presentation/cubit/feed_state.dart';
 import 'package:learnflex/features/feed/presentation/widgets/ask_box.dart';
 import 'package:learnflex/features/feed/presentation/widgets/feed_list.dart';
 
-/// The side panel: the stream, the three tabs it is read through, and the box
-/// the learner asks in.
+/// The side panel: the stream, and the box the learner asks in.
 ///
 /// It is where the feed and the answer meet. The answer is written by
 /// [ChatCubit] and belongs in the feed, which is the learner's one stream; this
@@ -113,14 +114,12 @@ class _FeedPanelState extends State<FeedPanel> {
               children: [
                 Row(
                   children: [
-                    PillTabs(
-                      labels: [
-                        context.l10n.panelFeed,
-                        context.l10n.panelCards,
-                        context.l10n.panelChat,
-                      ],
-                      selected: feed.tab.index,
-                      onChanged: (i) => panel.selectTab(FeedTab.values[i]),
+                    Text(
+                      context.l10n.panelFeed,
+                      style: AppTextStyles.semiBold(
+                        size: AppFontSize.s16,
+                        color: ColorManager.muted,
+                      ),
                     ),
                     const Spacer(),
                     CtlButton(
@@ -134,7 +133,6 @@ class _FeedPanelState extends State<FeedPanel> {
                 Expanded(
                   child: FeedList(
                     entries: feed.entries,
-                    tab: feed.tab,
                     actions: widget.actions,
                     controller: _scroll,
                   ),

@@ -12,33 +12,8 @@ Cue cue(int index) => Cue(
 );
 
 final card = CardEntry(cue: cue(3), word: 'reckless');
-final seen = SeenEntry(cue(9), 'reckless');
-final said = ChatEntry(const ChatMessage.user('what happened?'));
-final answered = ChatEntry(const ChatMessage.assistant('She left.'));
 
 void main() {
-  group('the tabs read the same stream three ways', () {
-    test('the feed takes all of it', () {
-      for (final entry in [card, seen, said]) {
-        expect(FeedTab.feed.takes(entry), isTrue, reason: '$entry');
-      }
-    });
-
-    test('Cards takes everything that is not a message', () {
-      expect(FeedTab.cards.takes(card), isTrue);
-      expect(FeedTab.cards.takes(seen), isTrue);
-      expect(FeedTab.cards.takes(said), isFalse);
-      expect(FeedTab.cards.takes(answered), isFalse);
-    });
-
-    test('Chat takes the messages only', () {
-      expect(FeedTab.chat.takes(card), isFalse);
-      expect(FeedTab.chat.takes(seen), isFalse);
-      expect(FeedTab.chat.takes(said), isTrue);
-      expect(FeedTab.chat.takes(answered), isTrue);
-    });
-  });
-
   test('a card entry keeps its card, its error and its saved flag apart', () {
     final made = card.copyWith(card: null, error: 'no such line');
 

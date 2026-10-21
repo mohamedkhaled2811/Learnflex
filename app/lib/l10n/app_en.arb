@@ -103,8 +103,6 @@
   "showPanel": "Show panel (T)",
   "hidePanel": "Hide panel (T)",
   "panelFeed": "Feed",
-  "panelCards": "Cards",
-  "panelChat": "Chat",
   "wordInLine": "{words} — in “{line}”",
   "@wordInLine": {"placeholders": {"words": {"type": "Object"}, "line": {"type": "Object"}}},
   "selectHint": "Click a word in the subtitles for its card, or ask anything below. Shift+click picks several words.",

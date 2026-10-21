@@ -103,8 +103,6 @@
   "showPanel": "إظهار اللوحة (T)",
   "hidePanel": "إخفاء اللوحة (T)",
   "panelFeed": "السجلّ",
-  "panelCards": "البطاقات",
-  "panelChat": "المحادثة",
   "wordInLine": "{words} — في «{line}»",
   "@wordInLine": {"placeholders": {"words": {"type": "Object"}, "line": {"type": "Object"}}},
   "selectHint": "انقر على كلمة في الترجمة لعرض بطاقتها، أو اسأل عن أي شيء أدناه. استخدم Shift+النقر لاختيار عدة كلمات.",
