@@ -4,7 +4,8 @@
 > each step lands; a step is done when its commit exists and `flutter analyze`,
 > `flutter test` and, where the sidecar changed, `uv run pytest` are green.
 >
-> Status: steps 1–7 have landed. What is left is a sidecar test run for step 8.
+> Status: every step has landed; the one open point is the sidecar failures
+> listed under step 8, which this branch did not cause.
 
 ## Goal
 
@@ -96,6 +97,8 @@ Decisions taken with the learner:
 ### 8. Verify — done for the app
 
 - [x] `flutter analyze` and `flutter test` green in `app/` (622 tests).
-- [ ] `uv run pytest` green in `sidecar/`: not rerun for step 7, which touched
-      no sidecar code. The pre-existing word-picker and deck-builder failures in
-      this environment are noted separately.
+- [x] `uv run pytest` run in `sidecar/`: 902 passed, 17 failed. The library,
+      API and settings tests this branch touched pass (13 passed). The 17 are in
+      `test_word_picker` (lemmatising an English sentence answers nothing),
+      `test_deck_builder` and one `test_vocabulary` export, and come from the
+      language data missing in this environment, not from the branch.
