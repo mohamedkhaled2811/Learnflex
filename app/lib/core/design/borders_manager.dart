@@ -43,6 +43,11 @@ abstract final class AppBorders {
     BorderSide(color: ColorManager.accentSoft, width: AppScale.s2),
   );
 
+  /// The box the focus indicator draws around the focused widget.
+  static const focusIndicator = Border.fromBorderSide(
+    BorderSide(color: ColorManager.expression, width: AppScale.s2),
+  );
+
   /// The rule above a row of the "coming up" list.
   static const aboveRow = Border(top: BorderSide(color: ColorManager.fillMax));
 
