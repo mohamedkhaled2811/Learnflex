@@ -7,6 +7,7 @@ import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/theme_manager.dart';
 import 'package:learnflex/core/di/injection.dart';
 import 'package:learnflex/core/strings/l10n.dart';
+import 'package:learnflex/core/widgets/focus_indicator.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/core/widgets/title_bar.dart';
 import 'package:learnflex/features/library/presentation/cubit/library_cubit.dart';
@@ -83,14 +84,19 @@ class _LearnflexAppState extends State<LearnflexApp> {
               supportedLocales: AppLocalizations.supportedLocales,
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               home: home,
-              builder: hasCustomTitleBar
-                  ? (context, child) => Column(
-                      children: [
-                        const TitleBar(),
-                        Expanded(child: child!),
-                      ],
-                    )
-                  : null,
+              builder: (context, child) {
+                final app = hasCustomTitleBar
+                    ? Column(
+                        children: [
+                          const TitleBar(),
+                          Expanded(child: child!),
+                        ],
+                      )
+                    : child!;
+                return FocusIndicator.enabled
+                    ? FocusIndicator(child: app)
+                    : app;
+              },
               onGenerateRoute: RouteGenerator.onGenerateRoute,
             ),
           );
