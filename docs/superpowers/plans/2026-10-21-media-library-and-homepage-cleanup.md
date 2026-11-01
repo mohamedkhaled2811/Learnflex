@@ -15,7 +15,8 @@ clean up the homepage and the player to match.
 Decisions taken with the learner:
 
 - The homepage shows **one catalog of everything**: every video under every
-  added folder, its subfolders included. There is no folder-at-a-time browsing.
+  added folder, its subfolders included. Superseded by step 9: the catalog is
+  now browsed a folder at a time.
 - The folders are **rescanned whenever the library is read** (launch, returning
   from the player, the settings dialog closing), plus a **refresh control** in
   the header. No filesystem watcher.
@@ -79,6 +80,9 @@ Decisions taken with the learner:
 
 ### 7. Cards save themselves, and can be dropped — done (`feat(feed): copy every card into the vocabulary and let the X drop it`)
 
+> Moved off this branch: the commit stays on `frontend/redesign-homepage`, with
+> the translation and review work, and is not part of the media library.
+
 - [x] Every card is copied into the vocabulary as soon as it is translated:
       `FeedState.cardsToSave` names them and the player screen saves each one
       once, leaving out the cards already on their way.
@@ -102,3 +106,18 @@ Decisions taken with the learner:
       `test_word_picker` (lemmatising an English sentence answers nothing),
       `test_deck_builder` and one `test_vocabulary` export, and come from the
       language data missing in this environment, not from the branch.
+
+### 9. Browse the library a folder at a time
+
+Decided with the learner after step 4 landed, replacing "no folder-at-a-time
+browsing":
+
+- [x] A video straight inside an added folder is listed as itself.
+- [x] A folder holding one video, its subfolders included, is listed as that
+      video; one holding more is a folder card that opens to its contents.
+- [x] The same rules apply inside every subfolder; a folder holding only one
+      subfolder opens straight into it.
+- [x] No file is skipped for its length or name: every video counts.
+- [x] Filters count the browsed folder's videos and keep a folder while any of
+      its videos matches; the search lists matches from the whole library.
+- [x] A back button and a trail lead up; the scroll position is restored.
