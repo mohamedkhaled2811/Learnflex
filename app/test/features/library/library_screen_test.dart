@@ -200,6 +200,16 @@ void main() {
     expect(find.text('Episodes'), findsNothing);
   });
 
+  testWidgets('the settings stay reachable when the provider did not load', (
+    tester,
+  ) async {
+    when(() => sidecar.send('GET', '/settings'))
+        .thenThrow(Exception('sidecar down'));
+    await pump(tester, const Size(1440, 1400));
+
+    expect(find.byTooltip('Settings'), findsOneWidget);
+  });
+
   group('folders', () {
     Map<String, dynamic> file(String path, {String status = 'new'}) => {
       'path': path,

@@ -73,7 +73,6 @@ class _LibraryHeaderState extends State<LibraryHeader> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final provider = context.select((LibraryCubit c) => c.state.provider);
     final learner = context.watch<ProfilesCubit>().state.activeOrNull;
     final brand = Wordmark(
       markSize: LibrarySize.logo,
@@ -122,22 +121,17 @@ class _LibraryHeaderState extends State<LibraryHeader> {
               ),
             ),
           ),
-        if (provider != null) ...[
-          GlassPanel(
-            radius: AppRadii.pill,
-            child: SizedBox(
-              height: AppSize.controlButton,
-              child: CtlButton(
-                label: l10n.settings,
-                onPressed: openSettings,
-                child: const Icon(
-                  AppIcons.tune,
-                  size: AppSize.controlIconSmall,
-                ),
-              ),
+        GlassPanel(
+          radius: AppRadii.pill,
+          child: SizedBox(
+            height: AppSize.controlButton,
+            child: CtlButton(
+              label: l10n.settings,
+              onPressed: openSettings,
+              child: const Icon(AppIcons.tune, size: AppSize.controlIconSmall),
             ),
           ),
-        ],
+        ),
         if (learner != null) ...[
           Tooltip(
             message: l10n.profileLabel(learner.name),
