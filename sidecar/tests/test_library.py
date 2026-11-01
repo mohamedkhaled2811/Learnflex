@@ -16,6 +16,7 @@ def test_a_library_is_every_video_under_the_added_folders(client, tmp_path):
     (season / "notes.txt").write_text("not a video")
     (season / ".hidden").mkdir()
     write_video(season / ".hidden", "S01E99.mkv")
+    write_video(season, ".S01E98.mkv")
     films = tmp_path / "Films"
     write_video(films, "Inception.mkv")
 
@@ -82,3 +83,24 @@ def test_a_folder_the_library_no_longer_reads_is_forgotten(client, tmp_path):
 def test_a_folder_that_is_not_one_is_refused(client, tmp_path):
     response = client.post("/library/folders", json={"path": str(tmp_path / "nope")})
     assert response.status_code == 422
+
+
+def test_a_failed_probe_is_asked_again_and_a_good_one_is_kept(tmp_path, monkeypatch):
+    from controllers import library_controller
+    from controllers.library_controller import LibraryController
+
+    answers = [{"error": "ffprobe timed out"}, {"duration_s": 60.0}]
+    asked = []
+
+    def probe(path):
+        asked.append(path)
+        return answers[len(asked) - 1]
+
+    monkeypatch.setattr(library_controller, "probe", probe)
+    video = write_video(tmp_path, "S01E01.mkv")
+    library = LibraryController(None, None, None)
+
+    assert library._probe(video) == {"error": "ffprobe timed out"}
+    assert library._probe(video) == {"duration_s": 60.0}
+    assert library._probe(video) == {"duration_s": 60.0}
+    assert len(asked) == 2

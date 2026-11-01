@@ -33,7 +33,8 @@ def videos_in(folder: Path) -> list[Path]:
     found = []
     for root, dirs, files in os.walk(folder):
         dirs[:] = [d for d in dirs if not d.startswith(".")]
-        found.extend(Path(root) / name for name in files if Path(name).suffix.lower() in VIDEO_EXTS)
+        found.extend(Path(root) / name for name in files
+                     if not name.startswith(".") and Path(name).suffix.lower() in VIDEO_EXTS)
     return sorted(found, key=lambda f: natural_key(_relative(f, folder)))
 
 
@@ -114,7 +115,8 @@ class LibraryController:
         if cached is not None and cached[0] == key:
             return cached[1]
         answer = probe(file)
-        self._probed[str(file)] = (key, answer)
+        if "error" not in answer:  # a timeout or a missing ffprobe is asked again on the next read
+            self._probed[str(file)] = (key, answer)
         return answer
 
     @staticmethod
