@@ -5,15 +5,8 @@ import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
-import 'package:learnflex/core/di/injection.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/widgets/glass.dart';
-import 'package:learnflex/features/settings/domain/usecases/add_media_folder.dart';
-import 'package:learnflex/features/settings/domain/usecases/load_media_folders.dart';
-import 'package:learnflex/features/settings/domain/usecases/load_provider_settings.dart';
-import 'package:learnflex/features/settings/domain/usecases/remove_media_folder.dart';
-import 'package:learnflex/features/settings/domain/usecases/save_provider_settings.dart';
-import 'package:learnflex/features/settings/domain/usecases/test_connection.dart';
 import 'package:learnflex/features/settings/presentation/cubit/media_folders_cubit.dart';
 import 'package:learnflex/features/settings/presentation/cubit/provider_settings_cubit.dart';
 import 'package:learnflex/features/settings/presentation/cubit/provider_settings_state.dart';
@@ -178,30 +171,32 @@ class _ProviderSettingsDialogState extends State<ProviderSettingsDialog> {
   );
 }
 
-/// Shows the dialog over a cubit of its own. The caller pauses playback first.
-Future<void> showProviderSettingsDialog(BuildContext context) => showDialog(
-  context: context,
-  barrierColor: ColorManager.scrimBarrier,
-  builder: (_) => Dialog(
-    backgroundColor: ColorManager.transparent,
-    child: MultiBlocProvider(
-      providers: [
-        BlocProvider(
-          create: (_) => ProviderSettingsCubit(
-            sl<LoadProviderSettings>(),
-            sl<SaveProviderSettings>(),
-            sl<TestConnection>(),
-          )..open(),
-        ),
-        BlocProvider(
-          create: (_) => MediaFoldersCubit(
-            sl<LoadMediaFolders>(),
-            sl<AddMediaFolder>(),
-            sl<RemoveMediaFolder>(),
-          )..open(),
-        ),
-      ],
-      child: const ProviderSettingsDialog(),
+/// Makes the cubits one visit to the settings dialog works with. The
+/// composition root provides it above the app, so every route and dialog can
+/// open the settings.
+class SettingsDialogCubits {
+  const SettingsDialogCubits({required this.provider, required this.folders});
+
+  final ProviderSettingsCubit Function() provider;
+  final MediaFoldersCubit Function() folders;
+}
+
+/// Shows the dialog over cubits of its own, made by the [SettingsDialogCubits]
+/// in the tree. The caller pauses playback first.
+Future<void> showProviderSettingsDialog(BuildContext context) {
+  final cubits = context.read<SettingsDialogCubits>();
+  return showDialog(
+    context: context,
+    barrierColor: ColorManager.scrimBarrier,
+    builder: (_) => Dialog(
+      backgroundColor: ColorManager.transparent,
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider(create: (_) => cubits.provider()..open()),
+          BlocProvider(create: (_) => cubits.folders()..open()),
+        ],
+        child: const ProviderSettingsDialog(),
+      ),
     ),
-  ),
-);
+  );
+}
