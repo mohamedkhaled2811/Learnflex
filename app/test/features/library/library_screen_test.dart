@@ -200,6 +200,87 @@ void main() {
     expect(find.text('Episodes'), findsNothing);
   });
 
+  group('folders', () {
+    Map<String, dynamic> file(String path, {String status = 'new'}) => {
+      'path': path,
+      'file': path.split('/').last,
+      'title': path.split('/').last.split('.').first,
+      'duration_ms': 2650000,
+      'position_ms': 0,
+      'status': status,
+      'subtitles': ['EN'],
+      'has_subtitles': true,
+      'saved_words': 0,
+    };
+    final nested = {
+      'folders': [
+        {'path': '/v', 'name': 'v', 'count': 5},
+      ],
+      'videos': [
+        file('/v/Dark/Season 1/one.mkv', status: 'watched'),
+        file('/v/Dark/Season 1/two.mkv'),
+        file('/v/Dark/Season 1/three.mkv'),
+        file('/v/Heat/heat.mkv'),
+        file('/v/loose.mkv'),
+      ],
+      'resume': null,
+    };
+
+    testWidgets('a folder of many videos is one card, a folder of one is its '
+        'video', (tester) async {
+      await pump(tester, const Size(1440, 1400), wire: nested);
+
+      expect(find.text('Dark'), findsOneWidget);
+      expect(find.text('1 of 3 watched'), findsOneWidget);
+      expect(find.text('heat'), findsOneWidget);
+      expect(find.text('loose'), findsOneWidget);
+      expect(find.text('one'), findsNothing);
+    });
+
+    testWidgets('opening a folder shows its videos, and the trail leads back', (
+      tester,
+    ) async {
+      await pump(tester, const Size(1440, 1400), wire: nested);
+
+      await tester.tap(find.text('Dark'));
+      await tester.pumpAndSettle();
+      expect(find.text('one'), findsOneWidget);
+      expect(find.text('Season 1'), findsOneWidget);
+      expect(find.text('heat'), findsNothing);
+      expect(find.text('3 videos'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('heat'), findsOneWidget);
+      expect(find.text('one'), findsNothing);
+    });
+
+    testWidgets('the filter keeps a folder while any of its videos match', (
+      tester,
+    ) async {
+      await pump(tester, const Size(1440, 1400), wire: nested);
+
+      await tester.tap(find.text('In progress'));
+      await tester.pumpAndSettle();
+      expect(find.text('Dark'), findsNothing);
+      await tester.tap(find.text('Unwatched'));
+      await tester.pumpAndSettle();
+      expect(find.text('Dark'), findsOneWidget);
+    });
+
+    testWidgets('the search finds a video inside a folder', (tester) async {
+      await pump(tester, const Size(1440, 1400), wire: nested);
+
+      await tester.tap(find.byTooltip('Search the library'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'thr');
+      await tester.pumpAndSettle();
+
+      expect(find.text('three'), findsOneWidget);
+      expect(find.text('Dark'), findsNothing);
+    });
+  });
+
   testWidgets('it lays out at phone width', (tester) async {
     await pump(tester, const Size(390, 2400));
     expect(tester.takeException(), isNull);

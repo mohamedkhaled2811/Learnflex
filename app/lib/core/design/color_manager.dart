@@ -29,6 +29,10 @@ abstract final class ColorManager {
   static const thumbHover = Color.fromRGBO(7, 7, 11, .28);
   static const thumbBase = Color(0xFF111218);
 
+  /// The sheets stacked behind a folder's frame, nearest first.
+  static const folderSheet = Color(0xFF2A2C38);
+  static const folderSheetBack = Color(0xFF1C1D26);
+
   /// The play disc on a hovered thumbnail.
   static const playDisc = Color.fromRGBO(255, 255, 255, .92);
 

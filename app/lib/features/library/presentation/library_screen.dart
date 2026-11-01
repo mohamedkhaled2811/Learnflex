@@ -1,4 +1,5 @@
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/design/color_manager.dart';
@@ -10,6 +11,7 @@ import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/routing/routes.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/strings/languages_manager.dart';
+import 'package:learnflex/features/library/domain/entities/video_folder.dart';
 import 'package:learnflex/features/library/presentation/cubit/library_cubit.dart';
 import 'package:learnflex/features/library/presentation/cubit/library_state.dart';
 import 'package:learnflex/features/library/presentation/widgets/library_header.dart';
@@ -34,6 +36,15 @@ class LibraryScreen extends StatefulWidget {
 class _LibraryScreenState extends State<LibraryScreen> {
   LibraryCubit get cubit => context.read<LibraryCubit>();
 
+  final scroll = ScrollController();
+
+  /// Marks the videos section, to bring it into view in a folder just opened.
+  final section = GlobalKey();
+
+  /// Where the page was scrolled in each folder left by opening another, from
+  /// the root down.
+  final offsets = <double>[];
+
   @override
   void initState() {
     super.initState();
@@ -42,6 +53,45 @@ class _LibraryScreenState extends State<LibraryScreen> {
     if (video != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => play(video));
     }
+  }
+
+  @override
+  void dispose() {
+    scroll.dispose();
+    super.dispose();
+  }
+
+  /// Browses [folder], with its grid in view.
+  void browse(VideoFolder folder) {
+    offsets.add(scroll.hasClients ? scroll.offset : 0);
+    cubit.open(folder);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final at = section.currentContext;
+      if (at == null || !at.mounted) return;
+      Scrollable.ensureVisible(
+        at,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      );
+    });
+  }
+
+  /// Goes back up to the folder [depth] levels below the root, scrolled to
+  /// where it was left.
+  void up(int depth) {
+    final offset = depth < offsets.length ? offsets[depth] : null;
+    if (depth < offsets.length) offsets.length = depth;
+    cubit.closeTo(depth);
+    if (offset == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!scroll.hasClients) return;
+      scroll.jumpTo(offset.clamp(0, scroll.position.maxScrollExtent));
+    });
+  }
+
+  /// The mouse's back button goes up one folder.
+  void onPointerDown(PointerDownEvent event) {
+    final depth = cubit.state.opened.length;
+    if (event.buttons & kBackMouseButton != 0 && depth > 0) up(depth - 1);
   }
 
   /// Opens [path] in the player and, back from it, shows the progress made.
@@ -88,78 +138,83 @@ class _LibraryScreenState extends State<LibraryScreen> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      BlocConsumer<LibraryCubit, LibraryState>(
-        listenWhen: (a, b) => b.error != null && a.error != b.error,
-        listener: (context, state) => ScaffoldMessenger.of(context)
-            .showSnackBar(
-              SnackBar(
-                content: Text(context.l10n.couldntReadLibrary(state.error!)),
-              ),
-            ),
-        builder: (context, state) {
-          final width = MediaQuery.sizeOf(context).width;
-          final gutter = (width * .04).clamp(
-            LibrarySize.gutterMin,
-            LibrarySize.gutterMax,
-          );
-          final library = state.library;
-          final header = LibraryHeader(
-            gutter: gutter,
-            searchable: library != null && library.folders.isNotEmpty,
-            onVocabulary: vocabulary,
-            onReview: review,
-            onRefresh: cubit.refresh,
-            onProfile: switchProfile,
-          );
-          final empty = library == null || library.folders.isEmpty;
-          return Scaffold(
-            backgroundColor: ColorManager.libraryBase,
-            body: empty
-                ? HeroBackdrop(
-                    child: Column(
-                      children: [
-                        header,
-                        Expanded(
-                          child: Center(
-                            child: state.loading
-                                ? const CircularProgressIndicator()
-                                : _ChooseFolder(onChoose: addFolder),
-                          ),
-                        ),
-                      ],
-                    ),
-                  )
-                : SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            minHeight: LibrarySize.heroMinHeight,
-                          ),
-                          child: HeroBackdrop(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [header, _hero(context, state, gutter)],
-                            ),
-                          ),
-                        ),
-                        Transform.translate(
-                          offset: const Offset(0, -AppScale.s24),
-                          child: VideosSection(
-                            state: state,
-                            gutter: gutter,
-                            onAddFolder: addFolder,
-                            onOpen: (v) => play(v.path),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-          );
-        },
+  Widget build(
+    BuildContext context,
+  ) => BlocConsumer<LibraryCubit, LibraryState>(
+    listenWhen: (a, b) => b.error != null && a.error != b.error,
+    listener: (context, state) => ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.l10n.couldntReadLibrary(state.error!))),
+    ),
+    builder: (context, state) {
+      final width = MediaQuery.sizeOf(context).width;
+      final gutter = (width * .04).clamp(
+        LibrarySize.gutterMin,
+        LibrarySize.gutterMax,
       );
+      final library = state.library;
+      final header = LibraryHeader(
+        gutter: gutter,
+        searchable: library != null && library.folders.isNotEmpty,
+        onVocabulary: vocabulary,
+        onReview: review,
+        onRefresh: cubit.refresh,
+        onProfile: switchProfile,
+      );
+      final empty = library == null || library.folders.isEmpty;
+      return Scaffold(
+        backgroundColor: ColorManager.libraryBase,
+        body: empty
+            ? HeroBackdrop(
+                child: Column(
+                  children: [
+                    header,
+                    Expanded(
+                      child: Center(
+                        child: state.loading
+                            ? const CircularProgressIndicator()
+                            : _ChooseFolder(onChoose: addFolder),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            : Listener(
+                onPointerDown: onPointerDown,
+                child: SingleChildScrollView(
+                  controller: scroll,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: LibrarySize.heroMinHeight,
+                        ),
+                        child: HeroBackdrop(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [header, _hero(context, state, gutter)],
+                          ),
+                        ),
+                      ),
+                      Transform.translate(
+                        offset: const Offset(0, -AppScale.s24),
+                        child: VideosSection(
+                          key: section,
+                          state: state,
+                          gutter: gutter,
+                          onAddFolder: addFolder,
+                          onOpen: (v) => play(v.path),
+                          onBrowse: browse,
+                          onUp: up,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+      );
+    },
+  );
 
   Widget _hero(BuildContext context, LibraryState state, double gutter) {
     final library = state.library!;

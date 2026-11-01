@@ -1,12 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/error/result.dart';
+import 'package:learnflex/features/library/domain/entities/video_folder.dart';
 import 'package:learnflex/features/library/domain/repositories/library_repository.dart';
 import 'package:learnflex/features/library/presentation/cubit/library_state.dart';
 import 'package:learnflex/features/settings/domain/usecases/add_media_folder.dart';
 
-/// The library: every video the added folders hold, adding another folder, and
-/// narrowing the grid.
+/// The library: every video the added folders hold, adding another folder,
+/// browsing its folders and narrowing the grid.
 class LibraryCubit extends Cubit<LibraryState> {
   LibraryCubit(this._library, this._addFolder) : super(const LibraryState());
 
@@ -61,4 +62,17 @@ class LibraryCubit extends Cubit<LibraryState> {
   void filterBy(LibraryFilter filter) => emit(state.copyWith(filter: filter));
 
   void search(String query) => emit(state.copyWith(query: query));
+
+  /// Browses [folder], one of the entries of the folder browsed now.
+  void open(VideoFolder folder) =>
+      emit(state.copyWith(trail: [..._shown, folder.path]));
+
+  /// Goes back up to the folder [depth] levels below the root; zero is the
+  /// root.
+  void closeTo(int depth) =>
+      emit(state.copyWith(trail: _shown.take(depth).toList()));
+
+  /// The trail down to the folder the grid shows; a folder a refresh took
+  /// away, and the ones under it, are dropped.
+  List<String> get _shown => [for (final f in state.opened) f.path];
 }
