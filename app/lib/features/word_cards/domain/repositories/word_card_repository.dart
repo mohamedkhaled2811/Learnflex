@@ -12,7 +12,10 @@ abstract interface class WordCardRepository {
   /// The card for [key], made now or read out of the cache. Asking the model
   /// takes a few seconds, and nothing here is cached in the sidecar for a
   /// single card, so the answer is kept here for the life of the file.
-  Future<Result<WordCard>> cardFor(WordCardKey key);
+  ///
+  /// [rejected] is a translation the learner did not understand: the model is
+  /// asked again, past the cache, for a clearer one, which then replaces it.
+  Future<Result<WordCard>> cardFor(WordCardKey key, {String? rejected});
 
   /// Keeps [card] as the one for [key], so the next ask for that line and term
   /// answers it. This is how a card the learner has just saved comes back

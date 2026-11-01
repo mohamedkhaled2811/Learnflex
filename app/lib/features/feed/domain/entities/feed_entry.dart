@@ -25,6 +25,7 @@ final class CardEntry extends FeedEntry {
     this.card,
     this.error,
     this.saved = false,
+    this.rejected,
   });
 
   /// The line the word was heard in, which the card shows and replaying returns to.
@@ -46,10 +47,16 @@ final class CardEntry extends FeedEntry {
   /// mark every other copy of it.
   final bool saved;
 
+  /// The translation the learner did not understand, when they asked for a
+  /// clearer one. The card is being made again with it, and "Try again" asks
+  /// the same.
+  final String? rejected;
+
   CardEntry copyWith({
     Object? card = unset,
     Object? error = unset,
     Object? saved = unset,
+    Object? rejected = unset,
   }) => CardEntry(
     cue: cue,
     word: word,
@@ -57,10 +64,11 @@ final class CardEntry extends FeedEntry {
     card: identical(card, unset) ? this.card : card as WordCard?,
     error: identical(error, unset) ? this.error : error as String?,
     saved: identical(saved, unset) ? this.saved : saved as bool,
+    rejected: identical(rejected, unset) ? this.rejected : rejected as String?,
   );
 
   @override
-  List<Object?> get props => [cue, word, key, card, error, saved];
+  List<Object?> get props => [cue, word, key, card, error, saved, rejected];
 }
 
 /// A word heard again in a later line: a chip saying so, not the card again.

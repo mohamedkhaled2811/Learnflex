@@ -381,4 +381,34 @@ void main() {
 
     expect(player.plays, 1);
   });
+
+  testWidgets('an arrow seeks without moving the focus to a button', (
+    tester,
+  ) async {
+    late KeyboardShortcuts shortcuts;
+    shortcuts = await mounted(
+      tester,
+      body: Builder(
+        builder: (_) => FocusScope(
+          autofocus: true,
+          onKeyEvent: (node, e) => shortcuts.onFocusKey(node, e),
+          child: Row(
+            children: [
+              TextButton(onPressed: () {}, child: const Text('one')),
+              TextButton(onPressed: () {}, child: const Text('two')),
+            ],
+          ),
+        ),
+      ),
+    );
+    shortcuts.register();
+    addTearDown(shortcuts.unregister);
+    await tester.pump();
+    final before = FocusManager.instance.primaryFocus;
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+
+    expect(FocusManager.instance.primaryFocus, same(before));
+  });
 }

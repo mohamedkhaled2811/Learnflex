@@ -123,6 +123,29 @@ void main() {
     );
 
     test(
+      'asking again makes the card anew, telling the model what was not clear',
+      () async {
+        const clearer = WordCard(
+          term: 'Reckless',
+          lemma: 'reckless',
+          type: 'word',
+          translation: 'لا يبالي بالخطر',
+        );
+        when(() => cards.cardFor(any(), rejected: 'متهور'))
+            .thenAnswer((_) async => const Right(clearer));
+        cubit.postCard(cue(3), 'Reckless', sourceId: 5);
+        await pumpEventQueue();
+
+        cubit.askAgain(0);
+        expect(onlyCard().card, isNull);
+        await pumpEventQueue();
+
+        expect(onlyCard().card, clearer);
+        verify(() => cards.cardFor(key, rejected: 'متهور')).called(1);
+      },
+    );
+
+    test(
       'with no source loaded there is nothing to make a card from',
       () async {
         cubit.postCard(cue(3), 'reckless', sourceId: null);

@@ -1,6 +1,7 @@
 """Writes the text of word cards with the LLM: translation, meaning in context, explanation, example, IPA.
 
-The model gets card requests, {"id", "term", "line", "prev", "next"}, and answers one card per id.
+The model gets card requests, {"id", "term", "line", "prev", "next"} and, when the learner asked again,
+"rejected" (the translation they did not understand), and answers one card per id.
 """
 
 import json

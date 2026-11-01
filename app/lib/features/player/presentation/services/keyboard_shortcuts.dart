@@ -12,8 +12,11 @@ import 'package:learnflex/features/subtitles/presentation/cubit/subtitles_cubit.
 /// the screen's state.
 ///
 /// The handler goes to `HardwareKeyboard`, which runs it before the focus tree,
-/// so a focused button cannot swallow Space. It has to be taken off again when
-/// the screen goes, which is what [unregister] is for.
+/// so a focused button cannot swallow Space. The focus tree is still handed the
+/// same key afterwards, so [onFocusKey] sits on a `FocusScope` above the screen
+/// and stops the keys [onKey] ran: otherwise an arrow would also move the focus
+/// and Space would also press the focused button. The handler has to be taken
+/// off again when the screen goes, which is what [unregister] is for.
 ///
 /// One key, one call on the cubit that owns what it changes. Two keys are not
 /// that: the pre-watch quiz is read off the analysis the screen holds, and C
@@ -56,9 +59,23 @@ class KeyboardShortcuts {
 
   void unregister() => HardwareKeyboard.instance.removeHandler(onKey);
 
+  /// The last key [onKey] ran something for.
+  KeyEvent? _ran;
+
+  /// For the screen's `FocusScope`: the key [onKey] already ran is handled, so
+  /// the focused widget does not act on it too; any other key goes on.
+  KeyEventResult onFocusKey(FocusNode _, KeyEvent e) =>
+      identical(e, _ran) ? KeyEventResult.handled : KeyEventResult.ignored;
+
   /// Answers whether the key ran something, so the focus tree does not also act
   /// on it.
   bool onKey(KeyEvent e) {
+    final ran = _run(e);
+    if (ran) _ran = e;
+    return ran;
+  }
+
+  bool _run(KeyEvent e) {
     if (e is KeyUpEvent || !(ModalRoute.of(context)?.isCurrent ?? true)) {
       return false;
     }

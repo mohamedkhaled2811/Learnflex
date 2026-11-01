@@ -61,6 +61,16 @@ def test_card_for_a_clicked_word_uses_its_line_and_neighbours(setup):
     }]
 
 
+def test_asking_again_sends_the_translation_the_learner_did_not_understand(setup):
+    client, source_id, sent, use_model = setup
+    use_model({"items": [card("c1")]})
+    r = client.post("/cards/single",
+                    json={"source_id": source_id, "cue_index": 1, "term": "pulled", "rejected": "سحبت"})
+    assert r.status_code == 200
+    assert json.loads(sent[0]["messages"][1]["content"])[0]["rejected"] == "سحبت"
+    assert "rejected" in sent[0]["messages"][0]["content"]
+
+
 def test_a_clicked_word_card_says_whether_it_is_saved(setup):
     client, source_id, sent, use_model = setup
     use_model({"items": [card("c1")]}, {"items": [card("c1")]})

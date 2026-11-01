@@ -113,6 +113,7 @@
   "makingCard": "Making a card for “{word}”…",
   "@makingCard": {"placeholders": {"word": {"type": "Object"}}},
   "askMore": "Ask more",
+  "clearerTranslation": "Clearer translation",
   "beforeYouWatch": "Before you watch",
   "findingWords": "Finding words you may not know… {percent}% · {cards}",
   "@findingWords": {"placeholders": {"percent": {"type": "Object"}, "cards": {"type": "Object"}}},

@@ -23,6 +23,7 @@ abstract final class AppRadii {
 
   // Small boxes
   static const note = AppScale.s10;
+  static const pick = AppScale.s6;
   static const level = AppScale.s6;
   static const checkbox = AppScale.s5;
 

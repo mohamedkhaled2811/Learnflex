@@ -1,9 +1,9 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/design/blur_manager.dart';
+import 'package:learnflex/core/design/borders_manager.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
@@ -41,7 +41,8 @@ class SubtitleOverlay extends StatelessWidget {
   final Set<WordRef> selected;
   final void Function(Cue cue, String word, int line, int token) onWord;
 
-  /// A drag across neighbouring words of one line: the phrase as it is written.
+  /// A drag across neighbouring words of one cue, over its line breaks too: the
+  /// phrase as it is written, a line break read as a space.
   final void Function(Cue cue, String phrase) onPhrase;
 
   /// A drag has reached past the word it started on: a phrase is being picked.
@@ -112,9 +113,9 @@ class _SubtitleLayerState extends State<_SubtitleLayer> {
   List<Cue> shownNative = [];
   bool hover = false;
 
-  /// The word a press started on and the word the pointer is over now, both in
-  /// one line of one cue; null while no button is down.
-  ({Cue cue, int line, int from, int to})? drag;
+  /// The word a press started on and the word the pointer is over now, each as
+  /// (line, token) in one cue; null while no button is down.
+  ({Cue cue, _Spot from, _Spot to})? drag;
 
   @override
   void initState() {
@@ -153,36 +154,130 @@ class _SubtitleLayerState extends State<_SubtitleLayer> {
     }
   }
 
-  bool _dragged(Cue cue, int line, int token) => switch (drag) {
-    final d? when identical(d.cue, cue) && d.line == line =>
-      token >= min(d.from, d.to) && token <= max(d.from, d.to),
-    _ => false,
-  };
+  /// The drag's two ends, earlier first.
+  static (_Spot, _Spot) _ends(_Spot a, _Spot b) =>
+      _before(b, a) ? (b, a) : (a, b);
+
+  static bool _before(_Spot a, _Spot b) =>
+      a.line < b.line || (a.line == b.line && a.token < b.token);
+
+  bool _dragged(Cue cue, int line, int token) {
+    final d = drag;
+    if (d == null || !identical(d.cue, cue)) return false;
+    final (lo, hi) = _ends(d.from, d.to);
+    final at = (line: line, token: token);
+    return !_before(at, lo) && !_before(hi, at);
+  }
 
   void _reach(Cue cue, int line, int token) {
     final d = drag;
-    if (d == null || !identical(d.cue, cue) || d.line != line) return;
-    if (d.from == d.to && token != d.from) widget.onSelecting();
-    setState(() => drag = (cue: cue, line: line, from: d.from, to: token));
+    if (d == null || !identical(d.cue, cue)) return;
+    final to = (line: line, token: token);
+    if (d.from == d.to && to != d.from) widget.onSelecting();
+    setState(() => drag = (cue: cue, from: d.from, to: to));
   }
 
   /// Letting go on the word the press started on is a click; anywhere else,
-  /// the words between become one phrase.
+  /// the words between become one phrase, each line break read as a space.
   void _release() {
     final d = drag;
     if (d == null) return;
     setState(() => drag = null);
-    final tokens = tokenize(d.cue.text.split('\n')[d.line]);
-    final (lo, hi) = d.from <= d.to ? (d.from, d.to) : (d.to, d.from);
+    final lines = d.cue.text.split('\n').map(tokenize).toList();
+    final (lo, hi) = _ends(d.from, d.to);
     if (lo == hi) {
-      widget.onWord(d.cue, tokens[lo].text, d.line, lo);
+      widget.onWord(d.cue, lines[lo.line][lo.token].text, lo.line, lo.token);
       return;
     }
     widget.onPhrase(
       d.cue,
-      tokens.sublist(lo, hi + 1).map((t) => t.text).join(),
+      [
+        for (var l = lo.line; l <= hi.line; l++)
+          lines[l]
+              .sublist(
+                l == lo.line ? lo.token : 0,
+                l == hi.line ? hi.token + 1 : lines[l].length,
+              )
+              .map((t) => t.text)
+              .join()
+              .trim(),
+      ].join(' '),
     );
   }
+
+  /// Line [l] of [cue], a word at a time. Picked words are outlined, and the
+  /// outlines of words picked side by side, with the gap between them, merge
+  /// into one box.
+  Widget _line(Cue cue, int l, String line) {
+    final tokens = tokenize(line);
+    final rtl = isRtlText(line);
+    bool picked(int i) =>
+        tokens[i].word &&
+        (widget.selected.contains(WordRef(cue.index, l, i)) ||
+            _dragged(cue, l, i));
+    bool outlined(int i) =>
+        i >= 0 &&
+        i < tokens.length &&
+        (picked(i) ||
+            (!tokens[i].word &&
+                i > 0 &&
+                i < tokens.length - 1 &&
+                picked(i - 1) &&
+                picked(i + 1)));
+    return Wrap(
+      alignment: WrapAlignment.center,
+      // Words are separate widgets, so an Arabic line must be laid out right to left here.
+      textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+      children: [
+        for (final (i, t) in tokens.indexed)
+          DecoratedBox(
+            decoration: outlined(i)
+                ? _outline(
+                    openLeft: outlined(rtl ? i + 1 : i - 1),
+                    openRight: outlined(rtl ? i - 1 : i + 1),
+                  )
+                : const BoxDecoration(),
+            child: Padding(
+              padding: t.word ? _wordInset : _gapInset,
+              child: t.word
+                  ? SubtitleWord(
+                      text: t.text,
+                      style: _main,
+                      onPress: () => setState(
+                        () => drag = (
+                          cue: cue,
+                          from: (line: l, token: i),
+                          to: (line: l, token: i),
+                        ),
+                      ),
+                      onReach: () => _reach(cue, l, i),
+                    )
+                  : Text(t.text, style: _main),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// The outline of a picked token, square where it is left open.
+  static BoxDecoration _outline({
+    required bool openLeft,
+    required bool openRight,
+  }) {
+    const corner = Radius.circular(AppRadii.pick);
+    return BoxDecoration(
+      border: AppBorders.picked(openLeft: openLeft, openRight: openRight),
+      borderRadius: BorderRadius.horizontal(
+        left: openLeft ? Radius.zero : corner,
+        right: openRight ? Radius.zero : corner,
+      ),
+    );
+  }
+
+  /// Room for the outline, kept around every token whether picked or not, so
+  /// picking a word does not move the line.
+  static const _wordInset = EdgeInsets.all(AppScale.s4);
+  static const _gapInset = EdgeInsets.symmetric(vertical: AppScale.s4);
 
   @override
   Widget build(BuildContext context) {
@@ -192,31 +287,7 @@ class _SubtitleLayerState extends State<_SubtitleLayer> {
       children: [
         for (final cue in shown)
           for (final (l, line) in cue.text.split('\n').indexed)
-            Wrap(
-              alignment: WrapAlignment.center,
-              // Words are separate widgets, so an Arabic line must be laid out right to left here.
-              textDirection: isRtlText(line)
-                  ? TextDirection.rtl
-                  : TextDirection.ltr,
-              children: [
-                for (final (i, t) in tokenize(line).indexed)
-                  t.word
-                      ? SubtitleWord(
-                          text: t.text,
-                          style: _main,
-                          selected:
-                              widget.selected.contains(
-                                WordRef(cue.index, l, i),
-                              ) ||
-                              _dragged(cue, l, i),
-                          onPress: () => setState(
-                            () => drag = (cue: cue, line: l, from: i, to: i),
-                          ),
-                          onReach: () => _reach(cue, l, i),
-                        )
-                      : Text(t.text, style: _main),
-              ],
-            ),
+            _line(cue, l, line),
         for (final cue in shownNative)
           Text(
             cue.text,
@@ -256,6 +327,9 @@ class _SubtitleLayerState extends State<_SubtitleLayer> {
     );
   }
 }
+
+/// A word's place in a cue: its line, and its token in that line.
+typedef _Spot = ({int line, int token});
 
 final _main = AppTextStyles.onPicture(
   size: AppFontSize.s30,

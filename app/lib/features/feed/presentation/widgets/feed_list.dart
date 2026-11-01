@@ -17,6 +17,7 @@ class FeedActions {
     required this.onReplay,
     required this.onAskMore,
     required this.onRetry,
+    required this.onAskAgain,
     required this.onSave,
     required this.onKnown,
     this.nativeRtl = false,
@@ -30,6 +31,9 @@ class FeedActions {
   /// The card at a place in the feed could not be made; ask again.
   final void Function(int at) onRetry;
 
+  /// The card at a place in the feed was not understood; make a clearer one.
+  final void Function(int at) onAskAgain;
+
   final void Function(CardEntry entry) onSave;
   final void Function(String lemma) onKnown;
 
@@ -37,19 +41,14 @@ class FeedActions {
   final bool nativeRtl;
 }
 
-/// The panel's stream, oldest first. Empty until the learner clicks a word or
-/// asks something.
+/// The panel's stream, newest at the bottom. The list is anchored at its
+/// bottom, so it opens on the newest entry and stays there as entries arrive
+/// and grow. Empty until the learner clicks a word or asks something.
 class FeedList extends StatelessWidget {
-  const FeedList({
-    super.key,
-    required this.entries,
-    required this.actions,
-    this.controller,
-  });
+  const FeedList({super.key, required this.entries, required this.actions});
 
   final List<FeedEntry> entries;
   final FeedActions actions;
-  final ScrollController? controller;
 
   @override
   Widget build(BuildContext context) {
@@ -59,10 +58,11 @@ class FeedList extends StatelessWidget {
       );
     }
     return ListView(
-      controller: controller,
+      reverse: true,
       children: [
         for (final (at, entry) in entries.indexed)
           Padding(
+            key: ValueKey(at),
             padding: const EdgeInsets.only(bottom: AppScale.s12),
             child: switch (entry) {
               final CardEntry card => WordCardView(
@@ -75,6 +75,9 @@ class FeedList extends StatelessWidget {
                 onReplay: () => actions.onReplay(card.cue),
                 onRetry: () => actions.onRetry(at),
                 onAskMore: () => actions.onAskMore(card),
+                onAskAgain: card.card?.translation == null
+                    ? null
+                    : () => actions.onAskAgain(at),
                 onSave: card.card == null ? null : () => actions.onSave(card),
                 onKnown: card.card == null
                     ? null
@@ -87,7 +90,7 @@ class FeedList extends StatelessWidget {
               final ChatEntry chat => ChatBubble(entry: chat),
             },
           ),
-      ],
+      ].reversed.toList(),
     );
   }
 }

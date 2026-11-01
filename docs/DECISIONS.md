@@ -1037,3 +1037,13 @@ so a track it can serve no longer waits for ffmpeg at all.
   track 6 1719/1719 — the last matching the committed 148 s baseline's count too. `test_indexed_track.py`
   covers the tiny ffmpeg-built fixtures, the refused cases, a cue-less Matroska exercising the fallback,
   and that a load never calls ffmpeg for a track the index serves.
+
+## 2026-10-25 · A player key stops before the focus tree
+
+- **The focus tree is handed every key too.** Flutter passes a key to every `HardwareKeyboard` handler and then to the
+focus tree, whatever the handlers answered, so the entry of 2026-10-08 was wrong about it: after an arrow seeked, the
+app's default shortcuts moved the focus to the nearest button, and Space could press the focused one as well as play.
+- **`KeyboardShortcuts.onFocusKey` on a `FocusScope` around the player screen.** The handler keeps the last key it ran,
+and the scope answers `handled` for that same event, so the focused widget never sees it; every other key — Tab, Enter
+— still reaches it. The scope takes the focus when the screen opens, and a field that lets the focus go hands it back to
+the scope, so the focus never sits above it on the route.

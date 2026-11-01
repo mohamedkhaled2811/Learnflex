@@ -31,12 +31,12 @@ void main() {
   late List<String> words, phrases;
   late int selecting;
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(WidgetTester tester, [Cue cue = line]) async {
     words = [];
     phrases = [];
     selecting = 0;
     final subtitles = FakeSubtitlesCubit();
-    when(() => subtitles.state).thenReturn(const SubtitlesState(cues: [line]));
+    when(() => subtitles.state).thenReturn(SubtitlesState(cues: [cue]));
     final profiles = FakeProfilesCubit();
     when(() => profiles.state).thenReturn(
       const ProfilesState(
@@ -98,6 +98,64 @@ void main() {
     expect(phrases, ['take a rain check']);
     expect(words, isEmpty);
     expect(selecting, 1);
+  });
+
+  testWidgets('words dragged over are outlined as one box', (tester) async {
+    await pump(tester);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+
+    await mouse.down(tester.getCenter(find.text('take')));
+    await mouse.moveTo(tester.getCenter(find.text('rain')));
+    await tester.pump();
+
+    Border? border(String word) =>
+        (tester
+                        .widget<DecoratedBox>(
+                          find
+                              .ancestor(
+                                of: find.text(word),
+                                matching: find.byType(DecoratedBox),
+                              )
+                              .first,
+                        )
+                        .decoration
+                    as BoxDecoration)
+                .border
+            as Border?;
+
+    expect(border('take')!.left, isNot(BorderSide.none));
+    expect(border('take')!.right, BorderSide.none);
+    expect(border('a')!.left, BorderSide.none);
+    expect(border('a')!.right, BorderSide.none);
+    expect(border('rain')!.left, BorderSide.none);
+    expect(border('rain')!.right, isNot(BorderSide.none));
+    expect(border('check'), isNull);
+    await mouse.up();
+  });
+
+  testWidgets('a drag carries over a line break, read as a space', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      const Cue(
+        0,
+        Duration.zero,
+        Duration(seconds: 5),
+        "I'll take a rain\ncheck on that.",
+      ),
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+
+    await mouse.down(tester.getCenter(find.text('check')));
+    await mouse.moveTo(tester.getCenter(find.text('a')));
+    await mouse.moveTo(tester.getCenter(find.text('rain')));
+    await mouse.up();
+
+    expect(phrases, ['rain check']);
+    expect(words, isEmpty);
   });
 
   testWidgets('dragging back to the start is still a click', (tester) async {
