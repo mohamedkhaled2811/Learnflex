@@ -112,19 +112,3 @@ final class ChatEntry extends FeedEntry {
   @override
   List<Object?> get props => [message, askingAbout, streaming, error];
 }
-
-/// Which half of the feed the panel is showing.
-enum FeedTab {
-  /// Everything, cards and conversation together: what the feed is.
-  feed,
-  cards,
-  chat;
-
-  /// Whether [entry] belongs on this tab. The feed takes everything and the
-  /// other two take their own half of it.
-  bool takes(FeedEntry entry) => switch (this) {
-    FeedTab.feed => true,
-    FeedTab.cards => entry is! ChatEntry,
-    FeedTab.chat => entry is ChatEntry,
-  };
-}

@@ -51,8 +51,6 @@ class FeedCubit extends Cubit<FeedState> {
 
   void togglePanel() => emit(state.copyWith(panelOpen: !state.panelOpen));
 
-  void selectTab(FeedTab tab) => emit(state.copyWith(tab: tab));
-
   /// Opens the panel and puts the caret in the ask box, leaving what the next
   /// question is about as it is.
   void focusAskBox() => emit(

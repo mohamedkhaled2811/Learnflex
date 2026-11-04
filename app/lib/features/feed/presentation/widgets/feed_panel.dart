@@ -1,24 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:learnflex/core/design/color_manager.dart';
+import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/icons_manager.dart';
+import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/features/chat/presentation/cubit/chat_cubit.dart';
 import 'package:learnflex/features/chat/presentation/cubit/chat_state.dart';
-import 'package:learnflex/features/feed/domain/entities/feed_entry.dart';
 import 'package:learnflex/features/feed/presentation/cubit/feed_cubit.dart';
 import 'package:learnflex/features/feed/presentation/cubit/feed_state.dart';
 import 'package:learnflex/features/feed/presentation/widgets/ask_box.dart';
 import 'package:learnflex/features/feed/presentation/widgets/feed_list.dart';
 
-/// The side panel: the stream, the three tabs it is read through, and the box
-/// the learner asks in.
+/// The side panel: the stream, and the box the learner asks in.
 ///
 /// It is where the feed and the answer meet. The answer is written by
 /// [ChatCubit] and belongs in the feed, which is the learner's one stream; this
 /// panel copies each piece of it into the entry waiting for it, so neither cubit
 /// has to know the other exists.
+///
+/// Shut, it is the bar that opens it: its title and its toggle, in the same
+/// corner the open panel keeps them in.
 class FeedPanel extends StatefulWidget {
   const FeedPanel({super.key, required this.actions, required this.onAsk});
 
@@ -89,48 +93,50 @@ class _FeedPanelState extends State<FeedPanel> {
         builder: (context, feed) {
           _focusAskBox(feed);
           final panel = context.read<FeedCubit>();
+          final open = feed.panelOpen;
+          final header = Row(
+            mainAxisSize: open ? MainAxisSize.max : MainAxisSize.min,
+            children: [
+              Text(
+                context.l10n.panelFeed,
+                style: AppTextStyles.semiBold(
+                  size: AppFontSize.s16,
+                  color: ColorManager.muted,
+                ),
+              ),
+              if (open) const Spacer() else const SizedBox(width: AppScale.s14),
+              CtlButton(
+                label: open ? context.l10n.hidePanel : context.l10n.showPanel,
+                onPressed: panel.togglePanel,
+                child: Icon(open ? AppIcons.forward : AppIcons.back),
+              ),
+            ],
+          );
           return GlassPanel(
             padding: const EdgeInsets.all(AppScale.s16),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    PillTabs(
-                      labels: [
-                        context.l10n.panelFeed,
-                        context.l10n.panelCards,
-                        context.l10n.panelChat,
-                      ],
-                      selected: feed.tab.index,
-                      onChanged: (i) => panel.selectTab(FeedTab.values[i]),
-                    ),
-                    const Spacer(),
-                    CtlButton(
-                      label: context.l10n.hidePanel,
-                      onPressed: panel.togglePanel,
-                      child: const Icon(AppIcons.forward),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppScale.s14),
-                Expanded(
-                  child: FeedList(
-                    entries: feed.entries,
-                    tab: feed.tab,
-                    actions: widget.actions,
-                  ),
-                ),
-                const SizedBox(height: AppScale.s14),
-                AskBox(
-                  controller: _ask,
-                  focusNode: _askFocus,
-                  about: feed.about,
-                  busy: chat.isAsking,
-                  onSend: _send,
-                  onClearAbout: panel.clearAbout,
-                ),
-              ],
-            ),
+            child: open
+                ? Column(
+                    children: [
+                      header,
+                      const SizedBox(height: AppScale.s14),
+                      Expanded(
+                        child: FeedList(
+                          entries: feed.entries,
+                          actions: widget.actions,
+                        ),
+                      ),
+                      const SizedBox(height: AppScale.s14),
+                      AskBox(
+                        controller: _ask,
+                        focusNode: _askFocus,
+                        about: feed.about,
+                        busy: chat.isAsking,
+                        onSend: _send,
+                        onClearAbout: panel.clearAbout,
+                      ),
+                    ],
+                  )
+                : header,
           );
         },
       ),

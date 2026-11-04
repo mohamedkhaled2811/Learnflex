@@ -1,12 +1,13 @@
-"""The library: the videos in a folder, how far the learner is in each, and the folders around it."""
+"""The library: every video under the folders the learner added, how far they are in each, and the video to resume."""
 
+import os
 import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from controllers.errors import NotFound
+from controllers.errors import Invalid
 from controllers.profile_controller import ProfileController
 from controllers.settings_controller import SettingsController
 from repositories import DeckRepository, MediaRepository, VocabularyRepository, WordStatusRepository
@@ -24,21 +25,24 @@ def natural_key(name: str) -> list:
 
 
 def videos_in(folder: Path) -> list[Path]:
-    try:
-        return sorted((f for f in folder.iterdir() if f.suffix.lower() in VIDEO_EXTS and f.is_file()),
-                      key=lambda f: natural_key(f.name))
-    except OSError:  # unreadable folder: shown as empty
-        return []
+    """Every video under `folder`, its subfolders included, skipping hidden names.
+
+    Ordered by relative path with numbers read as numbers, so a show's seasons and episodes come out in the
+    order they are watched. A folder that can't be read answers empty instead of raising.
+    """
+    found = []
+    for root, dirs, files in os.walk(folder):
+        dirs[:] = [d for d in dirs if not d.startswith(".")]
+        found.extend(Path(root) / name for name in files
+                     if not name.startswith(".") and Path(name).suffix.lower() in VIDEO_EXTS)
+    return sorted(found, key=lambda f: natural_key(_relative(f, folder)))
 
 
-def folders_in(folder: Path) -> list[dict]:
-    """The folders inside `folder` that hold videos, with how many."""
+def _relative(file: Path, folder: Path) -> str:
     try:
-        dirs = sorted((d for d in folder.iterdir() if d.is_dir() and not d.name.startswith(".")),
-                      key=lambda d: natural_key(d.name))
-    except OSError:
-        return []
-    return [{"path": str(d), "name": d.name, "count": n} for d in dirs if (n := len(videos_in(d)))]
+        return str(file.relative_to(folder))
+    except ValueError:  # a link to somewhere else: sorted by its own path
+        return str(file)
 
 
 class LibraryController:
@@ -46,23 +50,25 @@ class LibraryController:
         self.sessions = sessions
         self.settings = settings
         self.profiles = profiles
+        # ffprobe's answer per file, with the file's stamp: a library is read on every launch, and a file that
+        # hasn't changed since only needs its answer read back.
+        self._probed: dict[str, tuple[tuple[int, int], dict]] = {}
 
-    def folder(self, path: str | None) -> dict:
-        """The folder at `path`, or the one shown last; showing one remembers it. {"path": None} when no folder
-        was ever shown or the last one is gone."""
-        if path is None:
-            path = self.settings.load()["last_folder"]
-            if path is None or not Path(path).is_dir():
-                return {"path": None}
-        folder = Path(path)
-        if not folder.is_dir():
-            raise NotFound(f"No such folder: {path}")
-        self.settings.update({"last_folder": str(folder)})
+    def library(self) -> dict:
+        """Every video under the added folders, the folders themselves, and the video to resume.
 
-        files = videos_in(folder)
-        # ponytail: one ffprobe per file on every visit; cache by path and mtime if big folders feel slow.
-        with ThreadPoolExecutor(8) as pool:
-            probes = list(pool.map(probe, files))
+        The folders are rescanned on every call, so files added while the app was closed are here."""
+        roots = [Path(path) for path in self.settings.load()["media_folders"]]
+        found: dict[str, Path] = {}
+        folders = []
+        for root in roots:
+            files = videos_in(root)
+            folders.append({"path": str(root), "name": root.name or str(root), "count": len(files)})
+            # One root inside another would otherwise list the same file twice.
+            found.update({str(file): file for file in files})
+        files = list(found.values())
+
+        probes = self._probe_all(files)
         profile_id, learner = self.profiles.active_learner()
         with self.sessions.begin() as s:
             rows = MediaRepository(s).by_paths([str(f) for f in files])
@@ -76,17 +82,42 @@ class LibraryController:
             resume = None if last is None else {
                 "path": last.path, "upcoming": self._upcoming(decks, last, profile_id, learner.target_lang)}
 
-        parent = folder.parent if folder.parent != folder else None
-        return {
-            "path": str(folder),
-            "name": folder.name or str(folder),
-            "parent": None if parent is None else {"path": str(parent), "name": parent.name or str(parent)},
-            # The folder and its neighbours, to switch season; then the folders inside it.
-            "siblings": folders_in(parent) if parent else [],
-            "children": folders_in(folder),
-            "videos": videos,
-            "resume": resume,
-        }
+        return {"folders": folders, "videos": videos, "resume": resume}
+
+    def add_folder(self, path: str) -> dict:
+        """Adds `path` to the folders the library reads, and answers the library it makes."""
+        folder = Path(path).expanduser()
+        if not folder.is_dir():
+            raise Invalid(f"Not a folder: {path}")
+        added = self.settings.load()["media_folders"]
+        if str(folder) not in added:
+            self.settings.update({"media_folders": [*added, str(folder)]})
+        return self.library()
+
+    def remove_folder(self, path: str) -> dict:
+        """Stops reading `path`. The files are left where they are, and so is the learner's progress in them."""
+        target = str(Path(path).expanduser())
+        added = self.settings.load()["media_folders"]
+        self.settings.update({"media_folders": [p for p in added if p != target]})
+        return self.library()
+
+    def _probe_all(self, files: list[Path]) -> list[dict]:
+        with ThreadPoolExecutor(8) as pool:
+            return list(pool.map(self._probe, files))
+
+    def _probe(self, file: Path) -> dict:
+        try:
+            stamp = file.stat()
+            key = (stamp.st_mtime_ns, stamp.st_size)
+        except OSError:  # gone between the scan and the read
+            return {"error": "file not found"}
+        cached = self._probed.get(str(file))
+        if cached is not None and cached[0] == key:
+            return cached[1]
+        answer = probe(file)
+        if "error" not in answer:  # a timeout or a missing ffprobe is asked again on the next read
+            self._probed[str(file)] = (key, answer)
+        return answer
 
     @staticmethod
     def _video(decks: DeckRepository, file: Path, probed: dict, media, profile_id: int, known: set[str],

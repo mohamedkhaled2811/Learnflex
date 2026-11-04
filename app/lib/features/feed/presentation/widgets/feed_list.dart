@@ -41,20 +41,13 @@ class FeedActions {
   final bool nativeRtl;
 }
 
-/// The panel's stream, filtered by the tab, newest at the bottom. The list is
-/// anchored at its bottom, so it opens on the newest entry and stays there as
-/// entries arrive and grow. Empty until the learner clicks a word or asks
-/// something.
+/// The panel's stream, newest at the bottom. The list is anchored at its
+/// bottom, so it opens on the newest entry and stays there as entries arrive
+/// and grow. Empty until the learner clicks a word or asks something.
 class FeedList extends StatelessWidget {
-  const FeedList({
-    super.key,
-    required this.entries,
-    required this.tab,
-    required this.actions,
-  });
+  const FeedList({super.key, required this.entries, required this.actions});
 
   final List<FeedEntry> entries;
-  final FeedTab tab;
   final FeedActions actions;
 
   @override
@@ -68,36 +61,35 @@ class FeedList extends StatelessWidget {
       reverse: true,
       children: [
         for (final (at, entry) in entries.indexed)
-          if (tab.takes(entry))
-            Padding(
-              key: ValueKey(at),
-              padding: const EdgeInsets.only(bottom: AppScale.s12),
-              child: switch (entry) {
-                final CardEntry card => WordCardView(
-                  cue: card.cue,
-                  word: card.word,
-                  card: card.card,
-                  error: card.error,
-                  nativeRtl: actions.nativeRtl,
-                  saved: card.saved,
-                  onReplay: () => actions.onReplay(card.cue),
-                  onRetry: () => actions.onRetry(at),
-                  onAskMore: () => actions.onAskMore(card),
-                  onAskAgain: card.card?.translation == null
-                      ? null
-                      : () => actions.onAskAgain(at),
-                  onSave: card.card == null ? null : () => actions.onSave(card),
-                  onKnown: card.card == null
-                      ? null
-                      : () => actions.onKnown(card.card!.lemma),
-                ),
-                final SeenEntry seen => SeenChip(
-                  entry: seen,
-                  onReplay: () => actions.onReplay(seen.cue),
-                ),
-                final ChatEntry chat => ChatBubble(entry: chat),
-              },
-            ),
+          Padding(
+            key: ValueKey(at),
+            padding: const EdgeInsets.only(bottom: AppScale.s12),
+            child: switch (entry) {
+              final CardEntry card => WordCardView(
+                cue: card.cue,
+                word: card.word,
+                card: card.card,
+                error: card.error,
+                nativeRtl: actions.nativeRtl,
+                saved: card.saved,
+                onReplay: () => actions.onReplay(card.cue),
+                onRetry: () => actions.onRetry(at),
+                onAskMore: () => actions.onAskMore(card),
+                onAskAgain: card.card?.translation == null
+                    ? null
+                    : () => actions.onAskAgain(at),
+                onSave: card.card == null ? null : () => actions.onSave(card),
+                onKnown: card.card == null
+                    ? null
+                    : () => actions.onKnown(card.card!.lemma),
+              ),
+              final SeenEntry seen => SeenChip(
+                entry: seen,
+                onReplay: () => actions.onReplay(seen.cue),
+              ),
+              final ChatEntry chat => ChatBubble(entry: chat),
+            },
+          ),
       ].reversed.toList(),
     );
   }

@@ -12,20 +12,20 @@ import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/core/widgets/logo_mark.dart';
 import 'package:learnflex/features/library/presentation/cubit/library_cubit.dart';
-import 'package:learnflex/features/library/presentation/library_labels.dart';
 import 'package:learnflex/features/library/presentation/widgets/glass_segments.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
 import 'package:learnflex/features/profiles/presentation/widgets/profile_avatar.dart';
+import 'package:learnflex/features/settings/presentation/provider_settings_dialog.dart';
 
-/// The library's top bar: the app's name, where to go, and the folder's
-/// search, another folder, the provider and the learner.
+/// The library's top bar: the app's name, where to go, and the library's
+/// search, a reread of its folders, the settings and the learner.
 class LibraryHeader extends StatefulWidget {
   const LibraryHeader({
     super.key,
     required this.gutter,
     required this.onVocabulary,
     required this.onReview,
-    required this.onOpenFolder,
+    required this.onRefresh,
     required this.onProfile,
     this.searchable = true,
   });
@@ -33,10 +33,13 @@ class LibraryHeader extends StatefulWidget {
   final double gutter;
   final VoidCallback onVocabulary;
   final VoidCallback onReview;
-  final VoidCallback onOpenFolder;
+
+  /// Reads the library's folders again, for the files added since.
+  final VoidCallback onRefresh;
+
   final VoidCallback onProfile;
 
-  /// Whether there is a folder to search.
+  /// Whether there is a library to search.
   final bool searchable;
 
   @override
@@ -59,10 +62,17 @@ class _LibraryHeaderState extends State<LibraryHeader> {
     setState(() => searching = false);
   }
 
+  /// The settings hold the media folders too, so the library is read again once
+  /// they have been closed.
+  Future<void> openSettings() async {
+    final library = context.read<LibraryCubit>();
+    await showProviderSettingsDialog(context);
+    library.refresh();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final provider = context.select((LibraryCubit c) => c.state.provider);
     final learner = context.watch<ProfilesCubit>().state.activeOrNull;
     final brand = Wordmark(
       markSize: LibrarySize.logo,
@@ -91,7 +101,7 @@ class _LibraryHeaderState extends State<LibraryHeader> {
               : GlassPanel(
                   radius: AppRadii.pill,
                   child: CtlButton(
-                    label: l10n.searchFolder,
+                    label: l10n.searchLibrary,
                     onPressed: () => setState(() => searching = true),
                     child: const Icon(
                       AppIcons.search,
@@ -99,46 +109,29 @@ class _LibraryHeaderState extends State<LibraryHeader> {
                     ),
                   ),
                 ),
-        GlassPanel(
-          radius: AppRadii.pill,
-          child: CtlButton(
-            label: l10n.openAnotherFolder,
-            onPressed: widget.onOpenFolder,
-            child: const Icon(AppIcons.folder, size: AppSize.controlIconSmall),
-          ),
-        ),
-        if (provider != null) ...[
+        if (widget.searchable)
           GlassPanel(
             radius: AppRadii.pill,
-            child: SizedBox(
-              height: AppSize.controlButton,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppScale.s16),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: AppScale.s8,
-                      height: AppScale.s8,
-                      decoration: const BoxDecoration(
-                        color: ColorManager.progress,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: AppScale.s8),
-                    Text(
-                      providerLabel(l10n, provider),
-                      style: AppTextStyles.sized(
-                        AppFontSize.s13,
-                        color: ColorManager.text,
-                      ),
-                    ),
-                  ],
-                ),
+            child: CtlButton(
+              label: l10n.refreshLibrary,
+              onPressed: widget.onRefresh,
+              child: const Icon(
+                AppIcons.refresh,
+                size: AppSize.controlIconSmall,
               ),
             ),
           ),
-        ],
+        GlassPanel(
+          radius: AppRadii.pill,
+          child: SizedBox(
+            height: AppSize.controlButton,
+            child: CtlButton(
+              label: l10n.settings,
+              onPressed: openSettings,
+              child: const Icon(AppIcons.tune, size: AppSize.controlIconSmall),
+            ),
+          ),
+        ),
         if (learner != null) ...[
           Tooltip(
             message: l10n.profileLabel(learner.name),

@@ -1,31 +1,24 @@
-import 'package:learnflex/features/library/domain/entities/library_folder.dart';
 import 'package:learnflex/features/library/domain/entities/library_video.dart';
+import 'package:learnflex/features/library/domain/entities/media_library.dart';
 import 'package:learnflex/features/library/domain/entities/resume_point.dart';
 
-/// `GET /library` as the sidecar answers it: one folder, the videos in it, the
-/// folders around it, and the video to resume.
+/// `GET /library` as the sidecar answers it: the folders read, the videos they
+/// hold, and the video to resume.
 ///
-/// It is all one tree, so it is all one file. Each DTO holds the wire's shape —
-/// milliseconds, a status as a word, counts that may be absent — and [toDomain]
-/// is the one place those become durations, enums and the entities the library
-/// screen draws. Nothing above this file knows that `position_ms` exists.
+/// Each DTO holds the wire's shape — milliseconds, a status as a word, counts
+/// that may be absent — and [toDomain] is the one place those become durations,
+/// enums and the entities the library screen draws. Nothing above this file
+/// knows that `position_ms` exists.
 ///
 /// One field is not on the wire at all: a video's still is a file on this
-/// machine, so [LibraryVideoDto.fromJson] takes a [thumbnailOf] lookup the way
-/// [LibraryVideo.fromJson] used to, rather than inventing a key for it.
-class LibraryFolderDto {
-  factory LibraryFolderDto.fromJson(
+/// machine, so [MediaLibraryDto.fromJson] takes a [thumbnailOf] lookup rather
+/// than inventing a key for it.
+class MediaLibraryDto {
+  factory MediaLibraryDto.fromJson(
     Map<String, dynamic> json, {
     String? Function(String path)? thumbnailOf,
-  }) => LibraryFolderDto(
-    path: json['path'] as String,
-    name: json['name'] as String,
-    parent: switch (json['parent']) {
-      final Map<String, dynamic> parent => FolderLinkDto.fromJson(parent),
-      _ => null,
-    },
-    siblings: _links(json['siblings']),
-    children: _links(json['children']),
+  }) => MediaLibraryDto(
+    folders: _folders(json['folders']),
     videos: [
       for (final video in json['videos'] as List)
         LibraryVideoDto.fromJson(
@@ -39,63 +32,53 @@ class LibraryFolderDto {
     },
   );
 
-  static List<FolderLinkDto> _links(Object? payload) => [
-    for (final link in payload as List)
-      FolderLinkDto.fromJson(link as Map<String, dynamic>),
+  static List<LibraryFolderDto> _folders(Object? payload) => [
+    for (final folder in payload as List)
+      LibraryFolderDto.fromJson(folder as Map<String, dynamic>),
   ];
 
-  const LibraryFolderDto({
-    required this.path,
-    required this.name,
-    this.parent,
-    this.siblings = const [],
-    this.children = const [],
+  const MediaLibraryDto({
+    this.folders = const [],
     this.videos = const [],
     this.resume,
   });
 
-  final String path;
-  final String name;
-
-  /// Null at the root of a drive.
-  final FolderLinkDto? parent;
-
-  final List<FolderLinkDto> siblings;
-  final List<FolderLinkDto> children;
+  final List<LibraryFolderDto> folders;
   final List<LibraryVideoDto> videos;
   final ResumePointDto? resume;
 
-  LibraryFolder toDomain() => LibraryFolder(
-    path: path,
-    name: name,
-    parent: parent?.toDomain(),
-    siblings: [for (final link in siblings) link.toDomain()],
-    children: [for (final link in children) link.toDomain()],
+  MediaLibrary toDomain() => MediaLibrary(
+    folders: [for (final folder in folders) folder.toDomain()],
     videos: [for (final video in videos) video.toDomain()],
     resume: resume?.toDomain(),
   );
 }
 
-/// Another folder the library can go to. The one above a folder carries no
-/// count — the sidecar only counts the siblings and the children — so a missing
-/// count is zero rather than an error.
-class FolderLinkDto {
-  const FolderLinkDto({required this.path, required this.name, this.count = 0});
+/// A folder the library reads. The sidecar counts its videos, subfolders
+/// included, so a missing count is zero rather than an error.
+class LibraryFolderDto {
+  const LibraryFolderDto({
+    required this.path,
+    required this.name,
+    this.count = 0,
+  });
 
-  factory FolderLinkDto.fromJson(Map<String, dynamic> json) => FolderLinkDto(
-    path: json['path'] as String,
-    name: json['name'] as String,
-    count: json['count'] as int? ?? 0,
-  );
+  factory LibraryFolderDto.fromJson(Map<String, dynamic> json) =>
+      LibraryFolderDto(
+        path: json['path'] as String,
+        name: json['name'] as String,
+        count: json['count'] as int? ?? 0,
+      );
 
   final String path;
   final String name;
   final int count;
 
-  FolderLink toDomain() => FolderLink(path: path, name: name, count: count);
+  LibraryFolder toDomain() =>
+      LibraryFolder(path: path, name: name, count: count);
 }
 
-/// One video in a folder, with what the learner has done with it.
+/// One video in the library, with what the learner has done with it.
 class LibraryVideoDto {
   const LibraryVideoDto({
     required this.path,
@@ -178,7 +161,7 @@ class LibraryVideoDto {
   );
 }
 
-/// The video opened last in a folder, and the words waiting after it.
+/// The video opened last in the library, and the words waiting after it.
 class ResumePointDto {
   const ResumePointDto({
     required this.path,

@@ -10,7 +10,6 @@ import 'package:learnflex/features/subtitles/domain/entities/word_ref.dart';
 class FeedState extends Equatable {
   const FeedState({
     this.entries = const [],
-    this.tab = FeedTab.feed,
     this.selected = const {},
     this.about,
     this.panelOpen = true,
@@ -20,8 +19,6 @@ class FeedState extends Equatable {
   /// The one chronological stream, oldest first. Only ever appended to, so an
   /// entry's place in the list is what addresses it while it is being made.
   final List<FeedEntry> entries;
-
-  final FeedTab tab;
 
   /// The words shift+clicked in the subtitles, by where each one sits.
   final Map<WordRef, ({Cue cue, String word})> selected;
@@ -46,14 +43,12 @@ class FeedState extends Equatable {
 
   FeedState copyWith({
     List<FeedEntry>? entries,
-    FeedTab? tab,
     Map<WordRef, ({Cue cue, String word})>? selected,
     Object? about = unset,
     bool? panelOpen,
     int? focusRequest,
   }) => FeedState(
     entries: entries ?? this.entries,
-    tab: tab ?? this.tab,
     selected: selected ?? this.selected,
     about: identical(about, unset) ? this.about : about as AskAbout?,
     panelOpen: panelOpen ?? this.panelOpen,
@@ -63,7 +58,6 @@ class FeedState extends Equatable {
   @override
   List<Object?> get props => [
     entries,
-    tab,
     selected,
     about,
     panelOpen,

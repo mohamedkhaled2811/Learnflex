@@ -5,6 +5,9 @@ from sqlalchemy.orm import Session
 
 from database.tables import Media
 
+# A whole library is more paths than one statement takes parameters.
+_PATHS_PER_QUERY = 500
+
 
 class MediaRepository:
     def __init__(self, session: Session):
@@ -28,4 +31,8 @@ class MediaRepository:
 
     def by_paths(self, paths: list[str]) -> dict[str, Media]:
         """The rows last opened from these paths, by path. A file never opened has none."""
-        return {m.path: m for m in self.session.scalars(select(Media).where(Media.path.in_(paths)))}
+        found = {}
+        for start in range(0, len(paths), _PATHS_PER_QUERY):
+            chunk = paths[start:start + _PATHS_PER_QUERY]
+            found.update({m.path: m for m in self.session.scalars(select(Media).where(Media.path.in_(chunk)))})
+        return found

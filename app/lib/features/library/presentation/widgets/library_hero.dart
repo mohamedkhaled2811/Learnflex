@@ -11,8 +11,8 @@ import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/format/clock.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/widgets/glass.dart';
-import 'package:learnflex/features/library/domain/entities/library_folder.dart';
 import 'package:learnflex/features/library/domain/entities/library_video.dart';
+import 'package:learnflex/features/library/domain/entities/media_library.dart';
 import 'package:learnflex/features/library/domain/entities/resume_point.dart';
 import 'package:learnflex/features/library/presentation/library_labels.dart';
 
@@ -45,38 +45,22 @@ class HeroBackdrop extends StatelessWidget {
   );
 }
 
-/// The folder's title and the video to go on with: where the learner stopped,
-/// or the next one they have not watched; beside it, the words coming up.
+/// The library's video to go on with: where the learner stopped, or the next
+/// one they have not watched; beside it, the words coming up.
 class LibraryHero extends StatelessWidget {
   const LibraryHero({
     super.key,
-    required this.folder,
+    required this.library,
     required this.gutter,
-    required this.onLibrary,
-    required this.onFolder,
     required this.onPlay,
-    this.video,
-    this.level,
     this.nativeRtl = false,
   });
 
-  final LibraryFolder folder;
+  final MediaLibrary library;
   final double gutter;
-
-  /// The video the hero offers; null in a folder without videos.
-  final LibraryVideo? video;
-
-  /// The learner's level, shown beside the video's numbers.
-  final String? level;
 
   /// Whether translations read right to left.
   final bool nativeRtl;
-
-  /// The breadcrumb's "Library": choose another folder.
-  final VoidCallback onLibrary;
-
-  /// A breadcrumb folder: go there.
-  final ValueChanged<String> onFolder;
 
   /// Plays [video]: `resume` true to go on, false to start over; `prewatch`
   /// false to go straight to playing.
@@ -84,8 +68,8 @@ class LibraryHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final resume = folder.resume;
-    final v = video;
+    final v = library.featured;
+    final resume = library.resume;
     final upcoming = resume != null && v?.path == resume.path ? resume : null;
     final aside = upcoming == null || upcoming.words.isEmpty
         ? null
@@ -95,12 +79,9 @@ class LibraryHero extends StatelessWidget {
             onPreview: () => onPlay(v!, resume: true),
           );
     final text = _HeroText(
-      folder: folder,
+      library: library,
       video: v,
       resuming: upcoming != null,
-      level: level,
-      onLibrary: onLibrary,
-      onFolder: onFolder,
       onPlay: onPlay,
     );
     return Center(
@@ -169,64 +150,22 @@ class LibraryHero extends StatelessWidget {
 
 class _HeroText extends StatelessWidget {
   const _HeroText({
-    required this.folder,
+    required this.library,
     required this.video,
     required this.resuming,
-    required this.level,
-    required this.onLibrary,
-    required this.onFolder,
     required this.onPlay,
   });
 
-  final LibraryFolder folder;
+  final MediaLibrary library;
   final LibraryVideo? video;
   final bool resuming;
-  final String? level;
-  final VoidCallback onLibrary;
-  final ValueChanged<String> onFolder;
   final void Function(LibraryVideo video, {bool? resume, bool prewatch}) onPlay;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final v = video;
-    final parent = folder.parent;
-    // A show's folder titles its seasons; a folder at the top titles itself.
-    final title = parent?.name ?? folder.name;
-    final width = MediaQuery.sizeOf(context).width;
-    final titleSize = (width * .06).clamp(AppFontSize.s44, AppFontSize.s72);
-    const chevron = Icon(
-      AppIcons.forward,
-      size: AppScale.s14,
-      color: ColorManager.muted,
-    );
-    final stats = <Widget>[
-      if (v?.knownPercent != null)
-        Text(
-          l10n.knownPercent(v!.knownPercent!),
-          style: AppTextStyles.semiBold(color: ColorManager.translation),
-        ),
-      if (v?.newWords != null) Text(l10n.newWordsCount(v!.newWords!)),
-      if (level != null)
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: AppScale.s6),
-          decoration: BoxDecoration(
-            border: AppBorders.level,
-            borderRadius: BorderRadius.circular(AppRadii.level),
-          ),
-          child: Text(
-            level!,
-            style: AppTextStyles.sized(
-              AppFontSize.s13,
-              color: ColorManager.text,
-            ),
-          ),
-        ),
-      if (v?.duration != null)
-        Text(l10n.minutesShort(wholeMinutes(v!.duration!))),
-      if (v != null && v.subtitles.isNotEmpty)
-        Text(l10n.subtitlesList(v.subtitles.join(' · '))),
-    ];
+    final folder = v == null ? null : library.folderOf(v.path);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -235,70 +174,41 @@ class _HeroText extends StatelessWidget {
           container: true,
           child: Wrap(
             spacing: AppScale.s8,
-            runSpacing: AppScale.s4,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              _Crumb(l10n.library, onTap: onLibrary),
-              if (parent != null) ...[
-                chevron,
-                _Crumb(parent.name, onTap: () => onFolder(parent.path)),
-              ],
-              chevron,
               Text(
-                folder.name,
+                l10n.library,
                 style: AppTextStyles.sized(
                   AppFontSize.s14,
-                  color: ColorManager.text,
+                  color: ColorManager.muted,
                 ),
               ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppScale.s16),
-        Semantics(
-          header: true,
-          child: Text(
-            title,
-            style:
-                AppTextStyles.bold(
-                  size: titleSize,
-                  color: ColorManager.white,
-                ).copyWith(
-                  height: AppLineHeight.single,
-                  letterSpacing: AppLetterSpacing.display * titleSize,
+              if (folder != null) ...[
+                const Icon(
+                  AppIcons.forward,
+                  size: AppScale.s14,
+                  color: ColorManager.muted,
                 ),
+                Text(
+                  folder.name,
+                  style: AppTextStyles.sized(
+                    AppFontSize.s14,
+                    color: ColorManager.text,
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
         if (v != null) ...[
           const SizedBox(height: AppScale.s16),
-          Wrap(
-            spacing: AppScale.s14,
-            runSpacing: AppScale.s10,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              if (v.status != VideoStatus.watched)
-                _Tag(resuming ? l10n.continueTag : l10n.upNext),
-              Text(
-                '${folder.name} · ${videoTitle(l10n, v)}',
-                style: AppTextStyles.semiBold(
-                  size: AppFontSize.s20,
-                  color: ColorManager.white,
-                ),
-              ),
-            ],
-          ),
-          if (stats.isNotEmpty) ...[
-            const SizedBox(height: AppScale.s16),
-            DefaultTextStyle.merge(
-              style: AppTextStyles.mutedAt(AppFontSize.s15),
-              child: Wrap(
-                spacing: AppScale.s16,
-                runSpacing: AppScale.s8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: stats,
-              ),
+          Text(
+            videoTitle(l10n, v),
+            style: AppTextStyles.semiBold(
+              size: AppFontSize.s20,
+              color: ColorManager.white,
             ),
-          ],
+          ),
           if (resuming && v.duration != null) ...[
             const SizedBox(height: AppScale.s16),
             ConstrainedBox(
@@ -327,93 +237,17 @@ class _HeroText extends StatelessWidget {
             ),
           ],
           const SizedBox(height: AppScale.s24),
-          Wrap(
-            spacing: AppScale.s12,
-            runSpacing: AppScale.s12,
-            children: [
-              BigButton(
-                label: resuming ? l10n.resume : l10n.play,
-                icon: AppIcons.play,
-                primary: true,
-                onPressed: () => onPlay(
-                  v,
-                  resume: resuming ? true : null,
-                  prewatch: !resuming,
-                ),
-              ),
-              if (resuming)
-                BigButton(
-                  label: l10n.startOver,
-                  icon: AppIcons.replay,
-                  onPressed: () => onPlay(v, resume: false, prewatch: false),
-                ),
-            ],
+          BigButton(
+            label: resuming ? l10n.resume : l10n.play,
+            icon: AppIcons.play,
+            primary: true,
+            onPressed: () =>
+                onPlay(v, resume: resuming ? true : null, prewatch: !resuming),
           ),
         ],
       ],
     );
   }
-}
-
-/// A breadcrumb that goes somewhere: muted, white under the pointer.
-class _Crumb extends StatefulWidget {
-  const _Crumb(this.label, {required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  State<_Crumb> createState() => _CrumbState();
-}
-
-class _CrumbState extends State<_Crumb> {
-  bool hover = false;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    link: true,
-    child: MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => hover = true),
-      onExit: (_) => setState(() => hover = false),
-      child: GestureDetector(
-        onTap: widget.onTap,
-        child: Text(
-          widget.label,
-          style: AppTextStyles.sized(
-            AppFontSize.s14,
-            color: hover ? ColorManager.white : ColorManager.muted,
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-/// "Continue" or "Up next", in the translation blue.
-class _Tag extends StatelessWidget {
-  const _Tag(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(
-      horizontal: AppScale.s10,
-      vertical: AppScale.s3,
-    ),
-    decoration: BoxDecoration(
-      color: ColorManager.translation,
-      borderRadius: BorderRadius.circular(AppRadii.pill),
-    ),
-    child: Text(
-      text,
-      style: AppTextStyles.semiBold(
-        size: AppFontSize.s12,
-        color: ColorManager.onWhite,
-      ),
-    ),
-  );
 }
 
 /// A 4 px progress rail.
@@ -441,7 +275,7 @@ class ProgressLine extends StatelessWidget {
   );
 }
 
-/// The 52 px pill buttons of the hero: white "Resume", glass "Start over".
+/// The hero's 52 px pill button: white for the one that starts or resumes.
 class BigButton extends StatelessWidget {
   const BigButton({
     super.key,

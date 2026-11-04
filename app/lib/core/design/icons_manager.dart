@@ -64,6 +64,12 @@ abstract final class AppIcons {
   static const folderOpen = Icons.folder_open_rounded;
   static const search = Icons.search_rounded;
 
+  /// Add something to a list: a folder of videos, a word.
+  static const add = Icons.add_rounded;
+
+  /// Read the library's folders again, for the files added since.
+  static const refresh = Icons.refresh_rounded;
+
   /// A video the learner has opened before.
   static const history = Icons.history_rounded;
 

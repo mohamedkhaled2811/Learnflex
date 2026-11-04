@@ -44,6 +44,9 @@ abstract final class AppSize {
   static const controlBarBottom = AppScale.s28;
   static const subtitleBottom = AppScale.s140;
   static const feedItemGap = AppScale.s12;
+
+  /// The clearance between the side panel and the control bar under it.
+  static const panelBarGap = AppScale.s12;
 }
 
 /// The library page.
@@ -74,6 +77,11 @@ abstract final class LibrarySize {
   static const bigButton = AppScale.s52;
   static const playDisc = AppScale.s56;
   static const tick = AppScale.s30;
+
+  /// How far each sheet stacked behind a folder's frame shows above it, and
+  /// how much narrower it is on each side.
+  static const folderSheetRise = AppScale.s6;
+  static const folderSheetInset = AppScale.s12;
 
   /// How far a hovered thumbnail rises.
   static const lift = AppScale.s4;

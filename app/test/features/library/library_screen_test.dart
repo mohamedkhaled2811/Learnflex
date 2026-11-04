@@ -7,6 +7,8 @@ import 'package:learnflex/features/library/presentation/cubit/library_cubit.dart
 import 'package:learnflex/features/library/presentation/library_screen.dart';
 import 'package:learnflex/features/profiles/data/profiles_api_repository.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
+import 'package:learnflex/features/settings/domain/repositories/media_folder_repository.dart';
+import 'package:learnflex/features/settings/domain/usecases/add_media_folder.dart';
 import 'package:learnflex/l10n/app_localizations.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -14,13 +16,15 @@ import '../../support/settings_wire.dart';
 
 class FakeSidecar extends Mock implements SidecarClient {}
 
+class FakeFolders extends Mock implements MediaFolderRepository {}
+
 Map<String, dynamic> video(
   int n, {
   String status = 'new',
   int position = 0,
   bool subs = true,
 }) => {
-  'path': '/v/Show/Season 1/S01E0$n.mkv',
+  'path': '/v/Show/S01E0$n.mkv',
   'file': 'S01E0$n.mkv',
   'title': 'S01E0$n',
   'episode': n,
@@ -34,15 +38,10 @@ Map<String, dynamic> video(
   'saved_words': 9,
 };
 
-final season = {
-  'path': '/v/Show/Season 1',
-  'name': 'Season 1',
-  'parent': {'path': '/v/Show', 'name': 'Show'},
-  'siblings': [
-    {'path': '/v/Show/Season 1', 'name': 'Season 1', 'count': 4},
-    {'path': '/v/Show/Season 2', 'name': 'Season 2', 'count': 6},
+final library = {
+  'folders': [
+    {'path': '/v/Show', 'name': 'Show', 'count': 4},
   ],
-  'children': <Object>[],
   'videos': [
     video(1, status: 'watched'),
     video(2, status: 'progress', position: 1834000),
@@ -50,7 +49,7 @@ final season = {
     video(4, subs: false),
   ],
   'resume': {
-    'path': '/v/Show/Season 1/S01E02.mkv',
+    'path': '/v/Show/S01E02.mkv',
     'upcoming': {
       'minutes': 6,
       'count': 3,
@@ -74,10 +73,12 @@ final season = {
 
 void main() {
   late FakeSidecar sidecar;
+  late FakeFolders folders;
   final paths = <String>[];
 
   setUp(() {
     sidecar = FakeSidecar();
+    folders = FakeFolders();
     paths.clear();
     when(() => sidecar.send(any(), any(), any())).thenAnswer((i) async {
       final path = i.positionalArguments[1] as String;
@@ -97,12 +98,19 @@ void main() {
         };
       }
       if (path == '/settings') return settingsWire();
-      if (path.startsWith('/library')) return season;
+      if (path == '/library') return library;
       return <String, dynamic>{};
     });
   });
 
-  Future<void> pump(WidgetTester tester, Size size) async {
+  Future<void> pump(
+    WidgetTester tester,
+    Size size, {
+    Map<String, dynamic>? wire,
+  }) async {
+    if (wire != null) {
+      when(() => sidecar.send('GET', '/library')).thenAnswer((_) async => wire);
+    }
     tester.view
       ..physicalSize = size
       ..devicePixelRatio = 1;
@@ -115,7 +123,10 @@ void main() {
                 ProfilesCubit(ProfilesApiRepository(sidecar))..load(),
           ),
           BlocProvider(
-            create: (_) => LibraryCubit(LibraryApiRepository(sidecar)),
+            create: (_) => LibraryCubit(
+              LibraryApiRepository(sidecar),
+              AddMediaFolder(folders),
+            ),
           ),
         ],
         child: MaterialApp(
@@ -129,31 +140,155 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the folder shown last opens with its video to resume', (
+  testWidgets('the library opens with every video and the one to resume', (
     tester,
   ) async {
     await pump(tester, const Size(1440, 1400));
-    expect(paths, contains('/library')); // no path: the folder shown last
-    expect(find.text('Show'), findsWidgets);
-    expect(find.text('Season 1 · Episode 2'), findsOneWidget);
+    expect(paths, contains('/library'));
+    expect(find.text('Show'), findsOneWidget); // the hero's breadcrumb
+    expect(find.text('Episode 2'), findsWidgets);
     expect(find.text('30:34 of 44:10 · 14 min left'), findsOneWidget);
     expect(find.text('Coming up when you resume'), findsWidgets);
     expect(find.text('scrape by'), findsOneWidget);
-    expect(find.text('Ollama · local'), findsOneWidget);
     expect(find.text('No subtitle file'), findsOneWidget);
     expect(find.text('9 words saved'), findsOneWidget);
     expect(find.text('Episodes'), findsOneWidget);
+    expect(find.text('4 videos · 1 folder'), findsOneWidget);
+  });
+
+  testWidgets('the grid narrows to the videos the filter names', (
+    tester,
+  ) async {
+    await pump(tester, const Size(1440, 1400));
 
     await tester.tap(find.text('Unwatched'));
     await tester.pumpAndSettle();
     expect(find.text('Episode 1'), findsNothing);
     expect(find.text('Episode 3'), findsOneWidget);
+  });
 
-    await tester.tap(find.text('Season 1').last);
+  testWidgets('the search finds a video by its name', (tester) async {
+    await pump(tester, const Size(1440, 1400));
+
+    await tester.tap(find.byTooltip('Search the library'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Season 2'));
+    await tester.enterText(find.byType(TextField), 'E03');
     await tester.pumpAndSettle();
-    expect(paths.last, '/library?path=%2Fv%2FShow%2FSeason+2');
+
+    expect(find.text('Episode 3'), findsOneWidget);
+    expect(find.text('Episode 1'), findsNothing);
+  });
+
+  testWidgets('the refresh reads the folders again', (tester) async {
+    await pump(tester, const Size(1440, 1400));
+    final reads = paths.where((p) => p == '/library').length;
+
+    await tester.tap(find.byTooltip('Refresh the library'));
+    await tester.pumpAndSettle();
+
+    expect(paths.where((p) => p == '/library').length, reads + 1);
+  });
+
+  testWidgets('no folders yet asks for the first one', (tester) async {
+    await pump(
+      tester,
+      const Size(1440, 1400),
+      wire: {'folders': <Object>[], 'videos': <Object>[], 'resume': null},
+    );
+
+    expect(find.text('Add a folder of videos'), findsOneWidget);
+    expect(find.text('Episodes'), findsNothing);
+  });
+
+  testWidgets('the settings stay reachable when the provider did not load', (
+    tester,
+  ) async {
+    when(() => sidecar.send('GET', '/settings'))
+        .thenThrow(Exception('sidecar down'));
+    await pump(tester, const Size(1440, 1400));
+
+    expect(find.byTooltip('Settings'), findsOneWidget);
+  });
+
+  group('folders', () {
+    Map<String, dynamic> file(String path, {String status = 'new'}) => {
+      'path': path,
+      'file': path.split('/').last,
+      'title': path.split('/').last.split('.').first,
+      'duration_ms': 2650000,
+      'position_ms': 0,
+      'status': status,
+      'subtitles': ['EN'],
+      'has_subtitles': true,
+      'saved_words': 0,
+    };
+    final nested = {
+      'folders': [
+        {'path': '/v', 'name': 'v', 'count': 5},
+      ],
+      'videos': [
+        file('/v/Dark/Season 1/one.mkv', status: 'watched'),
+        file('/v/Dark/Season 1/two.mkv'),
+        file('/v/Dark/Season 1/three.mkv'),
+        file('/v/Heat/heat.mkv'),
+        file('/v/loose.mkv'),
+      ],
+      'resume': null,
+    };
+
+    testWidgets('a folder of many videos is one card, a folder of one is its '
+        'video', (tester) async {
+      await pump(tester, const Size(1440, 1400), wire: nested);
+
+      expect(find.text('Dark'), findsOneWidget);
+      expect(find.text('1 of 3 watched'), findsOneWidget);
+      expect(find.text('heat'), findsOneWidget);
+      expect(find.text('loose'), findsOneWidget);
+      expect(find.text('one'), findsNothing);
+    });
+
+    testWidgets('opening a folder shows its videos, and the trail leads back', (
+      tester,
+    ) async {
+      await pump(tester, const Size(1440, 1400), wire: nested);
+
+      await tester.tap(find.text('Dark'));
+      await tester.pumpAndSettle();
+      expect(find.text('one'), findsOneWidget);
+      expect(find.text('Season 1'), findsOneWidget);
+      expect(find.text('heat'), findsNothing);
+      expect(find.text('3 videos'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('heat'), findsOneWidget);
+      expect(find.text('one'), findsNothing);
+    });
+
+    testWidgets('the filter keeps a folder while any of its videos match', (
+      tester,
+    ) async {
+      await pump(tester, const Size(1440, 1400), wire: nested);
+
+      await tester.tap(find.text('In progress'));
+      await tester.pumpAndSettle();
+      expect(find.text('Dark'), findsNothing);
+      await tester.tap(find.text('Unwatched'));
+      await tester.pumpAndSettle();
+      expect(find.text('Dark'), findsOneWidget);
+    });
+
+    testWidgets('the search finds a video inside a folder', (tester) async {
+      await pump(tester, const Size(1440, 1400), wire: nested);
+
+      await tester.tap(find.byTooltip('Search the library'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'thr');
+      await tester.pumpAndSettle();
+
+      expect(find.text('three'), findsOneWidget);
+      expect(find.text('Dark'), findsNothing);
+    });
   });
 
   testWidgets('it lays out at phone width', (tester) async {
