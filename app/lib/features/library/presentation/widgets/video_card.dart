@@ -18,15 +18,14 @@ import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/features/library/domain/entities/library_video.dart';
 import 'package:learnflex/features/library/presentation/library_labels.dart';
 
-/// A card in the grid: a 16:9 frame over the lines that describe it. Lifts
-/// under the pointer and opens on a tap, Enter or Space.
+/// A card in the grid: a 16:9 frame. Lifts under the pointer and opens on a
+/// tap, Enter or Space.
 class LibraryTile extends StatefulWidget {
   const LibraryTile({
     super.key,
     required this.label,
     required this.onOpen,
     required this.frame,
-    required this.details,
   });
 
   /// What a screen reader names it.
@@ -35,9 +34,6 @@ class LibraryTile extends StatefulWidget {
 
   /// The frame's content, given whether the card is lifted.
   final Widget Function(bool lifted) frame;
-
-  /// The lines under the frame.
-  final Widget details;
 
   @override
   State<LibraryTile> createState() => _LibraryTileState();
@@ -88,14 +84,9 @@ class _LibraryTileState extends State<LibraryTile> {
                   ],
                 ),
                 child: AspectRatio(
-                  aspectRatio: 16 / 9,
+                  aspectRatio: LibrarySize.frameAspect,
                   child: widget.frame(lifted),
                 ),
-              ),
-              const SizedBox(height: AppScale.s12),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppScale.s2),
-                child: widget.details,
               ),
             ],
           ),
@@ -105,8 +96,8 @@ class _LibraryTileState extends State<LibraryTile> {
   }
 }
 
-/// A video in the grid: its frame with its duration and progress, then its
-/// title, what the learner knows of it, and its file.
+/// A video in the grid: its frame, its title over it, its duration and its
+/// progress.
 class VideoCard extends StatelessWidget {
   const VideoCard({
     super.key,
@@ -116,8 +107,8 @@ class VideoCard extends StatelessWidget {
     this.resuming = false,
   });
 
-  /// A title long enough for two lines, then ellipsis.
-  static const titleMaxLines = 2;
+  /// How many lines a title takes before it ends in an ellipsis.
+  static const titleMaxLines = 1;
 
   final LibraryVideo video;
 
@@ -132,7 +123,6 @@ class VideoCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final v = video;
-    final note = videoNote(l10n, v);
     final title = videoTitle(l10n, v);
     return LibraryTile(
       label: title,
@@ -146,127 +136,37 @@ class VideoCard extends StatelessWidget {
           lifted: lifted,
         ),
       ),
-      details: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            maxLines: titleMaxLines,
-            overflow: TextOverflow.ellipsis,
-            style: AppTextStyles.semiBold(
-              size: AppFontSize.s17,
-              color: ColorManager.white,
-            ),
-          ),
-          const SizedBox(height: AppScale.s4),
-          if (!v.hasSubtitles)
-            Wrap(
-              spacing: AppScale.s10,
-              runSpacing: AppScale.s4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppScale.s10,
-                    vertical: AppScale.s2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: ColorManager.expression,
-                    borderRadius: BorderRadius.circular(AppRadii.pill),
-                  ),
-                  child: Text(
-                    l10n.noSubtitleFile,
-                    style: AppTextStyles.semiBold(
-                      size: AppFontSize.s12,
-                      color: ColorManager.onExpression,
-                    ),
-                  ),
-                ),
-                Text(
-                  l10n.addSubtitleHint,
-                  style: AppTextStyles.mutedAt(AppFontSize.s14),
-                ),
-              ],
-            )
-          else if (v.knownPercent != null || note != null)
-            Wrap(
-              spacing: AppScale.s10,
-              runSpacing: AppScale.s4,
-              children: [
-                if (v.knownPercent != null) KnownLine(percent: v.knownPercent!),
-                if (note != null)
-                  Text(note, style: AppTextStyles.mutedAt(AppFontSize.s14)),
-              ],
-            ),
-          const SizedBox(height: AppScale.s4),
-          FileLine(v.file),
-        ],
-      ),
     );
   }
 }
 
-/// "86% known", in the translation colour.
-class KnownLine extends StatelessWidget {
-  const KnownLine({super.key, required this.percent});
-
-  final int percent;
-
-  @override
-  Widget build(BuildContext context) => Text(
-    context.l10n.knownPercent(percent),
-    style: AppTextStyles.semiBold(
-      size: AppFontSize.s14,
-      color: ColorManager.translation,
-    ),
-  );
-}
-
-/// The card's last line, small and dim: a file's name, or where a folder is.
-class FileLine extends StatelessWidget {
-  const FileLine(this.text, {super.key});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Text(
-    text,
-    overflow: TextOverflow.ellipsis,
-    style: AppTextStyles.sized(AppFontSize.s13, color: ColorManager.fileName),
-  );
-}
-
-/// The readout in the frame's bottom corner: a duration, a count.
+/// The readout in a frame's corner: a duration, a count.
 class FrameBadge extends StatelessWidget {
   const FrameBadge({super.key, required this.child});
 
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => PositionedDirectional(
-    end: AppScale.s10,
-    bottom: AppScale.s12,
-    child: Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppScale.s7,
-        vertical: AppScale.s2,
-      ),
-      decoration: BoxDecoration(
-        color: ColorManager.thumbBadge,
-        borderRadius: BorderRadius.circular(AppRadii.level),
-      ),
-      child: DefaultTextStyle.merge(
-        style: AppTextStyles.readout(
-          size: AppFontSize.s12,
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppScale.s7,
+      vertical: AppScale.s2,
+    ),
+    decoration: BoxDecoration(
+      color: ColorManager.thumbBadge,
+      borderRadius: BorderRadius.circular(AppRadii.level),
+    ),
+    child: DefaultTextStyle.merge(
+      style: AppTextStyles.readout(
+        size: AppFontSize.s12,
+        color: ColorManager.white,
+      ).copyWith(fontWeight: FontWeightManager.semiBold),
+      child: IconTheme.merge(
+        data: const IconThemeData(
+          size: AppScale.s14,
           color: ColorManager.white,
-        ).copyWith(fontWeight: FontWeightManager.semiBold),
-        child: IconTheme.merge(
-          data: const IconThemeData(
-            size: AppScale.s14,
-            color: ColorManager.white,
-          ),
-          child: child,
         ),
+        child: child,
       ),
     ),
   );
@@ -326,6 +226,30 @@ class FrameHover extends StatelessWidget {
   );
 }
 
+/// The accent tag that marks the video the hero would resume.
+class ContinueTag extends StatelessWidget {
+  const ContinueTag({super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppScale.s10,
+      vertical: AppScale.s3,
+    ),
+    decoration: BoxDecoration(
+      color: ColorManager.accent,
+      borderRadius: BorderRadius.circular(AppRadii.pill),
+    ),
+    child: Text(
+      context.l10n.continueTag,
+      style: AppTextStyles.semiBold(
+        size: AppFontSize.s12,
+        color: ColorManager.white,
+      ),
+    ),
+  );
+}
+
 /// The ring and "Continue" tag on the frame holding the video the hero
 /// resumes.
 class ContinueMark extends StatelessWidget {
@@ -341,26 +265,10 @@ class ContinueMark extends StatelessWidget {
           border: AppBorders.ring,
         ),
       ),
-      PositionedDirectional(
+      const PositionedDirectional(
         top: AppScale.s10,
         start: AppScale.s10,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppScale.s10,
-            vertical: AppScale.s3,
-          ),
-          decoration: BoxDecoration(
-            color: ColorManager.accent,
-            borderRadius: BorderRadius.circular(AppRadii.pill),
-          ),
-          child: Text(
-            context.l10n.continueTag,
-            style: AppTextStyles.semiBold(
-              size: AppFontSize.s12,
-              color: ColorManager.white,
-            ),
-          ),
-        ),
+        child: ContinueTag(),
       ),
     ],
   );
@@ -422,10 +330,10 @@ class _Frame extends StatelessWidget {
       children: [
         FrameStill(index: index, thumbnail: v.thumbnail),
         if (resuming) const ContinueMark(),
-        if (done)
+        if (done && !resuming)
           PositionedDirectional(
             top: AppScale.s10,
-            end: AppScale.s10,
+            start: AppScale.s10,
             child: Tooltip(
               message: l10n.watched,
               child: Container(
@@ -445,7 +353,24 @@ class _Frame extends StatelessWidget {
             ),
           ),
         FrameHover(lifted: lifted, icon: AppIcons.play),
-        if (duration != null) FrameBadge(child: Text(clock(duration))),
+        PositionedDirectional(
+          start: AppScale.s10,
+          end: AppScale.s10,
+          bottom: AppScale.s10,
+          child: Text(
+            videoTitle(l10n, v),
+            maxLines: VideoCard.titleMaxLines,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.onPicture(size: AppFontSize.s17)
+                .copyWith(fontWeight: FontWeightManager.semiBold),
+          ),
+        ),
+        if (duration != null)
+          PositionedDirectional(
+            top: AppScale.s10,
+            end: AppScale.s10,
+            child: FrameBadge(child: Text(clock(duration))),
+          ),
         if (done || progress != null)
           FrameProgress(fraction: progress ?? 1, done: done),
       ],

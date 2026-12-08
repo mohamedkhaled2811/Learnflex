@@ -73,15 +73,13 @@ abstract final class LibrarySize {
   static const tileMin = AppScale.s280;
   static const menuWidth = AppScale.s260;
 
+  /// A frame's shape: a video's, and a video's still in a folder's row.
+  static const frameAspect = 16 / 9;
+
   static const logo = AppScale.s40;
   static const bigButton = AppScale.s52;
   static const playDisc = AppScale.s56;
   static const tick = AppScale.s30;
-
-  /// How far each sheet stacked behind a folder's frame shows above it, and
-  /// how much narrower it is on each side.
-  static const folderSheetRise = AppScale.s6;
-  static const folderSheetInset = AppScale.s12;
 
   /// How far a hovered thumbnail rises.
   static const lift = AppScale.s4;

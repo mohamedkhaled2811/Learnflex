@@ -150,8 +150,6 @@ void main() {
     expect(find.text('30:34 of 44:10 · 14 min left'), findsOneWidget);
     expect(find.text('Coming up when you resume'), findsWidgets);
     expect(find.text('scrape by'), findsOneWidget);
-    expect(find.text('No subtitle file'), findsOneWidget);
-    expect(find.text('9 words saved'), findsOneWidget);
     expect(find.text('Episodes'), findsOneWidget);
     expect(find.text('4 videos · 1 folder'), findsOneWidget);
   });
@@ -244,7 +242,8 @@ void main() {
       expect(find.text('1 of 3 watched'), findsOneWidget);
       expect(find.text('heat'), findsOneWidget);
       expect(find.text('loose'), findsOneWidget);
-      expect(find.text('one'), findsNothing);
+      expect(find.text('one'), findsOneWidget);
+      expect(find.text('three'), findsOneWidget);
     });
 
     testWidgets('opening a folder shows its videos, and the trail leads back', (
@@ -257,12 +256,13 @@ void main() {
       expect(find.text('one'), findsOneWidget);
       expect(find.text('Season 1'), findsOneWidget);
       expect(find.text('heat'), findsNothing);
-      expect(find.text('3 videos'), findsOneWidget);
+      expect(find.text('3 videos'), findsWidgets);
 
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       expect(find.text('heat'), findsOneWidget);
-      expect(find.text('one'), findsNothing);
+      expect(find.text('Season 1'), findsNothing);
+      expect(find.text('one'), findsOneWidget);
     });
 
     testWidgets('the filter keeps a folder while any of its videos match', (

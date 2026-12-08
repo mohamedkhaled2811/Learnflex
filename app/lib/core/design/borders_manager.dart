@@ -93,6 +93,12 @@ abstract final class AppBorders {
   /// A field that draws no outline of its own.
   static const none = InputBorder.none;
 
+  /// The outline of a library card: a folder's panel.
+  static const card = RoundedRectangleBorder(
+    borderRadius: BorderRadius.all(Radius.circular(AppRadii.card)),
+    side: hairline,
+  );
+
   /// The outline of a menu that hangs under its anchor.
   static const menu = RoundedRectangleBorder(
     borderRadius: BorderRadius.all(Radius.circular(AppRadii.menu)),

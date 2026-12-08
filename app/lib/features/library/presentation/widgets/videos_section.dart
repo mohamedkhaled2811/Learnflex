@@ -140,7 +140,7 @@ class VideosSection extends StatelessWidget {
               else
                 LayoutBuilder(
                   builder: (context, box) {
-                    const gap = AppScale.s24;
+                    const gap = AppScale.s16;
                     final columns =
                         ((box.maxWidth + gap) / (LibrarySize.tileMin + gap))
                             .floor()
@@ -150,11 +150,11 @@ class VideosSection extends StatelessWidget {
                     final resume = library.resume?.path;
                     return Wrap(
                       spacing: gap,
-                      runSpacing: AppScale.s32,
+                      runSpacing: gap,
                       children: [
                         for (final e in shown)
                           SizedBox(
-                            width: width,
+                            width: e is VideoFolder ? box.maxWidth : width,
                             child: switch (e) {
                               VideoEntry(:final video) => VideoCard(
                                 video: video,
@@ -165,8 +165,10 @@ class VideosSection extends StatelessWidget {
                               VideoFolder() => FolderCard(
                                 folder: e,
                                 index: library.videos.indexOf(e.videos.first),
-                                resuming: e.videos.any((v) => v.path == resume),
+                                filter: state.filter,
+                                resume: resume,
                                 onOpen: () => onBrowse(e),
+                                onPlay: onOpen,
                               ),
                             },
                           ),

@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:learnflex/core/design/borders_manager.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/icons_manager.dart';
@@ -6,125 +9,271 @@ import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
+import 'package:learnflex/core/format/clock.dart';
 import 'package:learnflex/core/strings/l10n.dart';
+import 'package:learnflex/features/library/domain/entities/library_video.dart';
 import 'package:learnflex/features/library/domain/entities/video_folder.dart';
+import 'package:learnflex/features/library/presentation/cubit/library_state.dart';
 import 'package:learnflex/features/library/presentation/library_labels.dart';
 import 'package:learnflex/features/library/presentation/widgets/video_card.dart';
 
-/// A folder in the grid: its first video's frame on a stack of sheets, with
-/// how many videos it holds and how many were watched, then its name, what the
-/// learner knows of it and the video to play next.
+/// A folder in the grid: a row that names it and says how much of it was
+/// watched, then its videos side by side, each ready to play.
 class FolderCard extends StatelessWidget {
   const FolderCard({
     super.key,
     required this.folder,
     required this.index,
+    required this.filter,
     required this.onOpen,
-    this.resuming = false,
+    required this.onPlay,
+    this.resume,
   });
 
-  /// How many sheets stack behind the frame.
-  static const _sheets = 2;
+  /// The width a still asks for in the folder's row, the widest it takes when
+  /// the folder holds too few videos to fill it, and the gap between two.
+  static const _chip = AppScale.s150;
+  static const _chipMax = AppScale.s280;
+  static const _chipGap = AppScale.s12;
 
   final VideoFolder folder;
 
-  /// Its first video's place in the library, which picks its placeholder frame.
+  /// Its first video's place in the library, which picks each still's
+  /// placeholder glow.
   final int index;
+
+  /// Which of its videos the row keeps.
+  final LibraryFilter filter;
+
+  /// Opens the folder itself, for the videos past the row and its subfolders.
   final VoidCallback onOpen;
 
-  /// Whether it holds the video the hero offers to resume.
-  final bool resuming;
+  /// Plays one of the videos the row shows.
+  final ValueChanged<LibraryVideo> onPlay;
+
+  /// The path of the video the hero offers to resume, ringed where it sits.
+  final String? resume;
+
+  @override
+  Widget build(BuildContext context) {
+    final videos = [
+      for (final v in folder.videos)
+        if (LibraryState.matches(v, filter)) v,
+    ];
+    return Material(
+      color: ColorManager.menuSurface,
+      clipBehavior: Clip.antiAlias,
+      shape: AppBorders.card,
+      child: Padding(
+        padding: const EdgeInsets.all(AppScale.s14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _Header(folder: folder, onOpen: onOpen),
+            if (videos.isNotEmpty) ...[
+              const SizedBox(height: AppScale.s12),
+              _Videos(
+                videos: videos,
+                index: index,
+                resume: resume,
+                onPlay: onPlay,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The folder's own row: its name, what was watched of it, and the way to the
+/// videos the card leaves out.
+class _Header extends StatelessWidget {
+  const _Header({required this.folder, required this.onOpen});
+
+  final VideoFolder folder;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final f = folder;
-    final total = f.videos.length;
-    final next = f.next;
-    final known = f.knownPercent;
-    return LibraryTile(
-      label: l10n.folderCard(f.name, total),
-      onOpen: onOpen,
-      frame: (lifted) => Stack(
-        fit: StackFit.expand,
-        children: [
-          // Farthest first.
-          for (final (depth, color) in const [
-            (_sheets, ColorManager.folderSheetBack),
-            (1, ColorManager.folderSheet),
-          ])
-            PositionedDirectional(
-              top: LibrarySize.folderSheetRise * (_sheets - depth),
-              start: LibrarySize.folderSheetInset * depth,
-              end: LibrarySize.folderSheetInset * depth,
-              height: AppScale.s24,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(AppRadii.thumb),
+    final total = folder.videos.length;
+    return Semantics(
+      button: true,
+      label: l10n.folderCard(folder.name, total),
+      child: InkWell(
+        onTap: onOpen,
+        borderRadius: BorderRadius.circular(AppRadii.notice),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppScale.s2),
+          child: Row(
+            children: [
+              const Icon(
+                AppIcons.folder,
+                size: AppSize.controlIconSmall,
+                color: ColorManager.muted,
+              ),
+              const SizedBox(width: AppScale.s8),
+              Expanded(
+                child: Text(
+                  folder.name,
+                  maxLines: VideoCard.titleMaxLines,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.semiBold(
+                    size: AppFontSize.s17,
+                    color: ColorManager.white,
+                  ),
                 ),
               ),
-            ),
-          Positioned.fill(
-            top: LibrarySize.folderSheetRise * _sheets,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadii.thumb),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  FrameStill(index: index, thumbnail: f.videos.first.thumbnail),
-                  if (resuming) const ContinueMark(),
-                  FrameHover(lifted: lifted, icon: AppIcons.folderOpen),
-                  FrameBadge(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(AppIcons.folder),
-                        const SizedBox(width: AppScale.s4),
-                        Text(l10n.videoCount(total)),
-                      ],
-                    ),
-                  ),
-                  if (f.watched > 0)
-                    FrameProgress(
-                      fraction: f.watched / total,
-                      done: f.watched == total,
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-      details: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            f.name,
-            maxLines: VideoCard.titleMaxLines,
-            overflow: TextOverflow.ellipsis,
-            style: AppTextStyles.semiBold(
-              size: AppFontSize.s17,
-              color: ColorManager.white,
-            ),
-          ),
-          const SizedBox(height: AppScale.s4),
-          Wrap(
-            spacing: AppScale.s10,
-            runSpacing: AppScale.s4,
-            children: [
-              if (known != null) KnownLine(percent: known),
+              const SizedBox(width: AppScale.s10),
               Text(
-                l10n.watchedOfTotal(f.watched, total),
-                style: AppTextStyles.mutedAt(AppFontSize.s14),
+                l10n.watchedOfTotal(folder.watched, total),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.mutedAt(AppFontSize.s13),
+              ),
+              const SizedBox(width: AppScale.s12),
+              Text(
+                l10n.openFolder,
+                style: AppTextStyles.medium(
+                  size: AppFontSize.s13,
+                  color: ColorManager.text,
+                ),
+              ),
+              const SizedBox(width: AppScale.s4),
+              const Icon(
+                AppIcons.forward,
+                size: AppScale.s16,
+                color: ColorManager.muted,
               ),
             ],
           ),
-          if (next != null) ...[
-            const SizedBox(height: AppScale.s4),
-            FileLine(l10n.upNextVideo(videoTitle(l10n, next))),
+        ),
+      ),
+    );
+  }
+}
+
+/// The folder's videos as one row, as many as fit, each showing its still.
+class _Videos extends StatelessWidget {
+  const _Videos({
+    required this.videos,
+    required this.index,
+    required this.resume,
+    required this.onPlay,
+  });
+
+  final List<LibraryVideo> videos;
+  final int index;
+  final String? resume;
+  final ValueChanged<LibraryVideo> onPlay;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      const target = FolderCard._chip;
+      const widest = FolderCard._chipMax;
+      const gap = FolderCard._chipGap;
+      final fit = math.max(((box.maxWidth + gap) / (target + gap)).floor(), 2);
+      final count = math.min(videos.length, fit);
+      final width = math.min(
+        (box.maxWidth - gap * (count - 1)) / count,
+        widest,
+      );
+      return Row(
+        children: [
+          for (final (i, v) in videos.take(count).indexed) ...[
+            if (i > 0) const SizedBox(width: gap),
+            SizedBox(
+              width: width,
+              child: _VideoChip(
+                video: v,
+                index: index + i,
+                resuming: v.path == resume,
+                onPlay: () => onPlay(v),
+              ),
+            ),
           ],
         ],
+      );
+    },
+  );
+}
+
+/// One video in the folder's row: its still, its length, what was watched of
+/// it, and its title under it.
+class _VideoChip extends StatelessWidget {
+  const _VideoChip({
+    required this.video,
+    required this.index,
+    required this.resuming,
+    required this.onPlay,
+  });
+
+  final LibraryVideo video;
+  final int index;
+  final bool resuming;
+  final VoidCallback onPlay;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final v = video;
+    final duration = v.duration;
+    final done = v.status == VideoStatus.watched;
+    final progress = v.status == VideoStatus.inProgress && duration != null
+        ? v.position.inMilliseconds / duration.inMilliseconds
+        : null;
+    final shape = BorderRadius.circular(AppRadii.notice);
+    return Semantics(
+      button: true,
+      label: videoTitle(l10n, v),
+      child: InkWell(
+        onTap: onPlay,
+        borderRadius: shape,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AspectRatio(
+              aspectRatio: LibrarySize.frameAspect,
+              child: ClipRRect(
+                borderRadius: shape,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    FrameStill(index: index, thumbnail: v.thumbnail),
+                    if (resuming)
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: shape,
+                          border: AppBorders.ring,
+                        ),
+                      ),
+                    if (duration != null)
+                      PositionedDirectional(
+                        top: AppScale.s6,
+                        end: AppScale.s6,
+                        child: FrameBadge(child: Text(clock(duration))),
+                      ),
+                    if (done || progress != null)
+                      FrameProgress(fraction: progress ?? 1, done: done),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: AppScale.s6),
+            Text(
+              videoTitle(l10n, v),
+              maxLines: VideoCard.titleMaxLines,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.regular(
+                size: AppFontSize.s13,
+                color: ColorManager.text,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
