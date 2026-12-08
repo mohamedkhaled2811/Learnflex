@@ -217,7 +217,7 @@ void main() {
     expect(const VideoFolder(path: '').isSeries, isFalse);
   });
 
-  test('a folder says what was watched, what is next and what is known', () {
+  test('a folder says what was watched of it', () {
     final videos = [
       video('/a.mkv', status: VideoStatus.watched),
       video('/b.mkv'),
@@ -231,7 +231,5 @@ void main() {
     );
 
     expect(folder.watched, 1);
-    expect(folder.next?.path, '/c.mkv', reason: 'in progress comes first');
-    expect(folder.knownPercent, isNull);
   });
 }

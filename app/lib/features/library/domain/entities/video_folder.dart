@@ -61,29 +61,6 @@ final class VideoFolder extends LibraryEntry {
   int get watched =>
       videos.where((v) => v.status == VideoStatus.watched).length;
 
-  /// The video to play next: the first in progress, else the first not
-  /// watched; null when every one was watched.
-  LibraryVideo? get next {
-    for (final v in videos) {
-      if (v.status == VideoStatus.inProgress) return v;
-    }
-    for (final v in videos) {
-      if (v.status == VideoStatus.unwatched) return v;
-    }
-    return null;
-  }
-
-  /// The share of words known across the videos analysed so far; null until
-  /// one is.
-  int? get knownPercent {
-    final known = [
-      for (final v in videos)
-        if (v.knownPercent != null) v.knownPercent!,
-    ];
-    if (known.isEmpty) return null;
-    return (known.reduce((a, b) => a + b) / known.length).round();
-  }
-
   /// The subfolder among its entries opened at [path]; null when none is.
   VideoFolder? folderAt(String path) {
     for (final e in entries) {
