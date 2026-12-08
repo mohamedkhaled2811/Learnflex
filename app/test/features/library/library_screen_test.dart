@@ -246,6 +246,28 @@ void main() {
       expect(find.text('three'), findsOneWidget);
     });
 
+    testWidgets('a folder with more videos than its row fits says how many it '
+        'leaves out', (tester) async {
+      await pump(
+        tester,
+        const Size(1440, 1400),
+        wire: {
+          'folders': [
+            {'path': '/v', 'name': 'v', 'count': 10},
+          ],
+          'videos': [for (var i = 1; i <= 10; i++) file('/v/Show/v$i.mkv')],
+          'resume': null,
+        },
+      );
+
+      expect(find.text('4 more videos'), findsOneWidget);
+
+      await tester.tap(find.text('4 more videos'));
+      await tester.pumpAndSettle();
+      expect(find.text('v10'), findsOneWidget);
+      expect(find.text('10 videos'), findsOneWidget);
+    });
+
     testWidgets('opening a folder shows its videos, and the trail leads back', (
       tester,
     ) async {

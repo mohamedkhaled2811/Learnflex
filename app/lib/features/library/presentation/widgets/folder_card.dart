@@ -77,6 +77,7 @@ class FolderCard extends StatelessWidget {
                 index: index,
                 resume: resume,
                 onPlay: onPlay,
+                onOpen: onOpen,
               ),
             ],
           ],
@@ -154,19 +155,24 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// The folder's videos as one row, as many as fit, each showing its still.
+/// The folder's videos as one row: as many as fit, then a tile with how many
+/// more it holds. The row is centred when it cannot fill the card.
 class _Videos extends StatelessWidget {
   const _Videos({
     required this.videos,
     required this.index,
     required this.resume,
     required this.onPlay,
+    required this.onOpen,
   });
 
   final List<LibraryVideo> videos;
   final int index;
   final String? resume;
   final ValueChanged<LibraryVideo> onPlay;
+
+  /// Opens the folder, where the videos the row leaves out sit.
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -175,14 +181,20 @@ class _Videos extends StatelessWidget {
       const widest = FolderCard._chipMax;
       const gap = FolderCard._chipGap;
       final fit = math.max(((box.maxWidth + gap) / (target + gap)).floor(), 2);
-      final count = math.min(videos.length, fit);
+      final fits = videos.length <= fit;
+      final shown = fits ? videos.length : fit - 1;
+      final count = fits ? shown : shown + 1;
       final width = math.min(
         (box.maxWidth - gap * (count - 1)) / count,
         widest,
       );
+      final filled = width * count + gap * (count - 1) >= box.maxWidth;
       return Row(
+        mainAxisAlignment: filled
+            ? MainAxisAlignment.start
+            : MainAxisAlignment.center,
         children: [
-          for (final (i, v) in videos.take(count).indexed) ...[
+          for (final (i, v) in videos.take(shown).indexed) ...[
             if (i > 0) const SizedBox(width: gap),
             SizedBox(
               width: width,
@@ -194,10 +206,73 @@ class _Videos extends StatelessWidget {
               ),
             ),
           ],
+          if (!fits) ...[
+            const SizedBox(width: gap),
+            SizedBox(
+              width: width,
+              child: _MoreChip(rest: videos.length - shown, onOpen: onOpen),
+            ),
+          ],
         ],
       );
     },
   );
+}
+
+/// The last tile of a folder's row: how many videos the card leaves out, and
+/// the way into the folder that holds them.
+class _MoreChip extends StatelessWidget {
+  const _MoreChip({required this.rest, required this.onOpen});
+
+  final int rest;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final shape = BorderRadius.circular(AppRadii.notice);
+    return Semantics(
+      button: true,
+      label: l10n.moreVideos(rest),
+      child: InkWell(
+        onTap: onOpen,
+        borderRadius: shape,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AspectRatio(
+              aspectRatio: LibrarySize.frameAspect,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: ColorManager.fill,
+                  borderRadius: shape,
+                  border: AppBorders.glass,
+                ),
+                child: const Center(
+                  child: Icon(
+                    AppIcons.folder,
+                    size: AppSize.controlIcon,
+                    color: ColorManager.muted,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: AppScale.s6),
+            Text(
+              l10n.moreVideos(rest),
+              maxLines: VideoCard.titleMaxLines,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.regular(
+                size: AppFontSize.s13,
+                color: ColorManager.text,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// One video in the folder's row: its still, its length, what was watched of

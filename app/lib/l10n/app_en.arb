@@ -328,6 +328,8 @@
   "folderCard": "Folder {name}, {n, plural, one{1 video} other{{n} videos}}",
   "@folderCard": {"placeholders": {"name": {"type": "Object"}, "n": {"type": "int"}}},
   "openFolder": "Open folder",
+  "moreVideos": "{n, plural, one{1 more video} other{{n} more videos}}",
+  "@moreVideos": {"placeholders": {"n": {"type": "int"}}},
   "watchedOfTotal": "{watched} of {total} watched",
   "@watchedOfTotal": {"placeholders": {"watched": {"type": "int"}, "total": {"type": "int"}}},
   "folderUp": "Back",
