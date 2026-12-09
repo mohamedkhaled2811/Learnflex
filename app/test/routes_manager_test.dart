@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:learnflex/core/design/lab/design_lab.dart';
-import 'package:learnflex/core/design/lab/lab_palettes.dart';
 import 'package:learnflex/core/di/injection.dart';
 import 'package:learnflex/core/routing/routes.dart';
 import 'package:learnflex/core/sidecar/sidecar_client.dart';
@@ -140,31 +138,6 @@ void main() {
 
     expect(find.byType(VocabularyScreen), findsOneWidget);
     expect(find.text('reckless'), findsOneWidget);
-  });
-
-  testWidgets('the vocabulary route repaints when the lab reseats the accent', (
-    tester,
-  ) async {
-    addTearDown(DesignLab.reset);
-    await pumpApp(
-      tester,
-      (context) => Navigator.of(context).pushNamed(Routes.vocabulary),
-    );
-    bool showing(Color color) => tester
-        .widgetList<Container>(find.byType(Container))
-        .any(
-          (w) =>
-              w.decoration is BoxDecoration &&
-              (w.decoration as BoxDecoration).color == color,
-        );
-    expect(showing(LabThemes.violet.accent), isTrue);
-
-    DesignLab.selectTheme(LabThemes.emerald);
-    await tester.pump();
-    await tester.pump();
-
-    expect(showing(LabThemes.emerald.accent), isTrue);
-    expect(showing(LabThemes.violet.accent), isFalse);
   });
 
   testWidgets('the review route carries the reading direction it was given', (

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:learnflex/core/design/lab/design_lab.dart';
 import 'package:learnflex/core/di/injection.dart';
 import 'package:learnflex/core/routing/routes.dart';
 import 'package:learnflex/features/chat/presentation/cubit/chat_cubit.dart';
@@ -35,12 +34,6 @@ abstract final class RouteGenerator {
           settings: settings,
           builder: (_) {
             final request = settings.arguments as PlayerRequest;
-            final player = sl<VideoPlayerRepository>();
-            final surface = sl<MediaKitVideoPlayer>().surface;
-            final picker = sl<VideoFilePicker>();
-            final vocabulary = sl<VocabularyRepository>();
-            final decks = sl<DeckRepository>();
-            final transcriptions = sl<TranscriptionRepository>();
             return MultiBlocProvider(
               providers: [
                 BlocProvider(create: (_) => sl<SubtitlesCubit>()),
@@ -49,16 +42,14 @@ abstract final class RouteGenerator {
                 BlocProvider(create: (_) => sl<PlaybackCubit>()),
                 BlocProvider(create: (_) => sl<ControlsCubit>()),
               ],
-              child: _labLive(
-                () => PlayerScreen(
-                  request: request,
-                  player: player,
-                  surface: surface,
-                  picker: picker,
-                  vocabulary: vocabulary,
-                  decks: decks,
-                  transcriptions: transcriptions,
-                ),
+              child: PlayerScreen(
+                request: request,
+                player: sl<VideoPlayerRepository>(),
+                surface: sl<MediaKitVideoPlayer>().surface,
+                picker: sl<VideoFilePicker>(),
+                vocabulary: sl<VocabularyRepository>(),
+                decks: sl<DeckRepository>(),
+                transcriptions: sl<TranscriptionRepository>(),
               ),
             );
           },
@@ -67,7 +58,7 @@ abstract final class RouteGenerator {
           settings: settings,
           builder: (_) => BlocProvider(
             create: (_) => sl<VocabularyCubit>()..load(),
-            child: _labLive(() => VocabularyScreen()),
+            child: const VocabularyScreen(),
           ),
         ),
         Routes.review => MaterialPageRoute<void>(
@@ -78,19 +69,10 @@ abstract final class RouteGenerator {
                 (film: null, nativeRtl: false);
             return BlocProvider(
               create: (_) => sl<ReviewCubit>()..load(film: request.film),
-              child: _labLive(() => ReviewScreen(nativeRtl: request.nativeRtl)),
+              child: ReviewScreen(nativeRtl: request.nativeRtl),
             );
           },
         ),
         _ => throw FlutterError('No route named ${settings.name}'),
       };
-
-  /// Rebuilds the screen when the design lab reseats its tokens, so a page
-  /// already open wears the new accent. The providers stay outside the
-  /// listener, so the cubits and their state survive the rebuild.
-  static Widget _labLive(Widget Function() build) =>
-      ValueListenableBuilder<DesignLabState>(
-        valueListenable: DesignLab.state,
-        builder: (context, lab, _) => build(),
-      );
 }
