@@ -1,5 +1,5 @@
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/error/result.dart';
+import 'package:learnflex/core/state/app_cubit.dart';
 import 'package:learnflex/features/settings/domain/entities/media_folder.dart';
 import 'package:learnflex/features/settings/domain/usecases/add_media_folder.dart';
 import 'package:learnflex/features/settings/domain/usecases/load_media_folders.dart';
@@ -9,7 +9,7 @@ import 'package:learnflex/features/settings/presentation/cubit/media_folders_sta
 /// The folders the library reads videos from: reading them, adding one, and
 /// dropping one. Each add and remove answers the folders that are read
 /// afterwards, so the list on screen is the sidecar's own.
-class MediaFoldersCubit extends Cubit<MediaFoldersState> {
+class MediaFoldersCubit extends AppCubit<MediaFoldersState> {
   MediaFoldersCubit(this._load, this._add, this._remove)
     : super(const MediaFoldersState());
 

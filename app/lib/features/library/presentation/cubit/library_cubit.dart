@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/error/result.dart';
+import 'package:learnflex/core/state/app_cubit.dart';
 import 'package:learnflex/features/library/domain/entities/video_folder.dart';
 import 'package:learnflex/features/library/domain/repositories/library_repository.dart';
 import 'package:learnflex/features/library/presentation/cubit/library_state.dart';
@@ -8,7 +8,7 @@ import 'package:learnflex/features/settings/domain/usecases/add_media_folder.dar
 
 /// The library: every video the added folders hold, adding another folder,
 /// browsing its folders and narrowing the grid.
-class LibraryCubit extends Cubit<LibraryState> {
+class LibraryCubit extends AppCubit<LibraryState> {
   LibraryCubit(this._library, this._addFolder) : super(const LibraryState());
 
   final LibraryRepository _library;

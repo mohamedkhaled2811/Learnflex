@@ -1,8 +1,8 @@
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:learnflex/core/state/app_cubit.dart';
 import 'package:learnflex/features/profiles/domain/repositories/profiles_repository.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/known_words_state.dart';
 
-class KnownWordsCubit extends Cubit<KnownWordsState> {
+class KnownWordsCubit extends AppCubit<KnownWordsState> {
   KnownWordsCubit(this._profiles) : super(const KnownWordsState());
 
   final ProfilesRepository _profiles;

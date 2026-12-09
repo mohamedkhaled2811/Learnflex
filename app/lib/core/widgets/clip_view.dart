@@ -64,6 +64,7 @@ class _ClipViewState extends State<ClipView> {
           .firstWhere((d) => d > Duration.zero)
           .timeout(const Duration(seconds: 10));
       stopper = p.stream.position.listen((pos) {
+        if (!mounted) return;
         if (pos >= widget.to && p.state.playing) p.pause();
       });
       await replay();

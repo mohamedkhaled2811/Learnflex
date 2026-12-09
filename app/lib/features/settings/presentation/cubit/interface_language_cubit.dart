@@ -1,12 +1,12 @@
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/error/result.dart';
+import 'package:learnflex/core/state/app_cubit.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/features/settings/domain/repositories/interface_language_repository.dart';
 import 'package:learnflex/features/settings/presentation/cubit/interface_language_state.dart';
 
 /// The language the interface is drawn in: reads the saved choice, switches it,
 /// and remembers a switch.
-class InterfaceLanguageCubit extends Cubit<InterfaceLanguageState> {
+class InterfaceLanguageCubit extends AppCubit<InterfaceLanguageState> {
   InterfaceLanguageCubit(this._languages)
     : super(const InterfaceLanguageState());
 

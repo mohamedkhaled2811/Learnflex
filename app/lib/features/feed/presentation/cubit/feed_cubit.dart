@@ -1,5 +1,5 @@
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/error/result.dart';
+import 'package:learnflex/core/state/app_cubit.dart';
 import 'package:learnflex/features/chat/domain/entities/ask_about.dart';
 import 'package:learnflex/features/chat/domain/entities/chat_message.dart';
 import 'package:learnflex/features/feed/domain/entities/feed_entry.dart';
@@ -17,7 +17,7 @@ import 'package:learnflex/features/word_cards/domain/repositories/word_card_repo
 /// entry be addressed by its place in the list while the request is in flight.
 /// The answers come from `ChatCubit` and are copied in by the panel, the one
 /// place the two are put together; nothing here reads another cubit.
-class FeedCubit extends Cubit<FeedState> {
+class FeedCubit extends AppCubit<FeedState> {
   FeedCubit(this._cards) : super(const FeedState());
 
   final WordCardRepository _cards;

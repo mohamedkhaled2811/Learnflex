@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/error/result.dart';
+import 'package:learnflex/core/state/app_cubit.dart';
 import 'package:learnflex/features/word_cards/domain/entities/deck.dart';
 import 'package:learnflex/features/word_cards/domain/entities/word_card.dart';
 import 'package:learnflex/features/word_cards/domain/repositories/deck_repository.dart';
@@ -14,7 +14,7 @@ import 'package:learnflex/features/word_cards/presentation/cubit/deck_state.dart
 /// One of these belongs to one source. Choosing another one throws the last away
 /// and starts again, which is why [close] cancels the job rather than only
 /// stopping the listening.
-class DeckCubit extends Cubit<DeckState> {
+class DeckCubit extends AppCubit<DeckState> {
   DeckCubit(this._deck, {required this.sourceId}) : super(const DeckState());
 
   final DeckRepository _deck;
@@ -48,6 +48,7 @@ class DeckCubit extends Cubit<DeckState> {
     if (id == null || isClosed) return;
     await _events?.cancel();
     _events = null;
+    if (isClosed) return;
     emit(state.copyWith(status: DeckStatus.translating));
     final translated = await _deck.translate(id);
     if (isClosed) return;

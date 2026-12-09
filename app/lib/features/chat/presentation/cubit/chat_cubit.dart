@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/error/failure.dart';
 import 'package:learnflex/core/error/result.dart';
+import 'package:learnflex/core/state/app_cubit.dart';
 import 'package:learnflex/features/chat/domain/entities/ask_about.dart';
 import 'package:learnflex/features/chat/domain/repositories/chat_repository.dart';
 import 'package:learnflex/features/chat/domain/usecases/ask_question.dart';
@@ -14,7 +14,7 @@ import 'package:learnflex/features/chat/presentation/cubit/chat_state.dart';
 /// the learner has picked in the subtitles and what the feed has said all stay
 /// in the feed, and this cubit is told about them rather than reaching for
 /// them.
-class ChatCubit extends Cubit<ChatState> {
+class ChatCubit extends AppCubit<ChatState> {
   ChatCubit(this._ask) : super(const ChatState());
 
   final AskQuestion _ask;

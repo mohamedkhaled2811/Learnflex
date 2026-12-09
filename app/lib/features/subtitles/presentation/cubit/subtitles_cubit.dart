@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/error/result.dart';
+import 'package:learnflex/core/state/app_cubit.dart';
 import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
 import 'package:learnflex/features/subtitles/domain/entities/loaded_cues.dart';
 import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dart';
@@ -11,7 +11,7 @@ import 'package:learnflex/features/subtitles/domain/usecases/pick_default_source
 import 'package:learnflex/features/subtitles/presentation/cubit/subtitles_state.dart';
 
 /// Coordinates subtitle sources and display state for the open media file.
-class SubtitlesCubit extends Cubit<SubtitlesState> {
+class SubtitlesCubit extends AppCubit<SubtitlesState> {
   SubtitlesCubit(this._subtitles, this._picker, this._pickDefault)
     : super(const SubtitlesState());
 

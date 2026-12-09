@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:learnflex/core/state/app_cubit.dart';
 import 'package:learnflex/features/player/domain/repositories/video_player_repository.dart';
 import 'package:learnflex/features/player/presentation/cubit/controls_state.dart';
 
@@ -10,7 +10,7 @@ import 'package:learnflex/features/player/presentation/cubit/controls_state.dart
 /// Fullscreen is the window's, not a route's, so the whole Cinema Glass layout
 /// goes fullscreen with the video. The loop is mpv's own, which is why it is
 /// written to the engine rather than kept here alone.
-class ControlsCubit extends Cubit<ControlsState> {
+class ControlsCubit extends AppCubit<ControlsState> {
   /// [hideAfter] is [defaultHideAfter]; a test drives it shorter.
   ControlsCubit(this._player, {this.hideAfter = defaultHideAfter})
     : super(const ControlsState());
@@ -29,6 +29,7 @@ class ControlsCubit extends Cubit<ControlsState> {
   /// The pointer moved: the control bar comes back, and in fullscreen it is
   /// asked to leave again in [hideAfter].
   void wake() {
+    if (isClosed) return;
     _hide?.cancel();
     if (!state.visible) emit(state.copyWith(visible: true));
     if (!state.fullscreen) return;

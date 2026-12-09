@@ -266,6 +266,27 @@ void main() {
       verifyNever(() => deck.translate(any()));
     });
 
+    test(
+      'closing while the listen is being dropped stops the translate',
+      () async {
+        final gate = Completer<void>();
+        final controlled = StreamController<Result<DeckEvent>>(
+          onCancel: () => gate.future,
+        );
+        when(() => deck.events(any())).thenAnswer((_) => controlled.stream);
+        await cubit.start();
+
+        final running = cubit.translate();
+        await pumpEventQueue();
+        await cubit.close();
+        gate.complete();
+        await running;
+
+        verifyNever(() => deck.translate(any()));
+        unawaited(controlled.close());
+      },
+    );
+
     test('a translate that fails stops the deck and says why', () async {
       await cubit.start();
       when(() => deck.translate(any())).thenAnswer(

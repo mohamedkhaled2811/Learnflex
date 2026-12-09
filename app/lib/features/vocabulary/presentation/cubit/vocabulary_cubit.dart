@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/error/result.dart';
+import 'package:learnflex/core/state/app_cubit.dart';
 import 'package:learnflex/features/review/domain/repositories/review_repository.dart';
 import 'package:learnflex/features/vocabulary/domain/entities/vocab_entry.dart';
 import 'package:learnflex/features/vocabulary/domain/repositories/vocabulary_repository.dart';
@@ -9,7 +9,7 @@ import 'package:learnflex/features/vocabulary/presentation/cubit/vocabulary_stat
 
 /// The vocabulary list: filtering it, paging through it, and the things the
 /// learner does to one saved word.
-class VocabularyCubit extends Cubit<VocabularyState> {
+class VocabularyCubit extends AppCubit<VocabularyState> {
   VocabularyCubit(this._vocabulary, this._review)
     : super(const VocabularyState());
 

@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/error/result.dart';
 import 'package:learnflex/core/routing/routes.dart';
+import 'package:learnflex/core/state/app_cubit.dart';
 import 'package:learnflex/features/player/domain/entities/loop_range.dart';
 import 'package:learnflex/features/player/domain/entities/media_probe.dart';
 import 'package:learnflex/features/player/domain/entities/playback_snapshot.dart';
@@ -24,7 +24,7 @@ import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
 /// timeline, the volume bar and the tracks menu show comes from
 /// [VideoPlayerRepository] directly, so a position tick or a volume change
 /// redraws one control instead of this state.
-class PlaybackCubit extends Cubit<PlaybackState> {
+class PlaybackCubit extends AppCubit<PlaybackState> {
   PlaybackCubit(
     this._player,
     this._media,

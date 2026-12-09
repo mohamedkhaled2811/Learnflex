@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/error/result.dart';
+import 'package:learnflex/core/state/app_cubit.dart';
 import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dart';
 import 'package:learnflex/features/subtitles/domain/entities/transcription.dart';
 import 'package:learnflex/features/subtitles/domain/repositories/transcription_repository.dart';
@@ -13,7 +13,7 @@ import 'package:learnflex/features/subtitles/presentation/cubit/transcription_st
 /// One of these belongs to one file. The track it makes goes in the state rather
 /// than into a callback, so whoever offers it reads it the way it reads
 /// everything else.
-class TranscriptionCubit extends Cubit<TranscriptionState> {
+class TranscriptionCubit extends AppCubit<TranscriptionState> {
   TranscriptionCubit(this._transcriptions, {required this.mediaId})
     : super(const TranscriptionState());
 

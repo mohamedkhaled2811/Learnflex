@@ -143,6 +143,7 @@ class _SubtitleLayerState extends State<_SubtitleLayer> {
       Iterable.generate(a.length).every((i) => identical(a[i], b[i]));
 
   void update(Duration position) {
+    if (!mounted) return;
     final t = position - widget.offset;
     final now = activeAt(widget.cues, t);
     final nat = activeAt(widget.native, t);

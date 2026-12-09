@@ -1,11 +1,11 @@
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/error/result.dart';
+import 'package:learnflex/core/state/app_cubit.dart';
 import 'package:learnflex/features/review/domain/repositories/review_repository.dart';
 import 'package:learnflex/features/review/presentation/cubit/review_state.dart';
 
 /// A review session, of everything due or of one film: the words, the one
 /// being reviewed, its answer, and the grade that schedules when it comes back.
-class ReviewCubit extends Cubit<ReviewState> {
+class ReviewCubit extends AppCubit<ReviewState> {
   ReviewCubit(this._review) : super(const ReviewState());
 
   /// How many due words to ask for at a time: the sidecar's most, so a film's

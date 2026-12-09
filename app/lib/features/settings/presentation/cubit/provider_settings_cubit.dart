@@ -1,5 +1,5 @@
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/error/result.dart';
+import 'package:learnflex/core/state/app_cubit.dart';
 import 'package:learnflex/features/settings/domain/entities/provider_settings.dart';
 import 'package:learnflex/features/settings/domain/usecases/load_provider_settings.dart';
 import 'package:learnflex/features/settings/domain/usecases/save_provider_settings.dart';
@@ -11,7 +11,7 @@ import 'package:learnflex/features/settings/presentation/cubit/provider_settings
 ///
 /// One visit to the dialog is one of these, so the state is that visit's and
 /// nothing outlives it.
-class ProviderSettingsCubit extends Cubit<ProviderSettingsState> {
+class ProviderSettingsCubit extends AppCubit<ProviderSettingsState> {
   ProviderSettingsCubit(this._load, this._save, this._test)
     : super(const ProviderSettingsState());
 

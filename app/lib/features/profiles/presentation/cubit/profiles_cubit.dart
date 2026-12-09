@@ -1,11 +1,11 @@
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:learnflex/core/state/app_cubit.dart';
 import 'package:learnflex/features/profiles/domain/entities/profile.dart';
 import 'package:learnflex/features/profiles/domain/repositories/profiles_repository.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_state.dart';
 
 /// Who is watching: the profiles, the active choice, and switching or creating
 /// a learner.
-class ProfilesCubit extends Cubit<ProfilesState> {
+class ProfilesCubit extends AppCubit<ProfilesState> {
   ProfilesCubit(this._profiles) : super(const ProfilesState());
 
   final ProfilesRepository _profiles;
