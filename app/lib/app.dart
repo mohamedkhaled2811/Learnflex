@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/app_lifecycle.dart';
 import 'package:learnflex/core/design/lab/design_lab.dart';
+import 'package:learnflex/core/design/lab/design_lab_panel.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/theme_manager.dart';
 import 'package:learnflex/core/di/injection.dart';
@@ -91,14 +92,22 @@ class _LearnflexAppState extends State<LearnflexApp> {
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             home: home,
             builder: (context, child) {
+              // The lab rides above every page, so its choices can be judged
+              // on the player, vocabulary and review screens too.
+              final content = Stack(
+                children: [
+                  child!,
+                  const Positioned.fill(child: DesignLabOverlay()),
+                ],
+              );
               final app = hasCustomTitleBar
                   ? Column(
                       children: [
                         const TitleBar(),
-                        Expanded(child: child!),
+                        Expanded(child: content),
                       ],
                     )
-                  : child!;
+                  : content;
               return FocusIndicator.enabled ? FocusIndicator(child: app) : app;
             },
             onGenerateRoute: RouteGenerator.onGenerateRoute,

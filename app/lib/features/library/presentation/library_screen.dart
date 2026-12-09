@@ -5,7 +5,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/icons_manager.dart';
-import 'package:learnflex/core/design/lab/design_lab_panel.dart';
 import 'package:learnflex/core/design/lab/lab_surface.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
@@ -292,14 +291,7 @@ class _LibraryScreenState extends State<LibraryScreen>
             );
       return Scaffold(
         backgroundColor: ColorManager.libraryBase,
-        body: Stack(
-          children: [
-            Positioned.fill(
-              child: LabSurface(gradient: content, child: content),
-            ),
-            const Positioned.fill(child: DesignLabOverlay()),
-          ],
-        ),
+        body: LabSurface(gradient: content, child: content),
       );
     },
   );
