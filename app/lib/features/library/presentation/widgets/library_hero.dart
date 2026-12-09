@@ -4,6 +4,7 @@ import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/gradient_manager.dart';
 import 'package:learnflex/core/design/icons_manager.dart';
+import 'package:learnflex/core/design/lab/design_lab.dart';
 import 'package:learnflex/core/design/lab/lab_surface.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
@@ -58,16 +59,30 @@ class HeroBackdrop extends StatelessWidget {
             decoration: const BoxDecoration(
               gradient: LibraryGradients.heroShadeLeft,
             ),
-            child: DecoratedBox(
-              decoration: const BoxDecoration(
-                gradient: LibraryGradients.heroShadeBottom,
-              ),
-              child: DecoratedBox(
-                decoration: const BoxDecoration(
-                  gradient: LibraryGradients.heroShadeTop,
-                ),
-                child: child,
-              ),
+            child: ValueListenableBuilder<DesignLabState>(
+              valueListenable: DesignLab.state,
+              builder: (context, lab, _) {
+                final solid = lab.background.color;
+                // The picture fades into the ground it sits on: the library's
+                // base under its gradient, the chosen solid under it.
+                final bottom = solid == null
+                    ? LibraryGradients.heroShadeBottom
+                    : LinearGradient(
+                        begin: Alignment.bottomCenter,
+                        end: Alignment.topCenter,
+                        colors: [solid, solid.withValues(alpha: 0)],
+                        stops: const [0, .38],
+                      );
+                return DecoratedBox(
+                  decoration: BoxDecoration(gradient: bottom),
+                  child: DecoratedBox(
+                    decoration: const BoxDecoration(
+                      gradient: LibraryGradients.heroShadeTop,
+                    ),
+                    child: child,
+                  ),
+                );
+              },
             ),
           ),
         ),
