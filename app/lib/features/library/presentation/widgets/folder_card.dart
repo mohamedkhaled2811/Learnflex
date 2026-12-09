@@ -232,11 +232,13 @@ class _MoreChip extends StatelessWidget {
                 borderRadius: shape,
                 border: AppBorders.glass,
               ),
-              child: const Center(
-                child: Icon(
-                  AppIcons.folder,
-                  size: AppSize.controlIcon,
-                  color: ColorManager.muted,
+              child: Center(
+                child: Text(
+                  l10n.moreVideosCount(rest),
+                  style: AppTextStyles.semiBold(
+                    size: AppFontSize.s28,
+                    color: ColorManager.text,
+                  ),
                 ),
               ),
             ),

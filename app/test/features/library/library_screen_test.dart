@@ -270,6 +270,7 @@ void main() {
       );
 
       expect(find.text('4 more videos'), findsOneWidget);
+      expect(find.text('+4'), findsOneWidget);
       expect(
         find.descendant(
           of: find.byType(FolderCard),

@@ -329,6 +329,8 @@
   "@folderCard": {"placeholders": {"name": {"type": "Object"}, "n": {"type": "int"}}},
   "moreVideos": "{n, plural, one{1 more video} other{{n} more videos}}",
   "@moreVideos": {"placeholders": {"n": {"type": "int"}}},
+  "moreVideosCount": "+{n}",
+  "@moreVideosCount": {"placeholders": {"n": {"type": "int"}}},
   "folderUp": "Back",
   "minutesShort": "{n} min",
   "@minutesShort": {"placeholders": {"n": {"type": "int"}}},
