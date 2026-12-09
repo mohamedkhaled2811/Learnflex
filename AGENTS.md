@@ -43,7 +43,7 @@ The managers in `app/lib/core/design/` are the single source of truth. Each owns
 | `AppShadows` | Every `BoxShadow` and `Shadow` |
 | `AppBlur` | Every blur sigma, and the `ImageFilter` / `MaskFilter` it builds |
 | `AppMotion` | Transition durations; a behaviour's own wait — a debounce, a timeout — stays with that behaviour |
-| `AssetDirectory`, `AssetPath`, `AppDataPath`, `SidecarPath`, `ThumbnailPath`, `ExportPath` (`core/paths/`) | Asset and runtime paths |
+| `AssetDirectory`, `AssetPath`, `AppDataPath`, `SidecarPath`, `ExportPath` (`core/paths/`) | Asset and runtime paths |
 | `cinemaGlassTheme()` | The Material theme |
 
 A widget reads a **named** value from the manager that owns it: a number, colour, glyph, path, duration or geometry written into a screen is the defect, and the named constant is the fix. Never enter a hard-coded value when a name can be had.

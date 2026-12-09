@@ -274,7 +274,7 @@ class ContinueMark extends StatelessWidget {
 }
 
 /// A still for a frame: the placeholder glow picked by [index], and over it
-/// the desktop's [thumbnail] when there is one.
+/// the video's own [thumbnail] when the sidecar took one.
 class FrameStill extends StatelessWidget {
   const FrameStill({super.key, required this.index, this.thumbnail});
 

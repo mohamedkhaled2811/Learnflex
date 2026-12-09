@@ -26,6 +26,8 @@ def test_a_library_is_every_video_under_the_added_folders(client, tmp_path):
     assert added["folders"] == [{"path": str(show), "name": "Show", "count": 4}]
     assert [v["file"] for v in added["videos"]] == [
         "S01E01.mkv", "S01E02.mkv", "S01E10.mkv", "S02E01.mkv"]
+    # Fake files are not videos ffmpeg can read, so no still is taken.
+    assert [v["thumbnail"] for v in added["videos"]] == [None] * 4
 
     both = client.post("/library/folders", json={"path": str(films)}).json()
     assert [f["name"] for f in both["folders"]] == ["Show", "Films"]
@@ -98,7 +100,7 @@ def test_a_failed_probe_is_asked_again_and_a_good_one_is_kept(tmp_path, monkeypa
 
     monkeypatch.setattr(library_controller, "probe", probe)
     video = write_video(tmp_path, "S01E01.mkv")
-    library = LibraryController(None, None, None)
+    library = LibraryController(None, None, None, tmp_path)
 
     assert library._probe(video) == {"error": "ffprobe timed out"}
     assert library._probe(video) == {"duration_s": 60.0}

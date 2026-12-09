@@ -10,27 +10,21 @@ import 'package:learnflex/features/library/domain/entities/resume_point.dart';
 /// enums and the entities the library screen draws. Nothing above this file
 /// knows that `position_ms` exists.
 ///
-/// One field is not on the wire at all: a video's still is a file on this
-/// machine, so [MediaLibraryDto.fromJson] takes a [thumbnailOf] lookup rather
-/// than inventing a key for it.
+/// A video's still is taken by the sidecar into the app's own cache, so it
+/// arrives on the wire as a path like any other field.
 class MediaLibraryDto {
-  factory MediaLibraryDto.fromJson(
-    Map<String, dynamic> json, {
-    String? Function(String path)? thumbnailOf,
-  }) => MediaLibraryDto(
-    folders: _folders(json['folders']),
-    videos: [
-      for (final video in json['videos'] as List)
-        LibraryVideoDto.fromJson(
-          video as Map<String, dynamic>,
-          thumbnail: thumbnailOf?.call(video['path'] as String),
-        ),
-    ],
-    resume: switch (json['resume']) {
-      final Map<String, dynamic> resume => ResumePointDto.fromJson(resume),
-      _ => null,
-    },
-  );
+  factory MediaLibraryDto.fromJson(Map<String, dynamic> json) =>
+      MediaLibraryDto(
+        folders: _folders(json['folders']),
+        videos: [
+          for (final video in json['videos'] as List)
+            LibraryVideoDto.fromJson(video as Map<String, dynamic>),
+        ],
+        resume: switch (json['resume']) {
+          final Map<String, dynamic> resume => ResumePointDto.fromJson(resume),
+          _ => null,
+        },
+      );
 
   static List<LibraryFolderDto> _folders(Object? payload) => [
     for (final folder in payload as List)
@@ -96,24 +90,22 @@ class LibraryVideoDto {
     this.thumbnail,
   });
 
-  factory LibraryVideoDto.fromJson(
-    Map<String, dynamic> json, {
-    String? thumbnail,
-  }) => LibraryVideoDto(
-    path: json['path'] as String,
-    file: json['file'] as String,
-    title: json['title'] as String,
-    episode: json['episode'] as int?,
-    durationMs: json['duration_ms'] as int?,
-    positionMs: json['position_ms'] as int,
-    status: json['status'] as String,
-    subtitles: (json['subtitles'] as List).cast<String>(),
-    hasSubtitles: json['has_subtitles'] as bool,
-    knownPercent: json['known_pct'] as int?,
-    newWords: json['new_words'] as int?,
-    savedWords: json['saved_words'] as int,
-    thumbnail: thumbnail,
-  );
+  factory LibraryVideoDto.fromJson(Map<String, dynamic> json) =>
+      LibraryVideoDto(
+        path: json['path'] as String,
+        file: json['file'] as String,
+        title: json['title'] as String,
+        episode: json['episode'] as int?,
+        durationMs: json['duration_ms'] as int?,
+        positionMs: json['position_ms'] as int,
+        status: json['status'] as String,
+        subtitles: (json['subtitles'] as List).cast<String>(),
+        hasSubtitles: json['has_subtitles'] as bool,
+        knownPercent: json['known_pct'] as int?,
+        newWords: json['new_words'] as int?,
+        savedWords: json['saved_words'] as int,
+        thumbnail: json['thumbnail'] as String?,
+      );
 
   final String path;
   final String file;
@@ -134,7 +126,8 @@ class LibraryVideoDto {
   final int? newWords;
   final int savedWords;
 
-  /// Not on the wire: found on this machine by path.
+  /// The sidecar's still for the video, in the app's cache; null when none
+  /// could be taken.
   final String? thumbnail;
 
   LibraryVideo toDomain() => LibraryVideo(

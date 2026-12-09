@@ -5,8 +5,7 @@ name: Checks
 # or size (design_tokens_test) or its own icon (icons_manager_test) fails here
 # rather than on someone's next local run.
 #
-# A Linux runner: flutter test needs no window, and it is the one platform where
-# the desktop thumbnail lookup is not skipped (@TestOn('linux')).
+# A Linux runner: flutter test needs no window.
 on:
   workflow_dispatch:
   push:

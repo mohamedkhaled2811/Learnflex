@@ -13,4 +13,8 @@ abstract final class AppDataPath {
   /// The speech-recognition model cache, filled on the first transcription and
   /// read from disk (offline) on every load after that.
   static const whisper = 'whisper';
+
+  /// The library's stills, taken by the sidecar from the videos themselves
+  /// and handed to the app by path.
+  static const thumbnails = 'thumbnails';
 }

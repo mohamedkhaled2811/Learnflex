@@ -1047,3 +1047,14 @@ app's default shortcuts moved the focus to the nearest button, and Space could p
 and the scope answers `handled` for that same event, so the focused widget never sees it; every other key — Tab, Enter
 — still reaches it. The scope takes the focus when the screen opens, and a field that lets the focus go hands it back to
 the scope, so the focus never sits above it on the route.
+
+## 2026-12-09 · The library's stills are ours, taken by the sidecar
+
+- **The desktop thumbnail cache is gone** (`system_thumbnails.dart`, `ThumbnailPath`). It only ever
+  existed on Linux and only for a folder some file manager had browsed, so everywhere else the
+  library drew its placeholder glow.
+- **`services/media/thumbnail.py` takes one frame per video with ffmpeg**, a tenth of the way in,
+  into `thumbnails/` in the app's data directory, named by the hash of the file's path. The library
+  read takes them beside the probes; a still newer than its file is kept, one ffmpeg cannot take
+  answers `None` and the placeholder stands.
+- **The path rides the wire** as `thumbnail`, so the app no longer looks anything up itself.

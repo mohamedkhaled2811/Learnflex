@@ -109,19 +109,26 @@ void main() {
       expect(video.newWords, 12);
     });
 
-    test('takes its still from this machine, which is not on the wire', () {
-      final video = MediaLibraryDto.fromJson(
-        libraryJson(videos: [videoJson(path: '/films/one.mkv')]),
-        thumbnailOf: (path) => '/thumbs/${path.hashCode}.png',
-      ).toDomain().videos.single;
+    test('carries the still the sidecar took', () {
+      final withStill = videoJson()
+        ..addAll({'thumbnail': '/data/thumbnails/one.jpg'});
 
-      expect(video.thumbnail, isNotNull);
       expect(
-        MediaLibraryDto.fromJson(
-          libraryJson(videos: [videoJson(path: '/films/one.mkv')]),
-        ).toDomain().videos.single.thumbnail,
+        MediaLibraryDto.fromJson(libraryJson(videos: [withStill]))
+            .toDomain()
+            .videos
+            .single
+            .thumbnail,
+        '/data/thumbnails/one.jpg',
+      );
+      expect(
+        MediaLibraryDto.fromJson(libraryJson(videos: [videoJson()]))
+            .toDomain()
+            .videos
+            .single
+            .thumbnail,
         isNull,
-        reason: 'no lookup, no still',
+        reason: 'no still took, no still carried',
       );
     });
   });

@@ -13,7 +13,6 @@ import 'package:learnflex/core/paths/app_data_paths.dart';
 import 'package:learnflex/core/paths/asset_paths.dart';
 import 'package:learnflex/core/paths/export_paths.dart';
 import 'package:learnflex/core/paths/sidecar_paths.dart';
-import 'package:learnflex/core/paths/thumbnail_paths.dart';
 
 /// The bundled folders and files, by the name the code calls them. Spelled out
 /// because Dart cannot walk a class's members: a new constant gets its check by
@@ -40,12 +39,12 @@ const _assetFiles = <String>{
 /// app-support directory, the folder above the executable, or the environment.
 /// No test can open one, so only their shape is checked.
 ///
-/// The suffixes and env-var names beside them (`SidecarPath.windowsExecutable`,
-/// `ThumbnailPath.extension`, `ThumbnailPath.sizes`) are left out: they are not
-/// locations.
+/// The suffix beside them (`SidecarPath.windowsExecutable`) is left out: it
+/// is not a location.
 const _runtimeFragments = <String, String>{
   'AppDataPath.database': AppDataPath.database,
   'AppDataPath.whisper': AppDataPath.whisper,
+  'AppDataPath.thumbnails': AppDataPath.thumbnails,
   'ExportPath.csvName': ExportPath.csvName,
   'ExportPath.obsidianFolder': ExportPath.obsidianFolder,
   'SidecarPath.root': SidecarPath.root,
@@ -55,8 +54,6 @@ const _runtimeFragments = <String, String>{
   'SidecarPath.bundledFolder': SidecarPath.bundledFolder,
   'SidecarPath.bundledName': SidecarPath.bundledName,
   'SidecarPath.macOsResources': SidecarPath.macOsResources,
-  'ThumbnailPath.folder': ThumbnailPath.folder,
-  'ThumbnailPath.fallback': ThumbnailPath.fallback,
 };
 
 /// The asset paths `pubspec.yaml` registers: an `assets:` entry, or the `asset:`
@@ -143,10 +140,6 @@ void main() {
 
   test('a resolver joins its fragments onto the directory it was given', () {
     expect(
-      ThumbnailPath.fileIn('/cache', 'large', 'abc123'),
-      '/cache${separator}thumbnails${separator}large${separator}abc123.png',
-    );
-    expect(
       SidecarPath.mainIn('/repo'),
       '/repo${separator}sidecar${separator}main.py',
     );
@@ -212,17 +205,6 @@ void main() {
       reason:
           'these name an asset by hand instead of through the catalog:\n'
           '${offenders.join('\n')}',
-    );
-  });
-
-  test('the thumbnail cache home comes from the environment', () {
-    expect(
-      ThumbnailPath.cacheHomeIn({'XDG_CACHE_HOME': '/xdg', 'HOME': '/home'}),
-      '/xdg',
-    );
-    expect(
-      ThumbnailPath.cacheHomeIn({'HOME': '/home'}),
-      '/home$separator.cache',
     );
   });
 }

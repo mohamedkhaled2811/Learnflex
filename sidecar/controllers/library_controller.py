@@ -11,7 +11,7 @@ from controllers.errors import Invalid
 from controllers.profile_controller import ProfileController
 from controllers.settings_controller import SettingsController
 from repositories import DeckRepository, MediaRepository, VocabularyRepository, WordStatusRepository
-from services.media import find_subtitle_tracks, probe
+from services.media import capture_thumbnail, find_subtitle_tracks, probe
 
 VIDEO_EXTS = {".mkv", ".mp4", ".m4v", ".mov", ".avi", ".webm", ".ts", ".m2ts", ".mts", ".flv", ".wmv", ".asf",
               ".mpg", ".mpeg", ".vob", ".ogv", ".3gp"}
@@ -46,10 +46,13 @@ def _relative(file: Path, folder: Path) -> str:
 
 
 class LibraryController:
-    def __init__(self, sessions: sessionmaker[Session], settings: SettingsController, profiles: ProfileController):
+    def __init__(self, sessions: sessionmaker[Session], settings: SettingsController,
+                 profiles: ProfileController, thumbnails: Path):
         self.sessions = sessions
         self.settings = settings
         self.profiles = profiles
+        # The folder our own stills live in, inside the app's data directory.
+        self.thumbnails = thumbnails
         # ffprobe's answer per file, with the file's stamp: a library is read on every launch, and a file that
         # hasn't changed since only needs its answer read back.
         self._probed: dict[str, tuple[tuple[int, int], dict]] = {}
@@ -69,14 +72,15 @@ class LibraryController:
         files = list(found.values())
 
         probes = self._probe_all(files)
+        stills = self._stills(files, probes)
         profile_id, learner = self.profiles.active_learner()
         with self.sessions.begin() as s:
             rows = MediaRepository(s).by_paths([str(f) for f in files])
             known = WordStatusRepository(s).known_lemmas(profile_id, learner.target_lang)
             saved = {m.id: n for m, n, *_ in VocabularyRepository(s).films(profile_id)}
             decks = DeckRepository(s)
-            videos = [self._video(decks, f, p, rows.get(str(f)), profile_id, known, saved)
-                      for f, p in zip(files, probes)]
+            videos = [self._video(decks, f, p, rows.get(str(f)), profile_id, known, saved, still)
+                      for f, p, still in zip(files, probes, stills)]
             opened = [rows[v["path"]] for v in videos if v["status"] == "progress"]
             last = max(opened, key=lambda m: m.opened_at or 0, default=None)
             resume = None if last is None else {
@@ -119,9 +123,19 @@ class LibraryController:
             self._probed[str(file)] = (key, answer)
         return answer
 
+    def _stills(self, files: list[Path], probes: list[dict]) -> list[Path | None]:
+        """Each file's still, taken beside the probes: the first read pays
+        ffmpeg's seek per file, later reads only stat the cache."""
+        with ThreadPoolExecutor(8) as pool:
+            return list(pool.map(self._still, zip(files, probes)))
+
+    def _still(self, pair: tuple[Path, dict]) -> Path | None:
+        file, probed = pair
+        return capture_thumbnail(file, self.thumbnails, probed.get("duration_s"))
+
     @staticmethod
     def _video(decks: DeckRepository, file: Path, probed: dict, media, profile_id: int, known: set[str],
-               saved: dict[str, int]) -> dict:
+               saved: dict[str, int], thumbnail: Path | None) -> dict:
         tracks = [t for t in find_subtitle_tracks(file, probed.get("streams", [])) if not t["image"]]
         position = (media.last_position_ms or 0) if media else 0
         episode = EPISODE.search(file.stem)
@@ -138,6 +152,7 @@ class LibraryController:
             "known_pct": None,
             "new_words": None,
             "saved_words": saved.get(media.id, 0) if media else 0,
+            "thumbnail": str(thumbnail) if thumbnail else None,
         }
         deck = decks.latest_for_media(profile_id, media.id) if media else None
         if deck and deck.content_word_count:

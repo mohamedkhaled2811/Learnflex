@@ -42,7 +42,7 @@ def create_app(token: str, database_url: str, data_dir: Path) -> FastAPI:
     state.tutor = TutorController(sessions, state.settings, state.profiles)
     state.vocabulary = VocabularyController(sessions)
     state.review = ReviewController(sessions)
-    state.library = LibraryController(sessions, state.settings, state.profiles)
+    state.library = LibraryController(sessions, state.settings, state.profiles, data_dir / "thumbnails")
     state.transcriptions = TranscriptionController(sessions, data_dir / "whisper", state.settings, state.profiles)
 
     for error, status in ERROR_STATUS.items():
