@@ -265,7 +265,7 @@
   "@couldntLoadReview": {"placeholders": {"error": {"type": "Object"}}},
   "reviewProgress": "Review · {current} of {total}",
   "@reviewProgress": {"placeholders": {"current": {"type": "Object"}, "total": {"type": "Object"}}},
-  "showAnswer": "Show answer  (Space)",
+  "showAnswer": "Show answer  (Enter)",
   "keyHint": "key {n}",
   "@keyHint": {"placeholders": {"n": {"type": "int"}}},
   "fsrsBlurb": "Intervals come from FSRS: each word gets its own.",

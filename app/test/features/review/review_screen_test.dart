@@ -57,7 +57,11 @@ void main() {
     });
   });
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    bool active = true,
+    bool embedded = false,
+  }) async {
     tester.view
       ..physicalSize = const Size(1400, 1000)
       ..devicePixelRatio = 1;
@@ -69,17 +73,26 @@ void main() {
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: const ReviewScreen(nativeRtl: true),
+          home: ReviewScreen(
+            nativeRtl: true,
+            embedded: embedded,
+            active: active,
+          ),
         ),
       ),
     );
     await tester.pumpAndSettle();
   }
 
-  testWidgets('review: Space shows the answer, 3 grades Good', (tester) async {
+  testWidgets('review: Space turns the clip, Enter shows the answer, 3 grades '
+      'Good', (tester) async {
     await pump(tester);
     expect(find.text('REVIEW · 1 OF 2'), findsOneWidget);
+    // Space is the clip's, never the card's: the answer stays covered.
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pumpAndSettle();
+    expect(find.text('Show answer  (Enter)'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     // The Good button's interval, from the preview above.
     expect(find.text('3 days'), findsOneWidget);
@@ -88,6 +101,16 @@ void main() {
     verify(() => sidecar.send('POST', '/review/1', {'rating': 'good'}))
         .called(1);
     expect(find.text('REVIEW · 2 OF 2'), findsOneWidget);
+  });
+
+  testWidgets('an offstage review tab takes no keys', (tester) async {
+    await pump(tester, active: false, embedded: true);
+    expect(find.text('REVIEW · 1 OF 2'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
+    await tester.pumpAndSettle();
+    expect(find.text('Show answer  (Enter)'), findsOneWidget);
+    expect(find.text('REVIEW · 1 OF 2'), findsOneWidget);
   });
 
   testWidgets("the film's words are down the side, the next film below", (

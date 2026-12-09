@@ -265,7 +265,7 @@
   "@couldntLoadReview": {"placeholders": {"error": {"type": "Object"}}},
   "reviewProgress": "مراجعة · {current} من {total}",
   "@reviewProgress": {"placeholders": {"current": {"type": "Object"}, "total": {"type": "Object"}}},
-  "showAnswer": "إظهار الإجابة  (مسافة)",
+  "showAnswer": "إظهار الإجابة  (Enter)",
   "keyHint": "مفتاح {n}",
   "@keyHint": {"placeholders": {"n": {"type": "int"}}},
   "fsrsBlurb": "تأتي الفواصل الزمنية من FSRS: لكل كلمة فواصلها الخاصة.",

@@ -43,7 +43,6 @@ const _catalog = <String, LogicalKeyboardKey>{
   'AppKeys.quizKnown': AppKeys.quizKnown,
   'AppKeys.quizUnknown': AppKeys.quizUnknown,
   'AppKeys.reveal': AppKeys.reveal,
-  'AppKeys.revealAlt': AppKeys.revealAlt,
   'AppKeys.openCard': AppKeys.openCard,
   'AppKeys.openCardAlt': AppKeys.openCardAlt,
 };
@@ -66,8 +65,7 @@ const _expected = <String, LogicalKeyboardKey>{
   'AppKeys.leave': LogicalKeyboardKey.escape,
   'AppKeys.quizKnown': LogicalKeyboardKey.keyK,
   'AppKeys.quizUnknown': LogicalKeyboardKey.keyD,
-  'AppKeys.reveal': LogicalKeyboardKey.space,
-  'AppKeys.revealAlt': LogicalKeyboardKey.enter,
+  'AppKeys.reveal': LogicalKeyboardKey.enter,
   'AppKeys.openCard': LogicalKeyboardKey.enter,
   'AppKeys.openCardAlt': LogicalKeyboardKey.space,
 };

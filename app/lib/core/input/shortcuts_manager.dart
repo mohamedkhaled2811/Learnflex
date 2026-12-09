@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 ///
 /// Names follow the action, because that is what a screen asks for. The same key
 /// can appear under two names where two screens do different things with it —
-/// Space plays and pauses in the player and turns a review card — and both names
+/// Space plays and pauses in the player and in a review clip — and both names
 /// point at one constant below, so the key itself is written down here once.
 abstract final class AppKeys {
   // The keys two screens bind, written once so neither can drift.
@@ -34,9 +34,9 @@ abstract final class AppKeys {
   static const quizKnown = LogicalKeyboardKey.keyK;
   static const quizUnknown = LogicalKeyboardKey.keyD;
 
-  // The review screen: Space or Enter turns the card, and 1–4 grade it.
-  static const reveal = _space;
-  static const revealAlt = _enter;
+  // The review screen: Space plays or pauses the clip, Enter shows the
+  // answer, and 1–4 grade it.
+  static const reveal = _enter;
 
   /// The grade keys, in the order the grades are offered.
   static const grades = [

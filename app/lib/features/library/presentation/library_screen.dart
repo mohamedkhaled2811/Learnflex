@@ -377,7 +377,11 @@ class _LibraryScreenState extends State<LibraryScreen>
                   Expanded(
                     child: BlocProvider(
                       create: (_) => _createReview(),
-                      child: ReviewScreen(nativeRtl: nativeRtl, embedded: true),
+                      child: ReviewScreen(
+                        nativeRtl: nativeRtl,
+                        embedded: true,
+                        active: _tab == 2,
+                      ),
                     ),
                   ),
                 ],

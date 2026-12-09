@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -34,17 +36,24 @@ typedef ReviewRequest = ({String? film, bool nativeRtl});
 ///
 /// Standalone it is a page of its own; embedded in the library's tabs it
 /// drops its scaffold, ground and top bar, which the shell above it gives.
+/// Space plays or pauses the clip, Enter shows the answer, 1–4 grade it.
 class ReviewScreen extends StatefulWidget {
   const ReviewScreen({
     super.key,
     required this.nativeRtl,
     this.embedded = false,
+    this.active = true,
   });
 
   final bool nativeRtl;
 
   /// Drawn inside the library's page rather than as a page of its own.
   final bool embedded;
+
+  /// Whether this screen is the one on show. As a tab it stays mounted
+  /// offstage, so while another tab shows the keys are not ours and the
+  /// clip does not play on unseen.
+  final bool active;
 
   @override
   State<ReviewScreen> createState() => _ReviewScreenState();
@@ -59,17 +68,60 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
   GlobalKey _cardKey(int index) => _cards.putIfAbsent(index, GlobalKey.new);
 
-  KeyEventResult onKey(FocusNode _, KeyEvent k) {
-    if (k is! KeyDownEvent) return KeyEventResult.ignored;
-    final key = k.logicalKey;
-    if (key == AppKeys.reveal || key == AppKeys.revealAlt) {
-      context.read<ReviewCubit>().reveal();
-      return KeyEventResult.handled;
+  /// The clip of the card being reviewed, turned by Space from here.
+  final _clip = ClipController();
+
+  /// The last key [_onKey] ran something for, kept back from the focused
+  /// widget by the [FocusScope] in [build] — the player's own guard, for
+  /// the same reason: a key answered here must not also press whatever
+  /// button holds the focus.
+  KeyEvent? _ran;
+
+  @override
+  void initState() {
+    super.initState();
+    // On `HardwareKeyboard`, before the focus tree, so a focused button or
+    // the clip's video cannot swallow the keys — on Windows either could
+    // take the focus and leave Space dead. It comes off again in dispose,
+    // and while another tab or route is on show it answers nothing.
+    HardwareKeyboard.instance.addHandler(_onKey);
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
+    super.dispose();
+  }
+
+  bool _onKey(KeyEvent e) {
+    final ran = _runKey(e);
+    if (ran) _ran = e;
+    return ran;
+  }
+
+  bool _runKey(KeyEvent e) {
+    if (e is! KeyDownEvent || e is KeyRepeatEvent) return false;
+    if (!widget.active) return false;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
+    final focused = FocusManager.instance.primaryFocus?.context;
+    if (focused?.findAncestorStateOfType<EditableTextState>() != null) {
+      return false;
+    }
+    final key = e.logicalKey;
+    if (key == AppKeys.playPause) {
+      unawaited(_clip.toggle());
+      return true;
+    }
+    final cubit = context.read<ReviewCubit>();
+    if (key == AppKeys.reveal) {
+      if (cubit.state.revealed) return false;
+      cubit.reveal();
+      return true;
     }
     final i = AppKeys.grades.indexOf(key);
-    if (i < 0) return KeyEventResult.ignored;
-    saveGrade(grades(context.l10n)[i].rating);
-    return KeyEventResult.handled;
+    if (i < 0) return false;
+    unawaited(saveGrade(grades(context.l10n)[i].rating));
+    return true;
   }
 
   Future<void> saveGrade(String rating) async {
@@ -90,9 +142,11 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final body = Focus(
+    final body = FocusScope(
       autofocus: true,
-      onKeyEvent: onKey,
+      onKeyEvent: (_, e) => identical(e, _ran)
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored,
       child: Padding(
         padding: const EdgeInsets.all(AppSize.inset),
         child: Column(
@@ -235,6 +289,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
         entry: entry,
         nativeRtl: widget.nativeRtl,
         onGrade: saveGrade,
+        clip: _clip,
+        active: widget.active,
       );
     }
     if (state.graded[entry.id] case final String rating) {
@@ -481,12 +537,20 @@ class _CurrentCard extends StatelessWidget {
     required this.entry,
     required this.nativeRtl,
     required this.onGrade,
+    required this.clip,
+    required this.active,
   });
 
   final ReviewState state;
   final VocabEntry entry;
   final bool nativeRtl;
   final ValueChanged<String> onGrade;
+
+  /// Space from the screen above turns this card's clip.
+  final ClipController clip;
+
+  /// False while another tab is on show: the clip stays paused.
+  final bool active;
 
   /// Reviewed before it was due: only a film's session holds such words.
   bool get _early {
@@ -533,6 +597,8 @@ class _CurrentCard extends StatelessWidget {
             playable: entry.canPlay,
             sentence: entry.sentence,
             term: entry.term,
+            active: active,
+            controller: clip,
           ),
           const SizedBox(height: AppScale.s18),
           if (!state.revealed)

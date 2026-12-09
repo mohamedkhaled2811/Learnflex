@@ -13,6 +13,27 @@ import 'package:learnflex/core/widgets/highlighted_line.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+/// Talk to a [ClipView] from outside it: the review screen's Space key
+/// turns the clip the card is showing.
+class ClipController {
+  Object? _owner;
+  Future<void> Function()? _toggle;
+
+  void _attach(Object owner, Future<void> Function() toggle) {
+    _owner = owner;
+    _toggle = toggle;
+  }
+
+  void _detach(Object owner) {
+    if (!identical(_owner, owner)) return;
+    _owner = null;
+    _toggle = null;
+  }
+
+  /// Pauses a playing clip; plays a paused one, from the start once it ended.
+  Future<void> toggle() => _toggle?.call() ?? Future.value();
+}
+
 /// A line of a film in its own small player, drawn over the bottom of the
 /// picture, with buttons under it to pause, play and repeat the clip. A file
 /// that is missing or cannot play shows the line as text.
@@ -25,6 +46,8 @@ class ClipView extends StatefulWidget {
     required this.sentence,
     required this.term,
     this.playable = true,
+    this.active = true,
+    this.controller,
   });
 
   /// The film file to open. Only read when [playable].
@@ -39,11 +62,19 @@ class ClipView extends StatefulWidget {
   /// False when the file is known to be gone.
   final bool playable;
 
+  /// False while the screen holding the clip is not the one on show: the
+  /// clip pauses instead of playing on unseen, and stays paused until
+  /// played again.
+  final bool active;
+
+  /// How a screen outside the clip plays and pauses it.
+  final ClipController? controller;
+
   @override
   State<ClipView> createState() => _ClipViewState();
 }
 
-class _ClipViewState extends State<ClipView> {
+class _ClipViewState extends State<ClipView> with WidgetsBindingObserver {
   Player? player;
   VideoController? controller;
   StreamSubscription<Duration>? stopper;
@@ -52,7 +83,24 @@ class _ClipViewState extends State<ClipView> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    widget.controller?._attach(this, toggle);
     if (widget.playable) start();
+  }
+
+  @override
+  void didUpdateWidget(ClipView old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.controller, widget.controller)) {
+      old.controller?._detach(this);
+      widget.controller?._attach(this, toggle);
+    }
+    if (old.active && !widget.active) unawaited(pause());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState appState) {
+    if (appState != AppLifecycleState.resumed) unawaited(pause());
   }
 
   Future<void> start() async {
@@ -77,7 +125,13 @@ class _ClipViewState extends State<ClipView> {
     final p = player;
     if (p == null) return;
     await p.seek(widget.from);
+    if (!widget.active) return;
     await p.play();
+  }
+
+  /// Stops the picture moving; the position stays where it stopped.
+  Future<void> pause() async {
+    await player?.pause();
   }
 
   /// Pauses a playing clip; else plays on, from the start once it has ended.
@@ -92,6 +146,8 @@ class _ClipViewState extends State<ClipView> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    widget.controller?._detach(this);
     stopper?.cancel();
     player?.dispose();
     super.dispose();
