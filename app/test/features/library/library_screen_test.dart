@@ -5,6 +5,8 @@ import 'package:learnflex/core/sidecar/sidecar_client.dart';
 import 'package:learnflex/features/library/data/library_api_repository.dart';
 import 'package:learnflex/features/library/presentation/cubit/library_cubit.dart';
 import 'package:learnflex/features/library/presentation/library_screen.dart';
+import 'package:learnflex/features/library/presentation/widgets/folder_card.dart';
+import 'package:learnflex/features/library/presentation/widgets/video_card.dart';
 import 'package:learnflex/features/profiles/data/profiles_api_repository.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
 import 'package:learnflex/features/settings/domain/repositories/media_folder_repository.dart';
@@ -239,7 +241,14 @@ void main() {
       await pump(tester, const Size(1440, 1400), wire: nested);
 
       expect(find.text('Dark'), findsOneWidget);
-      expect(find.text('1 of 3 watched'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(FolderCard),
+          matching: find.byType(VideoCard),
+        ),
+        findsNWidgets(3),
+        reason: 'a folder that fits its row draws its videos like cards',
+      );
       expect(find.text('heat'), findsOneWidget);
       expect(find.text('loose'), findsOneWidget);
       expect(find.text('one'), findsOneWidget);
@@ -261,6 +270,14 @@ void main() {
       );
 
       expect(find.text('4 more videos'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(FolderCard),
+          matching: find.byType(VideoCard),
+        ),
+        findsNothing,
+        reason: 'a full row titles its videos under their stills',
+      );
 
       await tester.tap(find.text('4 more videos'));
       await tester.pumpAndSettle();

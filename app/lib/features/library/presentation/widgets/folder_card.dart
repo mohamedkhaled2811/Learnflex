@@ -17,8 +17,8 @@ import 'package:learnflex/features/library/presentation/cubit/library_state.dart
 import 'package:learnflex/features/library/presentation/library_labels.dart';
 import 'package:learnflex/features/library/presentation/widgets/video_card.dart';
 
-/// A folder in the grid: a row that names it and says how much of it was
-/// watched, then its videos side by side, each ready to play.
+/// A folder in the grid: a row that names it, then its videos side by side,
+/// each ready to play.
 class FolderCard extends StatelessWidget {
   const FolderCard({
     super.key,
@@ -64,89 +64,24 @@ class FolderCard extends StatelessWidget {
       color: ColorManager.menuSurface,
       clipBehavior: Clip.antiAlias,
       shape: AppBorders.card,
-      child: Padding(
-        padding: const EdgeInsets.all(AppScale.s14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _Header(folder: folder, onOpen: onOpen),
-            if (videos.isNotEmpty) ...[
-              const SizedBox(height: AppScale.s12),
-              _Videos(
-                videos: videos,
-                index: index,
-                resume: resume,
-                onPlay: onPlay,
-                onOpen: onOpen,
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The folder's own row: its name, what was watched of it, and the way to the
-/// videos the card leaves out.
-class _Header extends StatelessWidget {
-  const _Header({required this.folder, required this.onOpen});
-
-  final VideoFolder folder;
-  final VoidCallback onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final total = folder.videos.length;
-    return Semantics(
-      button: true,
-      label: l10n.folderCard(folder.name, total),
       child: InkWell(
         onTap: onOpen,
         borderRadius: BorderRadius.circular(AppRadii.notice),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppScale.s2),
-          child: Row(
+          padding: const EdgeInsets.all(AppScale.s14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Icon(
-                AppIcons.folder,
-                size: AppSize.controlIconSmall,
-                color: ColorManager.muted,
-              ),
-              const SizedBox(width: AppScale.s8),
-              Expanded(
-                child: Text(
-                  folder.name,
-                  maxLines: VideoCard.titleMaxLines,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.semiBold(
-                    size: AppFontSize.s17,
-                    color: ColorManager.white,
-                  ),
+              _Header(folder: folder),
+              if (videos.isNotEmpty) ...[
+                const SizedBox(height: AppScale.s12),
+                _Videos(
+                  videos: videos,
+                  index: index,
+                  resume: resume,
+                  onPlay: onPlay,
                 ),
-              ),
-              const SizedBox(width: AppScale.s10),
-              Text(
-                l10n.watchedOfTotal(folder.watched, total),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTextStyles.mutedAt(AppFontSize.s13),
-              ),
-              const SizedBox(width: AppScale.s12),
-              Text(
-                l10n.openFolder,
-                style: AppTextStyles.medium(
-                  size: AppFontSize.s13,
-                  color: ColorManager.text,
-                ),
-              ),
-              const SizedBox(width: AppScale.s4),
-              const Icon(
-                AppIcons.forward,
-                size: AppScale.s16,
-                color: ColorManager.muted,
-              ),
+              ],
             ],
           ),
         ),
@@ -155,24 +90,69 @@ class _Header extends StatelessWidget {
   }
 }
 
+/// The folder's own row: its name and the way into it.
+class _Header extends StatelessWidget {
+  const _Header({required this.folder});
+
+  final VideoFolder folder;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final total = folder.videos.length;
+    return Semantics(
+      button: true,
+      label: l10n.folderCard(folder.name, total),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppScale.s2),
+        child: Row(
+          children: [
+            const Icon(
+              AppIcons.folder,
+              size: AppSize.controlIconSmall,
+              color: ColorManager.muted,
+            ),
+            const SizedBox(width: AppScale.s8),
+            Expanded(
+              child: Text(
+                folder.name,
+                maxLines: VideoCard.titleMaxLines,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.semiBold(
+                  size: AppFontSize.s17,
+                  color: ColorManager.white,
+                ),
+              ),
+            ),
+            const SizedBox(width: AppScale.s10),
+            const Icon(
+              AppIcons.forward,
+              size: AppScale.s16,
+              color: ColorManager.muted,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// The folder's videos as one row: as many as fit, then a tile with how many
-/// more it holds. The row is centred when it cannot fill the card.
+/// more it holds. A video the card has room to show at a card's size is drawn
+/// like one, its title over its still; a smaller one carries its title under
+/// it, so the row can stay dense without crowding the picture.
 class _Videos extends StatelessWidget {
   const _Videos({
     required this.videos,
     required this.index,
     required this.resume,
     required this.onPlay,
-    required this.onOpen,
   });
 
   final List<LibraryVideo> videos;
   final int index;
   final String? resume;
   final ValueChanged<LibraryVideo> onPlay;
-
-  /// Opens the folder, where the videos the row leaves out sit.
-  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -192,25 +172,32 @@ class _Videos extends StatelessWidget {
       return Row(
         mainAxisAlignment: filled
             ? MainAxisAlignment.start
-            : MainAxisAlignment.center,
+            : MainAxisAlignment.spaceEvenly,
         children: [
           for (final (i, v) in videos.take(shown).indexed) ...[
             if (i > 0) const SizedBox(width: gap),
             SizedBox(
               width: width,
-              child: _VideoChip(
-                video: v,
-                index: index + i,
-                resuming: v.path == resume,
-                onPlay: () => onPlay(v),
-              ),
+              child: fits
+                  ? VideoCard(
+                      video: v,
+                      index: index + i,
+                      resuming: v.path == resume,
+                      onOpen: () => onPlay(v),
+                    )
+                  : _VideoChip(
+                      video: v,
+                      index: index + i,
+                      resuming: v.path == resume,
+                      onPlay: () => onPlay(v),
+                    ),
             ),
           ],
           if (!fits) ...[
             const SizedBox(width: gap),
             SizedBox(
               width: width,
-              child: _MoreChip(rest: videos.length - shown, onOpen: onOpen),
+              child: _MoreChip(rest: videos.length - shown),
             ),
           ],
         ],
@@ -222,10 +209,9 @@ class _Videos extends StatelessWidget {
 /// The last tile of a folder's row: how many videos the card leaves out, and
 /// the way into the folder that holds them.
 class _MoreChip extends StatelessWidget {
-  const _MoreChip({required this.rest, required this.onOpen});
+  const _MoreChip({required this.rest});
 
   final int rest;
-  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -234,42 +220,38 @@ class _MoreChip extends StatelessWidget {
     return Semantics(
       button: true,
       label: l10n.moreVideos(rest),
-      child: InkWell(
-        onTap: onOpen,
-        borderRadius: shape,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AspectRatio(
-              aspectRatio: LibrarySize.frameAspect,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: ColorManager.fill,
-                  borderRadius: shape,
-                  border: AppBorders.glass,
-                ),
-                child: const Center(
-                  child: Icon(
-                    AppIcons.folder,
-                    size: AppSize.controlIcon,
-                    color: ColorManager.muted,
-                  ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AspectRatio(
+            aspectRatio: LibrarySize.frameAspect,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: ColorManager.fill,
+                borderRadius: shape,
+                border: AppBorders.glass,
+              ),
+              child: const Center(
+                child: Icon(
+                  AppIcons.folder,
+                  size: AppSize.controlIcon,
+                  color: ColorManager.muted,
                 ),
               ),
             ),
-            const SizedBox(height: AppScale.s6),
-            Text(
-              l10n.moreVideos(rest),
-              maxLines: VideoCard.titleMaxLines,
-              overflow: TextOverflow.ellipsis,
-              style: AppTextStyles.regular(
-                size: AppFontSize.s13,
-                color: ColorManager.text,
-              ),
+          ),
+          const SizedBox(height: AppScale.s6),
+          Text(
+            l10n.moreVideos(rest),
+            maxLines: VideoCard.titleMaxLines,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.regular(
+              size: AppFontSize.s13,
+              color: ColorManager.text,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
