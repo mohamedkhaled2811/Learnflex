@@ -61,4 +61,31 @@ void main() {
       expect(cubit.state.folder.entries.whereType<VideoFolder>(), hasLength(1));
     },
   );
+
+  test(
+    're-reads a library still being measured until the measurements land',
+    () async {
+      final library = FakeLibrary();
+      final answers = [
+        MediaLibrary(folders: const [root], probing: true),
+        const MediaLibrary(folders: [root]),
+      ];
+      var read = 0;
+      when(library.library).thenAnswer((_) async => Right(answers[read++]));
+      final cubit = LibraryCubit(library, AddMediaFolder(FakeFolders()));
+
+      await cubit.refresh();
+      expect(cubit.state.library?.probing, isTrue);
+      expect(read, 1);
+
+      // The retry waits a second; wait it out rather than counting it.
+      for (var waited = 0; waited < 100 && read < 2; waited++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+
+      expect(read, 2);
+      expect(cubit.state.library?.probing, isFalse);
+      await cubit.close();
+    },
+  );
 }

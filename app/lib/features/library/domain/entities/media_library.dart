@@ -27,6 +27,7 @@ class MediaLibrary extends Equatable {
     this.folders = const [],
     this.videos = const [],
     this.resume,
+    this.probing = false,
   });
 
   /// The folders the library reads, in the order they were added.
@@ -37,6 +38,10 @@ class MediaLibrary extends Equatable {
 
   /// The video in progress opened last; null when none is.
   final ResumePoint? resume;
+
+  /// The sidecar is still measuring videos it has not measured before —
+  /// their durations, tracks and stills arrive with a later read.
+  final bool probing;
 
   /// The library as the grid browses it: the videos straight inside an added
   /// folder, then every subfolder as a [VideoFolder], or as its video when it
@@ -108,7 +113,7 @@ class MediaLibrary extends Equatable {
   static const _separators = ['/', r'\'];
 
   @override
-  List<Object?> get props => [folders, videos, resume];
+  List<Object?> get props => [folders, videos, resume, probing];
 }
 
 /// A folder on disk while the shelf is built: its videos and subfolders, in

@@ -29,7 +29,8 @@ Map<String, dynamic> libraryJson({
   ],
   List<Map<String, dynamic>> videos = const [],
   Map<String, dynamic>? resume,
-}) => {'folders': folders, 'videos': videos, 'resume': resume};
+  bool probing = false,
+}) => {'folders': folders, 'videos': videos, 'resume': resume, 'probing': probing};
 
 void main() {
   group('a library', () {
@@ -58,6 +59,16 @@ void main() {
       expect(library.folders, isEmpty);
       expect(library.videos, isEmpty);
       expect(library.featured, isNull);
+    });
+
+    test('carries whether the sidecar is still measuring its videos', () {
+      final probing = MediaLibraryDto.fromJson(
+        libraryJson(probing: true),
+      ).toDomain();
+      final measured = MediaLibraryDto.fromJson(libraryJson()).toDomain();
+
+      expect(probing.probing, isTrue);
+      expect(measured.probing, isFalse);
     });
   });
 

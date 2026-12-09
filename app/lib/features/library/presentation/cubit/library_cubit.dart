@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:learnflex/core/error/result.dart';
 import 'package:learnflex/core/state/app_cubit.dart';
@@ -18,6 +20,12 @@ class LibraryCubit extends AppCubit<LibraryState> {
   /// dropped.
   int _request = 0;
 
+  /// How long a library the sidecar is still measuring waits before it is
+  /// read again; a read that still answers probing asks again.
+  static const _probingRetryDelay = Duration(seconds: 1);
+
+  Timer? _probingRetry;
+
   /// The first load: the library and the provider.
   Future<void> load() => Future.wait([refresh(), loadProvider()]);
 
@@ -30,7 +38,15 @@ class LibraryCubit extends AppCubit<LibraryState> {
     if (isClosed || request != _request) return;
     result.fold(
       (failure) => emit(state.copyWith(loading: false, error: failure.message)),
-      (library) => emit(state.copyWith(library: library, loading: false)),
+      (library) {
+        emit(state.copyWith(library: library, loading: false));
+        _probingRetry?.cancel();
+        if (library.probing) {
+          _probingRetry = Timer(_probingRetryDelay, () {
+            if (!isClosed && request == _request) refresh();
+          });
+        }
+      },
     );
   }
 
@@ -71,6 +87,12 @@ class LibraryCubit extends AppCubit<LibraryState> {
   /// root.
   void closeTo(int depth) =>
       emit(state.copyWith(trail: _shown.take(depth).toList()));
+
+  @override
+  Future<void> close() {
+    _probingRetry?.cancel();
+    return super.close();
+  }
 
   /// The trail down to the folder the grid shows; a folder a refresh took
   /// away, and the ones under it, are dropped.

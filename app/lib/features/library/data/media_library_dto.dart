@@ -24,6 +24,7 @@ class MediaLibraryDto {
           final Map<String, dynamic> resume => ResumePointDto.fromJson(resume),
           _ => null,
         },
+        probing: json['probing'] as bool? ?? false,
       );
 
   static List<LibraryFolderDto> _folders(Object? payload) => [
@@ -35,16 +36,21 @@ class MediaLibraryDto {
     this.folders = const [],
     this.videos = const [],
     this.resume,
+    this.probing = false,
   });
 
   final List<LibraryFolderDto> folders;
   final List<LibraryVideoDto> videos;
   final ResumePointDto? resume;
 
+  /// The sidecar is still measuring videos it has not measured before.
+  final bool probing;
+
   MediaLibrary toDomain() => MediaLibrary(
     folders: [for (final folder in folders) folder.toDomain()],
     videos: [for (final video in videos) video.toDomain()],
     resume: resume?.toDomain(),
+    probing: probing,
   );
 }
 
