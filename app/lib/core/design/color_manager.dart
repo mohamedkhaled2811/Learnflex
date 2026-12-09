@@ -98,14 +98,14 @@ abstract final class ColorManager {
   static const transparent = Colors.transparent;
 
   // The accent family. Variables, not constants, while the design lab
-  // reseats them at runtime; they hold the shipped palette until it does.
-  static Color accent = Color(0xFF5865F2);
+  // reseats them at runtime; they hold violet, the chosen palette, until then.
+  static Color accent = Color(0xFF7C3AED);
 
-  static Color accentSoft = Color(0xFF8C95FF);
+  static Color accentSoft = Color(0xFFB79CFF);
 
-  static Color progress = Color(0xFF66C0F4);
+  static Color progress = Color(0xFFA78BFA);
 
-  static Color translation = Color(0xFF9FD8FF);
+  static Color translation = Color(0xFFDDD0FF);
 
   static const expression = Color(0xFFF0B232);
 

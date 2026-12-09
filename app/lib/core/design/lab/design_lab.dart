@@ -9,7 +9,7 @@ import 'lab_palettes.dart';
 class DesignLabState {
   const DesignLabState({
     this.background = LabBackgrounds.gradient,
-    this.theme = LabThemes.indigo,
+    this.theme = LabThemes.violet,
     this.open = false,
   });
 
@@ -52,7 +52,7 @@ abstract final class DesignLab {
 
   /// Back to the app's own background and theme, with the panel left open.
   static void reset() {
-    _reseat(LabThemes.indigo);
+    _reseat(LabThemes.violet);
     state.value = DesignLabState(open: state.value.open);
   }
 

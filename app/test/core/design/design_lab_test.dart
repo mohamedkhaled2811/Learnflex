@@ -81,7 +81,7 @@ void main() {
               c.decoration is BoxDecoration &&
               (c.decoration as BoxDecoration).color == color,
         );
-    expect(showing(LabThemes.indigo.accent), isTrue);
+    expect(showing(LabThemes.violet.accent), isTrue);
     await tester.tap(find.text('Emerald'));
     await tester.pump();
     expect(showing(LabThemes.emerald.accent), isTrue);

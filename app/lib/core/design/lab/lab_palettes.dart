@@ -83,6 +83,9 @@ abstract final class LabBackgrounds {
   /// The app's own indigo-and-plum gradient, the one being compared against.
   static const gradient = LabBackground(name: 'Gradient');
 
+  /// Pure black: a letterbox bar and the ground are the same colour.
+  static const black = LabBackground(name: 'Black', color: Color(0xFF000000));
+
   /// The closest solid to the gradient: a neutral blue-black.
   static const ink = LabBackground(name: 'Ink', color: Color(0xFF0A0C12));
 
@@ -121,6 +124,7 @@ abstract final class LabBackgrounds {
 
   static const all = [
     gradient,
+    black,
     ink,
     midnight,
     slate,
@@ -148,7 +152,7 @@ abstract final class LabThemes {
     progress: Color(0xFF66C0F4),
     translation: Color(0xFF9FD8FF),
     onAccent: Color(0xFFFFFFFF),
-    note: 'The current palette: indigo action, sky progress.',
+    note: 'The shipped palette: indigo action, sky progress.',
   );
 
   /// The classic learning-app blue.
@@ -203,7 +207,7 @@ abstract final class LabThemes {
     progress: Color(0xFFA78BFA),
     translation: Color(0xFFDDD0FF),
     onAccent: Color(0xFFFFFFFF),
-    note: 'The closest to the current indigo, one step warmer.',
+    note: 'Chosen: the old indigo, one step warmer.',
   );
 
   /// Energetic, and careful with the saved pink.
