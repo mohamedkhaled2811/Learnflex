@@ -460,6 +460,20 @@ void main() {
         expect(cubit.state.nativeSource, arabic);
       },
     );
+
+    test('closing before the second line starts drops it', () async {
+      final loaded = cubit.sourcesLoaded(
+        [english, arabic],
+        offset: Duration.zero,
+        targetLang: 'en',
+        nativeLang: 'ar',
+        mediaId: 'm1',
+      );
+
+      await cubit.close();
+      await loaded;
+      await pumpEventQueue();
+    });
   });
 
   group('the shift', () {

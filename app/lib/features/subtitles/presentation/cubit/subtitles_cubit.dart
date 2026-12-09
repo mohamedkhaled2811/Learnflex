@@ -148,6 +148,8 @@ class SubtitlesCubit extends Cubit<SubtitlesState> {
     String? mediaId,
     Duration at = Duration.zero,
   }) async {
+    // A load that finishes after the screen is gone has no one to tell.
+    if (isClosed) return;
     emit(
       state.copyWith(
         nativeSource: source,
