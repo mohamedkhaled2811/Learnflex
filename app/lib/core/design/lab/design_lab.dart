@@ -9,10 +9,10 @@ import 'lab_palettes.dart';
 @immutable
 class DesignLabState {
   const DesignLabState({
-    this.background = LabBackgrounds.gradient,
+    this.background = LabBackgrounds.onyx,
     this.theme = LabThemes.violet,
-    this.customBackground = const Color(0xFF0A0C12),
-    this.customAccent = const Color(0xFF7C3AED),
+    this.customBackground = const Color(0xFF050608),
+    this.customAccent = const Color(0xFF6F25ED),
     this.open = false,
   });
 

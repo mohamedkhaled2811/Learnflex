@@ -109,6 +109,9 @@ abstract final class LabBackgrounds {
   /// Pure black: a letterbox bar and the ground are the same colour.
   static const black = LabBackground(name: 'Black', color: Color(0xFF000000));
 
+  /// The chosen ground: near-black, the scaffold colour itself.
+  static const onyx = LabBackground(name: 'Onyx', color: Color(0xFF050608));
+
   /// The closest solid to the gradient: a neutral blue-black.
   static const ink = LabBackground(name: 'Ink', color: Color(0xFF0A0C12));
 
@@ -148,6 +151,7 @@ abstract final class LabBackgrounds {
   static const all = [
     gradient,
     black,
+    onyx,
     ink,
     midnight,
     slate,
@@ -225,12 +229,12 @@ abstract final class LabThemes {
   /// The nearest neighbour of the current indigo.
   static const violet = LabTheme(
     name: 'Violet',
-    accent: Color(0xFF7C3AED),
-    accentSoft: Color(0xFFB79CFF),
-    progress: Color(0xFFA78BFA),
-    translation: Color(0xFFDDD0FF),
+    accent: Color(0xFF6F25ED),
+    accentSoft: Color(0xFFC6A9F8),
+    progress: Color(0xFF9B68F3),
+    translation: Color(0xFFD6C6F0),
     onAccent: Color(0xFFFFFFFF),
-    note: 'Chosen: the old indigo, one step warmer.',
+    note: 'Chosen: deep violet.',
   );
 
   /// Energetic, and careful with the saved pink.
