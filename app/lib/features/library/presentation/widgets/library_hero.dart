@@ -4,6 +4,7 @@ import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/gradient_manager.dart';
 import 'package:learnflex/core/design/icons_manager.dart';
+import 'package:learnflex/core/design/lab/lab_surface.dart';
 import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
@@ -91,10 +92,15 @@ class HeroBackdrop extends StatelessWidget {
         ),
       );
     }
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: ColorManager.libraryBase,
-        gradient: LibraryGradients.heroGlow,
+    // The design lab's ground: its gradient, or its solid colour, with the
+    // picture and shades kept either way.
+    return LabSurface(
+      gradient: DecoratedBox(
+        decoration: const BoxDecoration(
+          color: ColorManager.libraryBase,
+          gradient: LibraryGradients.heroGlow,
+        ),
+        child: content,
       ),
       child: content,
     );
@@ -311,12 +317,14 @@ class ProgressLine extends StatelessWidget {
   const ProgressLine({
     super.key,
     required this.value,
-    this.color = ColorManager.progress,
+    this.color,
     this.track = ColorManager.track,
   });
 
   final double value;
-  final Color color;
+
+  /// The filled part's colour, or the progress token when none is given.
+  final Color? color;
   final Color track;
 
   @override
@@ -325,7 +333,7 @@ class ProgressLine extends StatelessWidget {
     child: LinearProgressIndicator(
       value: value.clamp(0, 1),
       minHeight: AppScale.s4,
-      color: color,
+      color: color ?? ColorManager.progress,
       backgroundColor: track,
     ),
   );

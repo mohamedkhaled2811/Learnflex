@@ -46,12 +46,12 @@ abstract final class ColorManager {
   static const levelBorder = Color.fromRGBO(255, 255, 255, .3);
   static const thumbOutline = Color.fromRGBO(255, 255, 255, .2);
 
-  /// The picked folder in the folder menu.
-  static const accentFill = Color.fromRGBO(88, 101, 242, .35);
+  /// The picked folder in the folder menu: the accent, at a third strength.
+  static Color get accentFill => accent.withValues(alpha: .35);
 
   // The fills behind a tag or a status label: the tint a kind or a status is
   // drawn on.
-  static final wordTagFill = accentSoft.withValues(alpha: .14);
+  static Color get wordTagFill => accentSoft.withValues(alpha: .14);
   static final expressionTagFill = expression.withValues(alpha: .14);
   static final knownStatusFill = good.withValues(alpha: .18);
   static final learningStatusFill = expression.withValues(alpha: .16);
@@ -97,13 +97,15 @@ abstract final class ColorManager {
   /// or a surface that keeps the window's own background.
   static const transparent = Colors.transparent;
 
-  static const accent = Color(0xFF5865F2);
+  // The accent family. Variables, not constants, while the design lab
+  // reseats them at runtime; they hold the shipped palette until it does.
+  static Color accent = Color(0xFF5865F2);
 
-  static const accentSoft = Color(0xFF8C95FF);
+  static Color accentSoft = Color(0xFF8C95FF);
 
-  static const progress = Color(0xFF66C0F4);
+  static Color progress = Color(0xFF66C0F4);
 
-  static const translation = Color(0xFF9FD8FF);
+  static Color translation = Color(0xFF9FD8FF);
 
   static const expression = Color(0xFFF0B232);
 

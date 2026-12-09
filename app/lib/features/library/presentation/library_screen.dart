@@ -5,6 +5,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/icons_manager.dart';
+import 'package:learnflex/core/design/lab/design_lab_panel.dart';
+import 'package:learnflex/core/design/lab/lab_surface.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
@@ -236,60 +238,68 @@ class _LibraryScreenState extends State<LibraryScreen>
           : resuming
           ? context.l10n.resume
           : context.l10n.play;
-      return Scaffold(
-        backgroundColor: ColorManager.libraryBase,
-        body: empty
-            ? HeroBackdrop(
+      final content = empty
+          ? HeroBackdrop(
+              child: Column(
+                children: [
+                  header,
+                  Expanded(
+                    child: Center(
+                      child: state.loading
+                          ? const CircularProgressIndicator()
+                          : _ChooseFolder(onChoose: addFolder),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          : Listener(
+              onPointerDown: onPointerDown,
+              child: SingleChildScrollView(
+                controller: scroll,
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    header,
-                    Expanded(
-                      child: Center(
-                        child: state.loading
-                            ? const CircularProgressIndicator()
-                            : _ChooseFolder(onChoose: addFolder),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minHeight: LibrarySize.heroMinHeight,
+                      ),
+                      child: HeroBackdrop(
+                        video: preview,
+                        onTap: playFeatured,
+                        tapLabel: tapLabel,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [header, _hero(context, state, gutter)],
+                        ),
+                      ),
+                    ),
+                    Transform.translate(
+                      offset: const Offset(0, -AppScale.s24),
+                      child: VideosSection(
+                        key: section,
+                        state: state,
+                        gutter: gutter,
+                        onAddFolder: addFolder,
+                        onOpen: (v) => play(v.path),
+                        onBrowse: browse,
+                        onUp: up,
                       ),
                     ),
                   ],
                 ),
-              )
-            : Listener(
-                onPointerDown: onPointerDown,
-                child: SingleChildScrollView(
-                  controller: scroll,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          minHeight: LibrarySize.heroMinHeight,
-                        ),
-                        child: HeroBackdrop(
-                          video: preview,
-                          onTap: playFeatured,
-                          tapLabel: tapLabel,
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [header, _hero(context, state, gutter)],
-                          ),
-                        ),
-                      ),
-                      Transform.translate(
-                        offset: const Offset(0, -AppScale.s24),
-                        child: VideosSection(
-                          key: section,
-                          state: state,
-                          gutter: gutter,
-                          onAddFolder: addFolder,
-                          onOpen: (v) => play(v.path),
-                          onBrowse: browse,
-                          onUp: up,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
               ),
+            );
+      return Scaffold(
+        backgroundColor: ColorManager.libraryBase,
+        body: Stack(
+          children: [
+            Positioned.fill(
+              child: LabSurface(gradient: content, child: content),
+            ),
+            const Positioned.fill(child: DesignLabOverlay()),
+          ],
+        ),
       );
     },
   );

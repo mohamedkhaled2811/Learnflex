@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/app_lifecycle.dart';
+import 'package:learnflex/core/design/lab/design_lab.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/theme_manager.dart';
 import 'package:learnflex/core/di/injection.dart';
@@ -50,62 +51,62 @@ class _LearnflexAppState extends State<LearnflexApp> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      BlocBuilder<ProfilesCubit, ProfilesState>(
-        builder: (context, state) {
-          final Widget home;
-          if (state.loading) {
-            home = const _Splash();
-          } else if (!picked && state.all.length > 1) {
-            home = Scaffold(
-              body: Backdrop(
-                child: Center(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(AppSize.inset),
-                    child: ProfilePicker(
-                      onPicked: (_) => setState(() => picked = true),
-                    ),
+  Widget build(BuildContext context) => ValueListenableBuilder<DesignLabState>(
+    valueListenable: DesignLab.state,
+    builder: (context, lab, _) => BlocBuilder<ProfilesCubit, ProfilesState>(
+      builder: (context, state) {
+        final Widget home;
+        if (state.loading) {
+          home = const _Splash();
+        } else if (!picked && state.all.length > 1) {
+          home = Scaffold(
+            body: Backdrop(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(AppSize.inset),
+                  child: ProfilePicker(
+                    onPicked: (_) => setState(() => picked = true),
                   ),
                 ),
               ),
-            );
-          } else {
-            home = BlocProvider(
-              create: (_) => sl<LibraryCubit>(),
-              child: LibraryScreen(
-                initialVideo: widget.initialPath,
-                createHeroPreview: () => sl<HeroPreviewPlayback>(),
-              ),
-            );
-          }
-          // One choice redraws every line: the cubit picks the locale, and this
-          // rebuild turns it into new text and a new direction.
-          return BlocBuilder<InterfaceLanguageCubit, InterfaceLanguageState>(
-            builder: (context, language) => MaterialApp(
-              debugShowCheckedModeBanner: false,
-              theme: cinemaGlassTheme(),
-              locale: Locale(language.language),
-              supportedLocales: AppLocalizations.supportedLocales,
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
-              home: home,
-              builder: (context, child) {
-                final app = hasCustomTitleBar
-                    ? Column(
-                        children: [
-                          const TitleBar(),
-                          Expanded(child: child!),
-                        ],
-                      )
-                    : child!;
-                return FocusIndicator.enabled
-                    ? FocusIndicator(child: app)
-                    : app;
-              },
-              onGenerateRoute: RouteGenerator.onGenerateRoute,
             ),
           );
-        },
-      );
+        } else {
+          home = BlocProvider(
+            create: (_) => sl<LibraryCubit>(),
+            child: LibraryScreen(
+              initialVideo: widget.initialPath,
+              createHeroPreview: () => sl<HeroPreviewPlayback>(),
+            ),
+          );
+        }
+        // One choice redraws every line: the cubit picks the locale, and this
+        // rebuild turns it into new text and a new direction.
+        return BlocBuilder<InterfaceLanguageCubit, InterfaceLanguageState>(
+          builder: (context, language) => MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: cinemaGlassTheme(),
+            locale: Locale(language.language),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: home,
+            builder: (context, child) {
+              final app = hasCustomTitleBar
+                  ? Column(
+                      children: [
+                        const TitleBar(),
+                        Expanded(child: child!),
+                      ],
+                    )
+                  : child!;
+              return FocusIndicator.enabled ? FocusIndicator(child: app) : app;
+            },
+            onGenerateRoute: RouteGenerator.onGenerateRoute,
+          ),
+        );
+      },
+    ),
+  );
 }
 
 /// Shown while the profiles are still loading.

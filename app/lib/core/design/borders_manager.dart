@@ -19,7 +19,7 @@ abstract final class AppBorders {
   static const hairline = BorderSide(color: ColorManager.glassBorder);
 
   /// The hairline when a field has the focus.
-  static const caret = BorderSide(color: ColorManager.accentSoft);
+  static BorderSide get caret => BorderSide(color: ColorManager.accentSoft);
 
   /// The quiet outline of a control that would otherwise be only its label: a
   /// checkbox waiting to be ticked, an outlined button.
@@ -39,7 +39,7 @@ abstract final class AppBorders {
   static const checkbox = Border.fromBorderSide(quiet);
 
   /// The ring that marks the video the learner is about to resume.
-  static const ring = Border.fromBorderSide(
+  static Border get ring => Border.fromBorderSide(
     BorderSide(color: ColorManager.accentSoft, width: AppScale.s2),
   );
 
@@ -65,7 +65,7 @@ abstract final class AppBorders {
   /// next picked word is left open, so words picked side by side read as one
   /// box.
   static Border picked({required bool openLeft, required bool openRight}) {
-    const side = BorderSide(color: ColorManager.accent, width: AppScale.s2);
+    final side = BorderSide(color: ColorManager.accent, width: AppScale.s2);
     return Border(
       top: side,
       bottom: side,
@@ -123,7 +123,7 @@ abstract final class AppBorders {
   );
 
   /// The outline of a form field under the caret.
-  static const inputFocused = OutlineInputBorder(
+  static OutlineInputBorder get inputFocused => OutlineInputBorder(
     borderRadius: BorderRadius.all(Radius.circular(AppRadii.notice)),
     borderSide: caret,
   );
@@ -134,7 +134,7 @@ abstract final class AppBorders {
       RoundedRectangleBorder(
         borderRadius: const BorderRadius.all(Radius.circular(AppRadii.panel)),
         side: selected
-            ? const BorderSide(color: ColorManager.accent, width: AppScale.s2)
+            ? BorderSide(color: ColorManager.accent, width: AppScale.s2)
             : hairline,
       );
 }

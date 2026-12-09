@@ -48,7 +48,7 @@ class _LogoPainter extends CustomPainter {
 
   static const _stem = ColorManager.white;
   // The light indigo, for dark grounds, rather than the accent the buttons use.
-  static const _bar = ColorManager.accentSoft;
+  static Color get _bar => ColorManager.accentSoft;
 
   @override
   void paint(Canvas canvas, Size size) {

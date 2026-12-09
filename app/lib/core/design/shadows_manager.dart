@@ -25,10 +25,8 @@ abstract final class AppShadows {
   );
 
   /// The ring that shows which thumbnail the keyboard is on.
-  static const focusRing = BoxShadow(
-    color: ColorManager.accentSoft,
-    spreadRadius: AppScale.s2,
-  );
+  static BoxShadow get focusRing =>
+      BoxShadow(color: ColorManager.accentSoft, spreadRadius: AppScale.s2);
 
   /// The shadow that holds text off the picture: a subtitle, a caption.
   static const onPicture = Shadow(blurRadius: AppScale.s6);

@@ -8,7 +8,7 @@ ThemeData cinemaGlassTheme() {
     brightness: Brightness.dark,
     fontFamily: FontConstants.primary,
     scaffoldBackgroundColor: ColorManager.bg,
-    colorScheme: const ColorScheme.dark(
+    colorScheme: ColorScheme.dark(
       primary: ColorManager.accent,
       secondary: ColorManager.accentSoft,
       surface: ColorManager.glass,

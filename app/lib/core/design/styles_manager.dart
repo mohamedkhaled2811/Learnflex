@@ -92,7 +92,7 @@ abstract final class AppTextStyles {
   );
 
   /// The uppercase label of a section.
-  static const eyebrow = TextStyle(
+  static TextStyle get eyebrow => TextStyle(
     fontSize: AppFontSize.s12,
     fontWeight: FontWeightManager.semiBold,
     letterSpacing: AppLetterSpacing.eyebrow,
@@ -100,7 +100,7 @@ abstract final class AppTextStyles {
   );
 
   /// The level pill on a profile tile.
-  static const levelTag = TextStyle(
+  static TextStyle get levelTag => TextStyle(
     fontSize: AppFontSize.s11_5,
     fontWeight: FontWeightManager.semiBold,
     letterSpacing: AppLetterSpacing.level,
