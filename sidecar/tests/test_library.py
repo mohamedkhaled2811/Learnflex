@@ -20,7 +20,7 @@ def test_a_library_is_every_video_under_the_added_folders(client, tmp_path):
     films = tmp_path / "Films"
     write_video(films, "Inception.mkv")
 
-    assert client.get("/library").json() == {"folders": [], "videos": [], "resume": None}
+    assert client.get("/library").json() == {"folders": [], "videos": [], "resume": None, "probing": False}
 
     added = client.post("/library/folders", json={"path": str(show)}).json()
     assert added["folders"] == [{"path": str(show), "name": "Show", "count": 4}]
@@ -106,3 +106,44 @@ def test_a_failed_probe_is_asked_again_and_a_good_one_is_kept(tmp_path, monkeypa
     assert library._probe(video) == {"duration_s": 60.0}
     assert library._probe(video) == {"duration_s": 60.0}
     assert len(asked) == 2
+
+
+def test_a_library_answers_while_probing_and_keeps_the_answers(client, tmp_path, monkeypatch):
+    import threading
+    import time
+
+    from controllers import library_controller
+    from controllers.library_controller import LibraryController
+
+    release = threading.Event()
+    asked = []
+
+    def blocked_probe(path):
+        asked.append(path)
+        release.wait(10)
+        return {"duration_s": 60.0, "streams": []}
+
+    monkeypatch.setattr(library_controller, "probe", blocked_probe)
+    film = write_video(tmp_path / "Films", "Inception.mkv")
+
+    added = client.post("/library/folders", json={"path": str(tmp_path / "Films")}).json()
+    assert added["probing"] is True
+    assert added["videos"][0]["duration_ms"] is None
+
+    release.set()
+    shown = {}
+    for _ in range(200):
+        shown = client.get("/library").json()
+        if not shown["probing"]:
+            break
+        time.sleep(0.05)
+    assert shown["probing"] is False
+    assert shown["videos"][0]["duration_ms"] == 60_000
+    assert len(asked) == 1
+
+    def never(path):
+        raise AssertionError("probed again")
+
+    monkeypatch.setattr(library_controller, "probe", never)
+    fresh = LibraryController(None, None, None, tmp_path / "thumbnails")
+    assert fresh._probe(film) == {"duration_s": 60.0, "streams": []}

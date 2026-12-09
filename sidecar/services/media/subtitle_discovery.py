@@ -7,10 +7,13 @@ TEXT_SUBS = {"subrip", "ass", "ssa", "webvtt", "mov_text", "microdvd", "text", "
 SUB_EXTS = {".srt", ".vtt", ".ass", ".ssa", ".sub"}
 
 
-def find_subtitle_tracks(video: Path, streams: list[dict]) -> list[dict]:
-    """External files named after the video (Movie.srt, Movie.en.srt), then embedded subtitle streams."""
+def find_subtitle_tracks(video: Path, streams: list[dict], in_dir: list[Path] | None = None) -> list[dict]:
+    """External files named after the video (Movie.srt, Movie.en.srt), then embedded subtitle streams.
+
+    `in_dir` is the litter of the video's folder, read by the caller once for every
+    video in it; without it the folder is listed here, for the one video at a time."""
     found = []
-    for f in sorted(video.parent.iterdir()):
+    for f in sorted(in_dir if in_dir is not None else video.parent.iterdir()):
         if f.suffix.lower() not in SUB_EXTS or not f.name.startswith(video.stem + "."):
             continue
         middle = f.name[len(video.stem) + 1 : -len(f.suffix)]  # "", "en", "en.forced"
