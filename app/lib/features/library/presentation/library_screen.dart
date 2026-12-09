@@ -14,6 +14,7 @@ import 'package:learnflex/core/strings/languages_manager.dart';
 import 'package:learnflex/features/library/domain/entities/video_folder.dart';
 import 'package:learnflex/features/library/presentation/cubit/library_cubit.dart';
 import 'package:learnflex/features/library/presentation/cubit/library_state.dart';
+import 'package:learnflex/features/library/presentation/widgets/hero_video_preview.dart';
 import 'package:learnflex/features/library/presentation/widgets/library_header.dart';
 import 'package:learnflex/features/library/presentation/widgets/library_hero.dart';
 import 'package:learnflex/features/library/presentation/widgets/videos_section.dart';
@@ -24,16 +25,20 @@ import 'package:learnflex/features/profiles/presentation/profile_picker.dart';
 /// are in each, and the way to the player, the vocabulary and another folder.
 /// Reads [LibraryCubit] and [ProfilesCubit] from the tree.
 class LibraryScreen extends StatefulWidget {
-  const LibraryScreen({super.key, this.initialVideo});
+  const LibraryScreen({super.key, this.initialVideo, this.createHeroPreview});
 
   /// A file given on the command line: played at once.
   final String? initialVideo;
+
+  /// Builds the hero preview's muted engine; null shows no preview.
+  final HeroPreviewPlayback Function()? createHeroPreview;
 
   @override
   State<LibraryScreen> createState() => _LibraryScreenState();
 }
 
-class _LibraryScreenState extends State<LibraryScreen> {
+class _LibraryScreenState extends State<LibraryScreen>
+    with WidgetsBindingObserver {
   LibraryCubit get cubit => context.read<LibraryCubit>();
 
   final scroll = ScrollController();
@@ -45,9 +50,23 @@ class _LibraryScreenState extends State<LibraryScreen> {
   /// the root down.
   final offsets = <double>[];
 
+  /// A route sits over the library: the hero preview holds.
+  bool _away = false;
+
+  /// The hero has scrolled away: the preview holds.
+  bool _scrolledPast = false;
+
+  /// The app is not in the foreground: the preview holds.
+  bool _backgrounded = false;
+
+  /// Whether the hero preview may play.
+  bool get _previewPlaying => !_away && !_scrolledPast && !_backgrounded;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    scroll.addListener(_onScroll);
     cubit.load();
     final video = widget.initialVideo;
     if (video != null) {
@@ -57,8 +76,29 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   @override
   void dispose() {
+    scroll.removeListener(_onScroll);
+    WidgetsBinding.instance.removeObserver(this);
     scroll.dispose();
     super.dispose();
+  }
+
+  /// The preview plays only while some of the hero is in view.
+  void _onScroll() {
+    final past = scroll.hasClients && scroll.offset > LibrarySize.heroMinHeight;
+    if (past == _scrolledPast) return;
+    setState(() => _scrolledPast = past);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final backgrounded = state != AppLifecycleState.resumed;
+    if (backgrounded == _backgrounded) return;
+    setState(() => _backgrounded = backgrounded);
+  }
+
+  /// Holds or releases the preview while a route covers the library.
+  void _setAway(bool away) {
+    if (mounted && away != _away) setState(() => _away = away);
   }
 
   /// Browses [folder], with its grid in view.
@@ -97,10 +137,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
   /// Opens [path] in the player and, back from it, shows the progress made.
   Future<void> play(String path, {bool? resume, bool prewatch = true}) async {
     final library = cubit;
+    _setAway(true);
     await Navigator.of(context).pushNamed(
       Routes.player,
       arguments: (path: path, resume: resume, prewatch: prewatch),
     );
+    _setAway(false);
     library.refresh();
   }
 
@@ -114,12 +156,15 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   Future<void> vocabulary() async {
     final library = cubit;
+    _setAway(true);
     await Navigator.of(context).pushNamed(Routes.vocabulary);
+    _setAway(false);
     library.refresh(); // words saved or marked known there
   }
 
   Future<void> review() async {
     final learner = context.read<ProfilesCubit>().state.activeOrNull;
+    _setAway(true);
     await Navigator.of(context).pushNamed(
       Routes.review,
       arguments: (
@@ -127,6 +172,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
         nativeRtl: learner != null && Languages.isRtl(learner.nativeLang),
       ),
     );
+    _setAway(false);
   }
 
   /// Another learner sees their own progress in the same library.
@@ -161,6 +207,35 @@ class _LibraryScreenState extends State<LibraryScreen> {
         onProfile: switchProfile,
       );
       final empty = library == null || library.folders.isEmpty;
+      final featured = library?.featured;
+      final createPreview = widget.createHeroPreview;
+      final resuming =
+          featured != null && featured.path == library?.resume?.path;
+      final preview = createPreview == null || featured == null
+          ? null
+          : HeroVideoPreview(
+              key: ValueKey('${featured.path}@${featured.position.inSeconds}'),
+              path: featured.path,
+              position: featured.position,
+              duration: featured.duration,
+              playing: _previewPlaying,
+              createPlayback: createPreview,
+            );
+      // Tapping the hero plays the featured video as its button does: on
+      // from the saved position when resuming, through the pre-watch when
+      // not.
+      final playFeatured = featured == null
+          ? null
+          : () => play(
+              featured.path,
+              resume: resuming ? true : null,
+              prewatch: !resuming,
+            );
+      final tapLabel = featured == null
+          ? null
+          : resuming
+          ? context.l10n.resume
+          : context.l10n.play;
       return Scaffold(
         backgroundColor: ColorManager.libraryBase,
         body: empty
@@ -190,6 +265,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
                           minHeight: LibrarySize.heroMinHeight,
                         ),
                         child: HeroBackdrop(
+                          video: preview,
+                          onTap: playFeatured,
+                          tapLabel: tapLabel,
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [header, _hero(context, state, gutter)],

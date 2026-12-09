@@ -12,6 +12,7 @@ import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/core/widgets/title_bar.dart';
 import 'package:learnflex/features/library/presentation/cubit/library_cubit.dart';
 import 'package:learnflex/features/library/presentation/library_screen.dart';
+import 'package:learnflex/features/library/presentation/widgets/hero_video_preview.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_state.dart';
 import 'package:learnflex/features/profiles/presentation/profile_picker.dart';
@@ -71,7 +72,10 @@ class _LearnflexAppState extends State<LearnflexApp> {
           } else {
             home = BlocProvider(
               create: (_) => sl<LibraryCubit>(),
-              child: LibraryScreen(initialVideo: widget.initialPath),
+              child: LibraryScreen(
+                initialVideo: widget.initialPath,
+                createHeroPreview: () => sl<HeroPreviewPlayback>(),
+              ),
             );
           }
           // One choice redraws every line: the cubit picks the locale, and this

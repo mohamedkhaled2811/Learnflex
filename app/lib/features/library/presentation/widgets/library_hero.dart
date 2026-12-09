@@ -16,33 +16,89 @@ import 'package:learnflex/features/library/domain/entities/media_library.dart';
 import 'package:learnflex/features/library/domain/entities/resume_point.dart';
 import 'package:learnflex/features/library/presentation/library_labels.dart';
 
-/// The plum-lit backdrop the header and the hero sit on.
+/// The plum-lit backdrop the header and the hero sit on, with the muted
+/// preview of the featured video between the glow and the shades when there
+/// is one: the picture fills the hero, and the shades keep its text readable
+/// and fade it into the page below. Tapping anywhere on it plays the featured
+/// video; the controls drawn over it keep their own taps.
 class HeroBackdrop extends StatelessWidget {
-  const HeroBackdrop({super.key, required this.child});
+  const HeroBackdrop({
+    super.key,
+    this.video,
+    this.onTap,
+    this.tapLabel,
+    required this.child,
+  });
+
+  /// The muted preview behind the shades, or null for none.
+  final Widget? video;
+
+  /// Plays the featured video; null makes the hero inert.
+  final VoidCallback? onTap;
+
+  /// What the tap is called out as: resuming, or playing.
+  final String? tapLabel;
 
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(
-      color: ColorManager.libraryBase,
-      gradient: LibraryGradients.heroGlow,
-    ),
-    child: DecoratedBox(
-      decoration: const BoxDecoration(gradient: LibraryGradients.heroShadeLeft),
-      child: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LibraryGradients.heroShadeBottom,
-        ),
-        child: DecoratedBox(
-          decoration: const BoxDecoration(
-            gradient: LibraryGradients.heroShadeTop,
+  Widget build(BuildContext context) {
+    Widget content = Stack(
+      children: [
+        if (video != null) Positioned.fill(child: video!),
+        // The stack loosens its children's constraints, so the shades ask for
+        // the hero's height themselves: without this the content huddles at
+        // the top instead of filling the hero.
+        ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: LibrarySize.heroMinHeight,
           ),
-          child: child,
+          child: DecoratedBox(
+            decoration: const BoxDecoration(
+              gradient: LibraryGradients.heroShadeLeft,
+            ),
+            child: DecoratedBox(
+              decoration: const BoxDecoration(
+                gradient: LibraryGradients.heroShadeBottom,
+              ),
+              child: DecoratedBox(
+                decoration: const BoxDecoration(
+                  gradient: LibraryGradients.heroShadeTop,
+                ),
+                child: child,
+              ),
+            ),
+          ),
         ),
+      ],
+    );
+    final tap = onTap;
+    if (tap != null) {
+      // Above the shades, which hit-test for themselves and would turn the
+      // tap away from the picture below; translucent, so the controls under
+      // it still take their own taps.
+      content = Semantics(
+        explicitChildNodes: true,
+        button: true,
+        label: tapLabel ?? '',
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: tap,
+            child: content,
+          ),
+        ),
+      );
+    }
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: ColorManager.libraryBase,
+        gradient: LibraryGradients.heroGlow,
       ),
-    ),
-  );
+      child: content,
+    );
+  }
 }
 
 /// The library's video to go on with: where the learner stopped, or the next
