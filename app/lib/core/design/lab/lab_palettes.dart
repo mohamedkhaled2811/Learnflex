@@ -72,6 +72,29 @@ double contrastRatio(Color a, Color b) {
 String hexOf(Color color) =>
     '#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
 
+/// A theme grown from one accent colour: the soft tone, the progress rail
+/// and the translation are the accent at other lightnesses, and the label is
+/// whichever of white or black reads better on it.
+LabTheme labThemeFromAccent(Color accent) {
+  final hsl = HSLColor.fromColor(accent);
+  Color at(double lightness, [double? saturation]) => hsl
+      .withLightness(lightness.clamp(0.0, 1.0))
+      .withSaturation((saturation ?? hsl.saturation).clamp(0.0, 1.0))
+      .toColor();
+  const white = Color(0xFFFFFFFF);
+  const black = Color(0xFF000000);
+  return LabTheme(
+    name: 'Custom',
+    accent: accent,
+    accentSoft: at(hsl.lightness + .28),
+    progress: at(.68),
+    translation: at(.86, hsl.saturation * .7),
+    onAccent: contrastRatio(white, accent) >= contrastRatio(black, accent)
+        ? white
+        : black,
+  );
+}
+
 /// The backgrounds the lab offers beside the app's gradient.
 ///
 /// Every one is a near-black, because the video and the white subtitle text

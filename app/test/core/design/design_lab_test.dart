@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/lab/design_lab.dart';
 import 'package:learnflex/core/design/lab/design_lab_panel.dart';
+import 'package:learnflex/core/design/lab/lab_color_picker.dart';
 import 'package:learnflex/core/design/lab/lab_palettes.dart';
 import 'package:learnflex/core/design/theme_manager.dart';
 import 'package:learnflex/core/widgets/glass.dart';
@@ -86,5 +87,37 @@ void main() {
     await tester.pump();
     expect(showing(LabThemes.emerald.accent), isTrue);
     expect(ColorManager.accent, LabThemes.emerald.accent);
+  });
+
+  testWidgets('custom colours seed from the current picks', (tester) async {
+    addTearDown(DesignLab.reset);
+    await pumpPanel(tester);
+    DesignLab.selectBackground(LabBackgrounds.ink);
+    await tester.pump();
+
+    await tester.tap(find.text('Custom').first);
+    await tester.pump();
+    expect(DesignLab.current.background.name, 'Custom');
+    expect(DesignLab.current.background.color, LabBackgrounds.ink.color);
+    expect(find.byType(LabColorPicker), findsOneWidget);
+
+    await tester.tap(find.text('Custom').last);
+    await tester.pump();
+    expect(DesignLab.current.theme.name, 'Custom');
+    expect(DesignLab.current.theme.accent, LabThemes.violet.accent);
+    // The tones beside the accent stand where violet left them.
+    expect(DesignLab.current.theme.accentSoft, LabThemes.violet.accentSoft);
+    expect(find.byType(LabColorPicker), findsNWidgets(2));
+  });
+
+  test('a theme grown from white takes a dark label, and the reverse', () {
+    expect(
+      labThemeFromAccent(const Color(0xFFFFFFFF)).onAccent,
+      const Color(0xFF000000),
+    );
+    expect(
+      labThemeFromAccent(const Color(0xFF000000)).onAccent,
+      const Color(0xFFFFFFFF),
+    );
   });
 }

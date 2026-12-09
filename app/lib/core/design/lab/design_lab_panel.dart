@@ -6,6 +6,7 @@ import 'package:learnflex/core/design/font_manager.dart';
 import 'package:learnflex/core/design/gradient_manager.dart';
 import 'package:learnflex/core/design/icons_manager.dart';
 import 'package:learnflex/core/design/lab/design_lab.dart';
+import 'package:learnflex/core/design/lab/lab_color_picker.dart';
 import 'package:learnflex/core/design/lab/lab_palettes.dart';
 import 'package:learnflex/core/design/lab/lab_preview.dart';
 import 'package:learnflex/core/design/lab/lab_surface.dart';
@@ -143,11 +144,30 @@ class DesignLabPanel extends StatelessWidget {
                   _BackgroundPicker(
                     selected: lab.background,
                     accent: lab.theme.accent,
+                    custom: lab.customBackground,
                   ),
+                  if (lab.background.name == 'Custom') ...[
+                    const SizedBox(height: AppScale.s12),
+                    LabColorPicker(
+                      value: lab.background.color!,
+                      onChanged: DesignLab.selectCustomBackground,
+                    ),
+                  ],
                   const SizedBox(height: AppScale.s18),
                   const _SectionTitle('Accent theme'),
                   const SizedBox(height: AppScale.s8),
-                  _ThemePicker(selected: lab.theme, background: lab.background),
+                  _ThemePicker(
+                    selected: lab.theme,
+                    background: lab.background,
+                    customAccent: lab.customAccent,
+                  ),
+                  if (lab.theme.name == 'Custom') ...[
+                    const SizedBox(height: AppScale.s12),
+                    LabColorPicker(
+                      value: lab.theme.accent,
+                      onChanged: DesignLab.selectCustomAccent,
+                    ),
+                  ],
                   const SizedBox(height: AppScale.s18),
                   const _SectionTitle('Live preview'),
                   const SizedBox(height: AppScale.s8),
@@ -191,12 +211,20 @@ class _SectionTitle extends StatelessWidget {
   );
 }
 
-/// The gradient and the solid grounds, as swatches to pick between.
+/// The gradient and the solid grounds, as swatches to pick between, with the
+/// custom colour last.
 class _BackgroundPicker extends StatelessWidget {
-  const _BackgroundPicker({required this.selected, required this.accent});
+  const _BackgroundPicker({
+    required this.selected,
+    required this.accent,
+    required this.custom,
+  });
 
   final LabBackground selected;
   final Color accent;
+
+  /// The last custom colour picked, shown on its swatch.
+  final Color custom;
 
   @override
   Widget build(BuildContext context) => Wrap(
@@ -209,6 +237,11 @@ class _BackgroundPicker extends StatelessWidget {
           selected: option == selected,
           accent: accent,
         ),
+      _BackgroundSwatch(
+        option: LabBackground(name: 'Custom', color: selected.color ?? custom),
+        selected: selected.name == 'Custom',
+        accent: accent,
+      ),
     ],
   );
 }
@@ -285,15 +318,25 @@ class _BackgroundSwatch extends StatelessWidget {
 /// The accent themes, two to a row, each with the contrast it reaches on the
 /// background currently picked.
 class _ThemePicker extends StatelessWidget {
-  const _ThemePicker({required this.selected, required this.background});
+  const _ThemePicker({
+    required this.selected,
+    required this.background,
+    required this.customAccent,
+  });
 
   final LabTheme selected;
   final LabBackground background;
+
+  /// The last custom accent picked, grown into the custom tile's theme.
+  final Color customAccent;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final width = (box.maxWidth - _columnGap) / 2;
+      final customTheme = selected.name == 'Custom'
+          ? selected
+          : labThemeFromAccent(customAccent);
       return Wrap(
         spacing: _columnGap,
         runSpacing: _columnGap,
@@ -307,6 +350,15 @@ class _ThemePicker extends StatelessWidget {
                 background: background,
               ),
             ),
+          SizedBox(
+            width: width,
+            child: _ThemeTile(
+              theme: customTheme,
+              selected: selected.name == 'Custom',
+              background: background,
+              onTap: () => DesignLab.selectCustomAccent(selected.accent),
+            ),
+          ),
         ],
       );
     },
@@ -320,17 +372,21 @@ class _ThemeTile extends StatelessWidget {
     required this.theme,
     required this.selected,
     required this.background,
+    this.onTap,
   });
 
   final LabTheme theme;
   final bool selected;
   final LabBackground background;
 
+  /// Picks this tile; the custom tile seeds from the theme showing instead.
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
     final ground = background.color ?? ColorManager.backdrop;
     final tile = InkWell(
-      onTap: () => DesignLab.selectTheme(theme),
+      onTap: onTap ?? () => DesignLab.selectTheme(theme),
       borderRadius: BorderRadius.circular(AppRadii.notice),
       child: Container(
         height: _tileHeight,
