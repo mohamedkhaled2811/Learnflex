@@ -299,6 +299,9 @@ class _Timeline extends StatelessWidget {
                     entry: state.entries[i],
                     current: i == state.position,
                     graded: state.graded.containsKey(state.entries[i].id),
+                    prevGraded:
+                        i > start &&
+                        state.graded.containsKey(state.entries[i - 1].id),
                     first: i == start,
                     last: i == end,
                     onTap: () => cubit.select(i),
@@ -317,21 +320,28 @@ class _TimelineWord extends StatelessWidget {
     required this.entry,
     required this.current,
     required this.graded,
+    required this.prevGraded,
     required this.first,
     required this.last,
     required this.onTap,
   });
 
   final VocabEntry entry;
-  final bool current, graded, first, last;
+  final bool current, graded, prevGraded, first, last;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    Widget line(bool hidden) => Expanded(
+    // The line under a graded word takes the dot's green, so the stretch
+    // already reviewed reads as done all the way to the word in hand.
+    Widget line(bool hidden, bool done) => Expanded(
       child: Container(
         width: AppScale.s2,
-        color: hidden ? null : ColorManager.track,
+        color: hidden
+            ? null
+            : done
+            ? ColorManager.known
+            : ColorManager.track,
       ),
     );
     final dot = current ? AppScale.s12 : AppScale.s8;
@@ -350,7 +360,7 @@ class _TimelineWord extends StatelessWidget {
                   width: AppScale.s14,
                   child: Column(
                     children: [
-                      line(first),
+                      line(first, prevGraded),
                       Container(
                         width: dot,
                         height: dot,
@@ -363,7 +373,7 @@ class _TimelineWord extends StatelessWidget {
                               : ColorManager.muted,
                         ),
                       ),
-                      line(last),
+                      line(last, graded),
                     ],
                   ),
                 ),
