@@ -407,7 +407,7 @@ void main() {
 
     await tester.tap(find.text('Library'));
     await tester.pumpAndSettle();
-    expect(find.text('Episode 2'), findsWidgets);
+    expect(find.text('S01E02'), findsWidgets);
 
     await fake.dispose();
   });

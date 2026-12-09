@@ -317,8 +317,6 @@
   "@providerRemote": {"placeholders": {"name": {"type": "Object"}}},
   "continueTag": "تابِع",
   "upNext": "التالي",
-  "episodeN": "الحلقة {n}",
-  "@episodeN": {"placeholders": {"n": {"type": "int"}}},
   "episodes": "الحلقات",
   "videos": "الفيديوهات",
   "videoCount": "{n, plural, zero{لا فيديوهات} one{فيديو واحد} two{فيديوهان} few{{n} فيديوهات} other{{n} فيديو}}",

@@ -280,7 +280,7 @@ class _HeroText extends StatelessWidget {
         if (v != null) ...[
           const SizedBox(height: AppScale.s16),
           Text(
-            videoTitle(l10n, v),
+            videoTitle(v),
             style: AppTextStyles.semiBold(
               size: AppFontSize.s20,
               color: ColorManager.white,

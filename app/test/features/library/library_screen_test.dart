@@ -148,7 +148,7 @@ void main() {
     await pump(tester, const Size(1440, 1400));
     expect(paths, contains('/library'));
     expect(find.text('Show'), findsOneWidget); // the hero's breadcrumb
-    expect(find.text('Episode 2'), findsWidgets);
+    expect(find.text('S01E02'), findsWidgets);
     expect(find.text('30:34 of 44:10 · 14 min left'), findsOneWidget);
     expect(find.text('Coming up when you resume'), findsWidgets);
     expect(find.text('scrape by'), findsOneWidget);
@@ -163,8 +163,8 @@ void main() {
 
     await tester.tap(find.text('Unwatched'));
     await tester.pumpAndSettle();
-    expect(find.text('Episode 1'), findsNothing);
-    expect(find.text('Episode 3'), findsOneWidget);
+    expect(find.text('S01E01'), findsNothing);
+    expect(find.text('S01E03'), findsOneWidget);
   });
 
   testWidgets('the search finds a video by its name', (tester) async {
@@ -175,8 +175,8 @@ void main() {
     await tester.enterText(find.byType(TextField), 'E03');
     await tester.pumpAndSettle();
 
-    expect(find.text('Episode 3'), findsOneWidget);
-    expect(find.text('Episode 1'), findsNothing);
+    expect(find.text('S01E03'), findsOneWidget);
+    expect(find.text('S01E01'), findsNothing);
   });
 
   testWidgets('the refresh reads the folders again', (tester) async {

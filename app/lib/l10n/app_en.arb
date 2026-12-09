@@ -317,8 +317,6 @@
   "@providerRemote": {"placeholders": {"name": {"type": "Object"}}},
   "continueTag": "Continue",
   "upNext": "Up next",
-  "episodeN": "Episode {n}",
-  "@episodeN": {"placeholders": {"n": {"type": "int"}}},
   "episodes": "Episodes",
   "videos": "Videos",
   "videoCount": "{n, plural, one{1 video} other{{n} videos}}",

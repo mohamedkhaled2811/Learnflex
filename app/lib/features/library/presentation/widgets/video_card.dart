@@ -121,9 +121,8 @@ class VideoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
     final v = video;
-    final title = videoTitle(l10n, v);
+    final title = videoTitle(v);
     return LibraryTile(
       label: title,
       onOpen: onOpen,
@@ -358,7 +357,7 @@ class _Frame extends StatelessWidget {
           end: AppScale.s10,
           bottom: AppScale.s10,
           child: Text(
-            videoTitle(l10n, v),
+            videoTitle(v),
             maxLines: VideoCard.titleMaxLines,
             overflow: TextOverflow.ellipsis,
             style: AppTextStyles.onPicture(size: AppFontSize.s17)

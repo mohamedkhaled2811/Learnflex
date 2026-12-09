@@ -3,9 +3,10 @@ import 'package:learnflex/features/library/domain/entities/library_video.dart';
 import 'package:learnflex/features/settings/domain/entities/provider_settings.dart';
 import 'package:learnflex/features/settings/presentation/settings_labels.dart';
 
-/// "Episode 4" for an `S01E04` file, else the file's name.
-String videoTitle(AppLocalizations l10n, LibraryVideo v) =>
-    v.episode == null ? v.title : l10n.episodeN(v.episode!);
+/// The file's name without its extension, as it is: a video is never
+/// renamed, so an `S01E04` file reads `S01E04`, not a bare episode number
+/// another show's fourth episode would share.
+String videoTitle(LibraryVideo v) => v.title;
 
 /// Whole minutes, rounded up, so a few seconds never read "0 min".
 int wholeMinutes(Duration d) => (d.inSeconds / 60).ceil();

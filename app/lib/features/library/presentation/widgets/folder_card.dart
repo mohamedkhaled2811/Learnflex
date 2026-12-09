@@ -276,7 +276,6 @@ class _VideoChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
     final v = video;
     final duration = v.duration;
     final done = v.status == VideoStatus.watched;
@@ -286,7 +285,7 @@ class _VideoChip extends StatelessWidget {
     final shape = BorderRadius.circular(AppRadii.notice);
     return Semantics(
       button: true,
-      label: videoTitle(l10n, v),
+      label: videoTitle(v),
       child: InkWell(
         onTap: onPlay,
         borderRadius: shape,
@@ -323,7 +322,7 @@ class _VideoChip extends StatelessWidget {
             ),
             const SizedBox(height: AppScale.s6),
             Text(
-              videoTitle(l10n, v),
+              videoTitle(v),
               maxLines: VideoCard.titleMaxLines,
               overflow: TextOverflow.ellipsis,
               style: AppTextStyles.regular(
