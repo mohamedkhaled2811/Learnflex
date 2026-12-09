@@ -242,7 +242,6 @@ class _HeroText extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final v = video;
-    final folder = v == null ? null : library.folderOf(v.path);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
