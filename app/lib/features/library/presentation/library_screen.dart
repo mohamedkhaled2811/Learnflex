@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +15,7 @@ import 'package:learnflex/core/design/values_manager.dart';
 import 'package:learnflex/core/routing/routes.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/strings/languages_manager.dart';
+import 'package:learnflex/core/widgets/glass.dart';
 import 'package:learnflex/features/library/domain/entities/video_folder.dart';
 import 'package:learnflex/features/library/presentation/cubit/library_cubit.dart';
 import 'package:learnflex/features/library/presentation/cubit/library_state.dart';
@@ -22,18 +25,36 @@ import 'package:learnflex/features/library/presentation/widgets/library_hero.dar
 import 'package:learnflex/features/library/presentation/widgets/videos_section.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
 import 'package:learnflex/features/profiles/presentation/profile_picker.dart';
+import 'package:learnflex/features/review/presentation/cubit/review_cubit.dart';
+import 'package:learnflex/features/review/presentation/review_screen.dart';
+import 'package:learnflex/features/vocabulary/presentation/cubit/vocabulary_cubit.dart';
+import 'package:learnflex/features/vocabulary/presentation/vocabulary_screen.dart';
 
 /// The home screen: every video in the folders the learner added, where they
 /// are in each, and the way to the player, the vocabulary and another folder.
+/// The vocabulary and the review are tabs of this page, switched by the top
+/// bar's segments; the words they change are re-read on the way back.
 /// Reads [LibraryCubit] and [ProfilesCubit] from the tree.
 class LibraryScreen extends StatefulWidget {
-  const LibraryScreen({super.key, this.initialVideo, this.createHeroPreview});
+  const LibraryScreen({
+    super.key,
+    this.initialVideo,
+    this.createHeroPreview,
+    this.createVocabularyCubit,
+    this.createReviewCubit,
+  });
 
   /// A file given on the command line: played at once.
   final String? initialVideo;
 
   /// Builds the hero preview's muted engine; null shows no preview.
   final HeroPreviewPlayback Function()? createHeroPreview;
+
+  /// Builds the vocabulary tab's cubit; null leaves the tab empty.
+  final VocabularyCubit Function()? createVocabularyCubit;
+
+  /// Builds the review tab's cubit; null leaves the tab empty.
+  final ReviewCubit Function()? createReviewCubit;
 
   @override
   State<LibraryScreen> createState() => _LibraryScreenState();
@@ -61,8 +82,21 @@ class _LibraryScreenState extends State<LibraryScreen>
   /// The app is not in the foreground: the preview holds.
   bool _backgrounded = false;
 
+  /// Which page is showing: library, vocabulary or review.
+  int _tab = 0;
+
+  /// Tabs opened at least once, so their cubits and scroll survive switching.
+  final _visited = {0};
+
+  /// The film the review tab was last asked for, when one was named.
+  String? _reviewFilm;
+
+  VocabularyCubit? _vocabCubit;
+  ReviewCubit? _reviewCubit;
+
   /// Whether the hero preview may play.
-  bool get _previewPlaying => !_away && !_scrolledPast && !_backgrounded;
+  bool get _previewPlaying =>
+      _tab == 0 && !_away && !_scrolledPast && !_backgrounded;
 
   @override
   void initState() {
@@ -130,10 +164,15 @@ class _LibraryScreenState extends State<LibraryScreen>
     });
   }
 
-  /// The mouse's back button goes up one folder.
+  /// The mouse's back button: back to the library tab, else up one folder.
   void onPointerDown(PointerDownEvent event) {
+    if (event.buttons & kBackMouseButton == 0) return;
+    if (_tab != 0) {
+      _switchTab(0);
+      return;
+    }
     final depth = cubit.state.opened.length;
-    if (event.buttons & kBackMouseButton != 0 && depth > 0) up(depth - 1);
+    if (depth > 0) up(depth - 1);
   }
 
   /// Opens [path] in the player and, back from it, shows the progress made.
@@ -156,25 +195,37 @@ class _LibraryScreenState extends State<LibraryScreen>
     if (path != null && mounted) cubit.addFolder(path);
   }
 
-  Future<void> vocabulary() async {
-    final library = cubit;
-    _setAway(true);
-    await Navigator.of(context).pushNamed(Routes.vocabulary);
-    _setAway(false);
-    library.refresh(); // words saved or marked known there
+  /// Shows tab [tab], opening the vocabulary or review tab on first visit.
+  /// Coming back to the library re-reads it, and coming back to the vocabulary
+  /// from a review re-reads its lists, as leaving their routes did. [film]
+  /// names the review tab's film, when one was picked.
+  void _switchTab(int tab, {String? film}) {
+    if (tab == 2) _reviewFilm = film;
+    final from = _tab;
+    _visited.add(tab);
+    final review = _reviewCubit;
+    if (tab == 2 && review != null && review.state.film != film) {
+      unawaited(review.load(film: film));
+    }
+    final vocab = _vocabCubit;
+    if (tab == 1 && from == 2 && vocab != null) {
+      unawaited(vocab.refresh());
+      unawaited(vocab.loadSummary());
+    }
+    if (tab == 0 && from != 0) cubit.refresh();
+    if (mounted && tab != _tab) setState(() => _tab = tab);
   }
 
-  Future<void> review() async {
-    final learner = context.read<ProfilesCubit>().state.activeOrNull;
-    _setAway(true);
-    await Navigator.of(context).pushNamed(
-      Routes.review,
-      arguments: (
-        film: null,
-        nativeRtl: learner != null && Languages.isRtl(learner.nativeLang),
-      ),
-    );
-    _setAway(false);
+  VocabularyCubit _createVocabulary() {
+    final created = widget.createVocabularyCubit!()..load();
+    _vocabCubit = created;
+    return created;
+  }
+
+  ReviewCubit _createReview() {
+    final created = widget.createReviewCubit!()..load(film: _reviewFilm);
+    _reviewCubit = created;
+    return created;
   }
 
   /// Another learner sees their own progress in the same library.
@@ -200,11 +251,15 @@ class _LibraryScreenState extends State<LibraryScreen>
         LibrarySize.gutterMax,
       );
       final library = state.library;
-      final header = LibraryHeader(
+      final learner = context.watch<ProfilesCubit>().state.activeOrNull;
+      final nativeRtl = learner != null && Languages.isRtl(learner.nativeLang);
+      // One top bar per tab, each naming its own page: the segments switch
+      // this page's tab instead of opening another page.
+      Widget headerFor(int tab) => LibraryHeader(
         gutter: gutter,
-        searchable: library != null && library.folders.isNotEmpty,
-        onVocabulary: vocabulary,
-        onReview: review,
+        selected: tab,
+        onNavigate: (i) => _switchTab(i),
+        searchable: tab == 0 && library != null && library.folders.isNotEmpty,
         onRefresh: cubit.refresh,
         onProfile: switchProfile,
       );
@@ -238,11 +293,11 @@ class _LibraryScreenState extends State<LibraryScreen>
           : resuming
           ? context.l10n.resume
           : context.l10n.play;
-      final content = empty
+      final libraryTab = empty
           ? HeroBackdrop(
               child: Column(
                 children: [
-                  header,
+                  headerFor(0),
                   Expanded(
                     child: Center(
                       child: state.loading
@@ -270,7 +325,10 @@ class _LibraryScreenState extends State<LibraryScreen>
                         tapLabel: tapLabel,
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [header, _hero(context, state, gutter)],
+                          children: [
+                            headerFor(0),
+                            _hero(context, state, gutter),
+                          ],
                         ),
                       ),
                     ),
@@ -290,6 +348,45 @@ class _LibraryScreenState extends State<LibraryScreen>
                 ),
               ),
             );
+      final vocabTab =
+          !_visited.contains(1) || widget.createVocabularyCubit == null
+          ? const SizedBox.shrink()
+          : Backdrop(
+              child: Column(
+                children: [
+                  headerFor(1),
+                  Expanded(
+                    child: BlocProvider(
+                      create: (_) => _createVocabulary(),
+                      child: VocabularyScreen(
+                        embedded: true,
+                        onOpenReview: (film) => _switchTab(2, film: film),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+      final reviewTab =
+          !_visited.contains(2) || widget.createReviewCubit == null
+          ? const SizedBox.shrink()
+          : Backdrop(
+              child: Column(
+                children: [
+                  headerFor(2),
+                  Expanded(
+                    child: BlocProvider(
+                      create: (_) => _createReview(),
+                      child: ReviewScreen(nativeRtl: nativeRtl, embedded: true),
+                    ),
+                  ),
+                ],
+              ),
+            );
+      final content = IndexedStack(
+        index: _tab,
+        children: [libraryTab, vocabTab, reviewTab],
+      );
       return Scaffold(
         backgroundColor: ColorManager.libraryBase,
         body: Stack(

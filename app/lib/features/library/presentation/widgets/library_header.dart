@@ -23,16 +23,20 @@ class LibraryHeader extends StatefulWidget {
   const LibraryHeader({
     super.key,
     required this.gutter,
-    required this.onVocabulary,
-    required this.onReview,
+    required this.selected,
+    required this.onNavigate,
     required this.onRefresh,
     required this.onProfile,
     this.searchable = true,
   });
 
   final double gutter;
-  final VoidCallback onVocabulary;
-  final VoidCallback onReview;
+
+  /// Which page is showing: library, vocabulary or review.
+  final int selected;
+
+  /// Shows the page at the tapped segment.
+  final ValueChanged<int> onNavigate;
 
   /// Reads the library's folders again, for the files added since.
   final VoidCallback onRefresh;
@@ -83,12 +87,8 @@ class _LibraryHeaderState extends State<LibraryHeader> {
     );
     final nav = GlassSegments(
       labels: [l10n.library, l10n.vocabulary, l10n.review],
-      selected: 0,
-      onChanged: (i) => switch (i) {
-        1 => widget.onVocabulary(),
-        2 => widget.onReview(),
-        _ => null,
-      },
+      selected: widget.selected,
+      onChanged: widget.onNavigate,
     );
     final tools = Wrap(
       spacing: AppScale.s8,

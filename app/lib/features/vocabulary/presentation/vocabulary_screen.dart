@@ -28,8 +28,18 @@ import 'package:learnflex/features/vocabulary/presentation/widgets/vocab_row.dar
 
 /// Every word the active learner saved: search, filters, play clip, notes,
 /// export, review. Reads [VocabularyCubit] and [ProfilesCubit] from the tree.
+///
+/// Standalone it is a page of its own; embedded in the library's tabs it
+/// drops its scaffold, ground and way back, which the shell above it gives.
 class VocabularyScreen extends StatefulWidget {
-  const VocabularyScreen({super.key});
+  const VocabularyScreen({super.key, this.embedded = false, this.onOpenReview});
+
+  /// Drawn inside the library's page rather than as a page of its own.
+  final bool embedded;
+
+  /// Opens the review tab for a film, or for everything due when null.
+  /// Embedded only; standalone pushes the review route instead.
+  final ValueChanged<String?>? onOpenReview;
 
   @override
   State<VocabularyScreen> createState() => _VocabularyScreenState();
@@ -155,6 +165,11 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
   /// Reviews everything due, or the one film [film]. Answers whether the
   /// learner asked to review another film when it ended.
   Future<bool> review({String? film}) async {
+    final openReview = widget.onOpenReview;
+    if (widget.embedded && openReview != null) {
+      openReview(film);
+      return false;
+    }
     final vocabulary = cubit;
     final learner = context.read<ProfilesCubit>().state.activeOrNull;
     final again = await Navigator.of(context).pushNamed(
@@ -225,12 +240,14 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
     ),
     child: Row(
       children: [
-        CtlButton(
-          label: context.l10n.backToPlayer,
-          onPressed: () => Navigator.pop(context),
-          child: const Icon(AppIcons.back),
-        ),
-        const SizedBox(width: AppScale.s6),
+        if (!widget.embedded) ...[
+          CtlButton(
+            label: context.l10n.backToPlayer,
+            onPressed: () => Navigator.pop(context),
+            child: const Icon(AppIcons.back),
+          ),
+          const SizedBox(width: AppScale.s6),
+        ],
         Flexible(
           child: Text.rich(
             maxLines: 1,
@@ -434,39 +451,35 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
   );
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: Backdrop(
-      child: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: AppScale.s1080),
-            child: Padding(
-              padding: const EdgeInsets.all(AppSize.inset),
-              child: GlassPanel(
-                radius: AppRadii.bubble,
-                child: BlocBuilder<VocabularyCubit, VocabularyState>(
-                  builder: (context, state) => Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _header(state),
-                      const Divider(
-                        height: AppScale.s1,
-                        color: ColorManager.glassBorder,
-                      ),
-                      _filters(state),
-                      const Divider(
-                        height: AppScale.s1,
-                        color: ColorManager.glassBorder,
-                      ),
-                      Expanded(child: _list(state)),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
+  Widget build(BuildContext context) {
+    final panel = GlassPanel(
+      radius: AppRadii.bubble,
+      child: BlocBuilder<VocabularyCubit, VocabularyState>(
+        builder: (context, state) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _header(state),
+            const Divider(height: AppScale.s1, color: ColorManager.glassBorder),
+            _filters(state),
+            const Divider(height: AppScale.s1, color: ColorManager.glassBorder),
+            Expanded(child: _list(state)),
+          ],
         ),
       ),
-    ),
-  );
+    );
+    final framed = Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: AppScale.s1080),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSize.inset),
+          child: panel,
+        ),
+      ),
+    );
+    // Embedded, the shell's ground and header stand in for this page's own.
+    if (widget.embedded) return framed;
+    return Scaffold(
+      body: Backdrop(child: SafeArea(child: framed)),
+    );
+  }
 }

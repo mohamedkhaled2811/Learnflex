@@ -17,8 +17,10 @@ import 'package:learnflex/features/library/presentation/widgets/hero_video_previ
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_state.dart';
 import 'package:learnflex/features/profiles/presentation/profile_picker.dart';
+import 'package:learnflex/features/review/presentation/cubit/review_cubit.dart';
 import 'package:learnflex/features/settings/presentation/cubit/interface_language_cubit.dart';
 import 'package:learnflex/features/settings/presentation/cubit/interface_language_state.dart';
+import 'package:learnflex/features/vocabulary/presentation/cubit/vocabulary_cubit.dart';
 import 'package:learnflex/l10n/app_localizations.dart';
 
 import 'routes_manager.dart';
@@ -77,6 +79,8 @@ class _LearnflexAppState extends State<LearnflexApp> {
             child: LibraryScreen(
               initialVideo: widget.initialPath,
               createHeroPreview: () => sl<HeroPreviewPlayback>(),
+              createVocabularyCubit: () => sl<VocabularyCubit>(),
+              createReviewCubit: () => sl<ReviewCubit>(),
             ),
           );
         }

@@ -11,8 +11,14 @@ import 'package:learnflex/features/library/presentation/library_screen.dart';
 import 'package:learnflex/features/library/presentation/widgets/hero_video_preview.dart';
 import 'package:learnflex/features/profiles/data/profiles_api_repository.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
+import 'package:learnflex/features/review/data/review_api_repository.dart';
+import 'package:learnflex/features/review/presentation/cubit/review_cubit.dart';
+import 'package:learnflex/features/review/presentation/review_screen.dart';
 import 'package:learnflex/features/settings/domain/repositories/media_folder_repository.dart';
 import 'package:learnflex/features/settings/domain/usecases/add_media_folder.dart';
+import 'package:learnflex/features/vocabulary/data/vocabulary_api_repository.dart';
+import 'package:learnflex/features/vocabulary/presentation/cubit/vocabulary_cubit.dart';
+import 'package:learnflex/features/vocabulary/presentation/vocabulary_screen.dart';
 import 'package:learnflex/l10n/app_localizations.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -302,6 +308,109 @@ void main() {
 
     await fake.dispose();
   });
+
+  testWidgets('the segments switch tabs on the same page', (tester) async {
+    final sidecar = MockSidecar();
+    final folders = MockFolders();
+    when(() => sidecar.send(any(), any(), any())).thenAnswer((i) async {
+      final path = i.positionalArguments[1] as String;
+      if (path == '/profiles') {
+        return {
+          'profiles': [
+            {
+              'id': 1,
+              'name': 'Mohamed',
+              'native_lang': 'ar',
+              'target_lang': 'en',
+              'level': 'B1',
+            },
+          ],
+          'active_id': 1,
+        };
+      }
+      if (path == '/settings') return settingsWire();
+      if (path == '/library') return _libraryWire;
+      if (path.startsWith('/vocabulary?')) {
+        return {
+          'total': 1,
+          'entries': [_entry],
+        };
+      }
+      if (path.startsWith('/vocabulary/films') ||
+          path.startsWith('/review/due')) {
+        return {
+          'due_count': 1,
+          'films': [
+            {
+              'media_id': 'm1',
+              'title': 'Heat',
+              'count': 1,
+              'learning': 1,
+              'due': 1,
+            },
+          ],
+          'entries': [_entry],
+        };
+      }
+      return <String, dynamic>{};
+    });
+
+    final fake = FakeHeroPreviewPlayback();
+    tester.view
+      ..physicalSize = const Size(1600, 1000)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider(
+            create: (_) =>
+                ProfilesCubit(ProfilesApiRepository(sidecar))..load(),
+          ),
+          BlocProvider(
+            create: (_) => LibraryCubit(
+              LibraryApiRepository(sidecar),
+              AddMediaFolder(folders),
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: LibraryScreen(
+            createHeroPreview: () => fake,
+            createVocabularyCubit: () => VocabularyCubit(
+              VocabularyApiRepository(sidecar),
+              ReviewApiRepository(sidecar),
+            ),
+            createReviewCubit: () => ReviewCubit(ReviewApiRepository(sidecar)),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byType(VocabularyScreen), findsNothing);
+    expect(find.byType(ReviewScreen), findsNothing);
+
+    await tester.tap(find.text('Vocabulary'));
+    await tester.pumpAndSettle();
+    expect(find.byType(VocabularyScreen), findsOneWidget);
+    expect(find.text('reckless'), findsOneWidget);
+    // The lab rides with the page, so its choices can be judged here too.
+    expect(find.text('Design lab'), findsOneWidget);
+
+    await tester.tap(find.text('Review'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReviewScreen), findsOneWidget);
+
+    await tester.tap(find.text('Library'));
+    await tester.pumpAndSettle();
+    expect(find.text('Episode 2'), findsWidgets);
+
+    await fake.dispose();
+  });
 }
 
 class MockSidecar extends Mock implements SidecarClient {}
@@ -357,4 +466,27 @@ final _libraryWire = {
       ],
     },
   },
+};
+
+final _entry = {
+  'id': 1,
+  'term': 'reckless',
+  'lemma': 'reckless',
+  'lang': 'en',
+  'kind': 'word',
+  'translation': 'x',
+  'explanation': 'Doing something dangerous.',
+  'ipa': null,
+  'sentence': 'That was reckless, and you know it.',
+  'notes': null,
+  'status': 'learning',
+  'media_id': 'm1',
+  'media_title': 'Heat',
+  'media_path': '/films/heat.mkv',
+  'file_exists': false,
+  'start_ms': 1000,
+  'end_ms': 3000,
+  'offset_ms': 0,
+  'due_at': null,
+  'created_at': 1791900000,
 };

@@ -31,10 +31,20 @@ typedef ReviewRequest = ({String? film, bool nativeRtl});
 /// side and as a column of cards, the word being reviewed open among them. In a
 /// session of everything due the next film's first word shows below the last
 /// card. Pops with true when the learner asks to review another film.
+///
+/// Standalone it is a page of its own; embedded in the library's tabs it
+/// drops its scaffold, ground and top bar, which the shell above it gives.
 class ReviewScreen extends StatefulWidget {
-  const ReviewScreen({super.key, required this.nativeRtl});
+  const ReviewScreen({
+    super.key,
+    required this.nativeRtl,
+    this.embedded = false,
+  });
 
   final bool nativeRtl;
+
+  /// Drawn inside the library's page rather than as a page of its own.
+  final bool embedded;
 
   @override
   State<ReviewScreen> createState() => _ReviewScreenState();
@@ -79,33 +89,36 @@ class _ReviewScreenState extends State<ReviewScreen> {
       });
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: Backdrop(
-      child: Focus(
-        autofocus: true,
-        onKeyEvent: onKey,
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSize.inset),
-            child: Column(
-              children: [
-                _topBar(),
-                const SizedBox(height: AppScale.s18),
-                Expanded(
-                  child: BlocConsumer<ReviewCubit, ReviewState>(
-                    listenWhen: (a, b) =>
-                        a.position != b.position || a.entries != b.entries,
-                    listener: (_, state) => showCurrent(state),
-                    builder: (_, state) => _body(state),
-                  ),
-                ),
-              ],
+  Widget build(BuildContext context) {
+    final body = Focus(
+      autofocus: true,
+      onKeyEvent: onKey,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSize.inset),
+        child: Column(
+          children: [
+            if (!widget.embedded) ...[
+              _topBar(),
+              const SizedBox(height: AppScale.s18),
+            ],
+            Expanded(
+              child: BlocConsumer<ReviewCubit, ReviewState>(
+                listenWhen: (a, b) =>
+                    a.position != b.position || a.entries != b.entries,
+                listener: (_, state) => showCurrent(state),
+                builder: (_, state) => _body(state),
+              ),
             ),
-          ),
+          ],
         ),
       ),
-    ),
-  );
+    );
+    // Embedded, the shell's ground and header stand in for this page's own.
+    if (widget.embedded) return body;
+    return Scaffold(
+      body: Backdrop(child: SafeArea(child: body)),
+    );
+  }
 
   Widget _topBar() => SizedBox(
     height: AppSize.controlButton,
