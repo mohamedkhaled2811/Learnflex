@@ -157,7 +157,7 @@ class _LibraryHeaderState extends State<LibraryHeader> {
     return Padding(
       padding: EdgeInsets.symmetric(
         horizontal: widget.gutter,
-        vertical: AppScale.s22,
+        vertical: AppScale.s20,
       ),
       child: LayoutBuilder(
         builder: (context, box) => box.maxWidth >= LibrarySize.headerRow
