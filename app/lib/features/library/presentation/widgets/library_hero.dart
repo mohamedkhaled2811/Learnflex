@@ -247,36 +247,6 @@ class _HeroText extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Semantics(
-          container: true,
-          child: Wrap(
-            spacing: AppScale.s8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(
-                l10n.library,
-                style: AppTextStyles.sized(
-                  AppFontSize.s14,
-                  color: ColorManager.muted,
-                ),
-              ),
-              if (folder != null) ...[
-                const Icon(
-                  AppIcons.forward,
-                  size: AppScale.s14,
-                  color: ColorManager.muted,
-                ),
-                Text(
-                  folder.name,
-                  style: AppTextStyles.sized(
-                    AppFontSize.s14,
-                    color: ColorManager.text,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
         if (v != null) ...[
           const SizedBox(height: AppScale.s16),
           Text(

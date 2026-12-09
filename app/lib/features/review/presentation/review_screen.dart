@@ -659,12 +659,6 @@ class _CurrentCard extends StatelessWidget {
                 ],
               ],
             ),
-            const SizedBox(height: AppScale.s18),
-            Text(
-              context.l10n.fsrsBlurb,
-              textAlign: TextAlign.center,
-              style: AppTextStyles.mutedAt(AppFontSize.s12_5),
-            ),
           ],
         ],
       ),
