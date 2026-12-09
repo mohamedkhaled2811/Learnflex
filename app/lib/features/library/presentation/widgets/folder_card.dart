@@ -245,7 +245,7 @@ class _MoreChip extends StatelessWidget {
           ),
           const SizedBox(height: AppScale.s6),
           Text(
-            l10n.moreVideos(rest),
+            l10n.moreVideosLabel,
             maxLines: VideoCard.titleMaxLines,
             overflow: TextOverflow.ellipsis,
             style: AppTextStyles.regular(

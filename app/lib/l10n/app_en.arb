@@ -331,6 +331,7 @@
   "@moreVideos": {"placeholders": {"n": {"type": "int"}}},
   "moreVideosCount": "+{n}",
   "@moreVideosCount": {"placeholders": {"n": {"type": "int"}}},
+  "moreVideosLabel": "More videos",
   "folderUp": "Back",
   "minutesShort": "{n} min",
   "@minutesShort": {"placeholders": {"n": {"type": "int"}}},

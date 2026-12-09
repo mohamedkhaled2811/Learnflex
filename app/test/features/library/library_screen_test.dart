@@ -255,8 +255,9 @@ void main() {
       expect(find.text('three'), findsOneWidget);
     });
 
-    testWidgets('a folder with more videos than its row fits says how many it '
-        'leaves out', (tester) async {
+    testWidgets('a folder with more videos than its row fits marks the rest', (
+      tester,
+    ) async {
       await pump(
         tester,
         const Size(1440, 1400),
@@ -269,7 +270,7 @@ void main() {
         },
       );
 
-      expect(find.text('4 more videos'), findsOneWidget);
+      expect(find.text('More videos'), findsOneWidget);
       expect(find.text('+4'), findsOneWidget);
       expect(
         find.descendant(
@@ -280,7 +281,7 @@ void main() {
         reason: 'a full row titles its videos under their stills',
       );
 
-      await tester.tap(find.text('4 more videos'));
+      await tester.tap(find.text('More videos'));
       await tester.pumpAndSettle();
       expect(find.text('v10'), findsOneWidget);
       expect(find.text('10 videos'), findsOneWidget);
