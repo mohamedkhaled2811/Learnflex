@@ -1,6 +1,7 @@
 ---
 description: Creates the orchestrator's focused commits — named paths, named messages, one logical change each. Never pushes, merges, or amends.
 mode: subagent
+model: openrouter/meta/muse-ember-1.1:free
 permissions:
   - action: "edit"
     resource: "*"

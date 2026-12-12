@@ -3,6 +3,9 @@
 # feature structure in Learnflex AGENTS.md (data / domain / presentation).
 version: 1
 
+models:
+  default: openrouter/meta/muse-ember-1.1:free
+
 github:
   label: ai-factory
 
@@ -91,9 +94,14 @@ ux:
     search-library: search-library-open-skip-quiz
     chat: ask-scene-question
     settings-profile: browse-settings-and-profile
+  pack:
+    max_pages: 6 # cap redesign/copy proposals to the feature's screens
   shell_allow:
     - "flutter build*"
     - "uv run uxa validate*"
     - "uv run uxa run-one*"
     - "uv run uxa report*"
     - "uv run uxa export*"
+    - "uv run uxa redesign*"
+    - "uv run uxa copy*"
+    - "uv run uxa capture*"

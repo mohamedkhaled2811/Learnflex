@@ -7,11 +7,22 @@ description: Feature-scoped ux-analyzer runs and evidence-based finding triage (
 
 Full rationale: `docs/UX-QA.md` in the factory repo.
 
-- **Scope**: one feature = one ux-analyzer scenario. Run `uxa run-one
-  <project.yaml> --scenario <id> --version <v> --persona <p> --policy
-  full-list --seed <n>` with output under `.factory/ux/<issue>/`. Validate
-  first (`uxa validate --check-env`); estimate cost (`--dry-run`) when
-  unsure. Never run the whole benchmark for a feature.
+- **Scope — the full feature pack, all four channels**: one feature =
+  one scenario run, because walkthrough findings, page checks (contrast,
+  target size, unlabeled icons, truncation, screen-geometry over run
+  frames), redesign ideas (`uxa redesign <run-dir>`), and copy proposals
+  (`uxa copy <run-dir>`) all consume the same captures. Procedure:
+  build → `uxa validate --check-env` → `uxa run-one ...` →
+  `uxa report` → `uxa redesign/copy <run-dir> --max-pages <adapter cap>`
+  → `uxa export --all` into `.factory/ux/<issue>/fix-export`. Never run
+  the whole benchmark for a feature. Deduplicate page-check repeats
+  across frames/steps into one triage decision per check+element.
+- **Screenshot-px trap**: size/geometry findings are measured in original
+  screenshot pixels. Under display scaling a 44px design-token control
+  measures ~27px. Before CONFIRMED on any size/alignment claim, verify
+  against the control's token/size in code; contradiction = REJECTED
+  with the token cited. Floating-panel UIs also trigger false
+  overlap/edge-drift clusters — screenshot check is mandatory there.
 - **Never trust the exit code**: `run`/`run-one` exit 0 for valid-but-failed
   samples. Parse `experiment.json` / per-run `result.json` outcomes.
   `verified-success` is the signal; everything else is triage input.

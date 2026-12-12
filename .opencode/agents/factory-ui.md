@@ -1,6 +1,7 @@
 ---
 description: Presentation/UI layer agent — screens, widgets, design tokens, localized copy for one whole phase. Edit-scoped to the UI globs in factory.yaml.
 mode: subagent
+model: openrouter/meta/muse-ember-1.1:free
 permissions:
   - action: "edit"
     resource: "*"

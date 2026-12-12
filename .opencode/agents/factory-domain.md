@@ -1,6 +1,7 @@
 ---
 description: Business-logic layer agent — domain entities, use cases, and state logic for one whole phase. Edit-scoped to the domain globs in factory.yaml.
 mode: subagent
+model: openrouter/meta/muse-ember-1.1:free
 permissions:
   - action: "edit"
     resource: "*"

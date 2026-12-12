@@ -1,6 +1,7 @@
 ---
 description: Backend/data layer agent — repository implementations, DTOs, server/sidecar, schemas for one whole phase. Edit-scoped to the data globs in factory.yaml.
 mode: subagent
+model: openrouter/meta/muse-ember-1.1:free
 permissions:
   - action: "edit"
     resource: "*"

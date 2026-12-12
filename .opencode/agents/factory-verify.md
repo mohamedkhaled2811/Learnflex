@@ -1,6 +1,7 @@
 ---
 description: Read-only verification — runs adapter verify commands and reviews the diff against frozen contracts and repo architecture rules. Never edits.
 mode: subagent
+model: openrouter/meta/muse-ember-1.1:free
 permissions:
   - action: "edit"
     resource: "*"

@@ -1,6 +1,7 @@
 ---
 description: Factory orchestrator — plans phases from a GitHub issue, freezes contracts, dispatches layer agents, reconciles requests, reports. Never edits product code.
 mode: primary
+model: openrouter/meta/muse-ember-1.1:free
 permissions:
   - action: "edit"
     resource: "*"
