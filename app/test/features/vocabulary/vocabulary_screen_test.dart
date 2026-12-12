@@ -38,6 +38,10 @@ Map<String, dynamic> entry(int id, String term, {String status = 'learning'}) =>
       'created_at': 1791900000,
     };
 
+/// Whether the widget [finder] finds is flagged as a semantics heading.
+bool isSemanticsHeader(WidgetTester tester, Finder finder) =>
+    tester.getSemantics(finder).getSemanticsData().flagsCollection.isHeader;
+
 void main() {
   late FakeSidecar sidecar;
   final paths = <String>[];
@@ -123,6 +127,17 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('the screen title is a semantics heading', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pump(tester);
+
+    expect(
+      isSemanticsHeader(tester, find.text('Vocabulary · 2 words')),
+      isTrue,
+    );
+    semantics.dispose();
+  });
 
   testWidgets('search and status filters reach the sidecar', (tester) async {
     await pump(tester);

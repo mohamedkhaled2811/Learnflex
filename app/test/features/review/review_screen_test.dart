@@ -36,6 +36,10 @@ Map<String, dynamic> entry(int id, String term, {String media = 'm1'}) => {
   'created_at': 1791900000,
 };
 
+/// Whether the widget [finder] finds is flagged as a semantics heading.
+bool isSemanticsHeader(WidgetTester tester, Finder finder) =>
+    tester.getSemantics(finder).getSemanticsData().flagsCollection.isHeader;
+
 void main() {
   late FakeSidecar sidecar;
 
@@ -101,6 +105,14 @@ void main() {
     verify(() => sidecar.send('POST', '/review/1', {'rating': 'good'}))
         .called(1);
     expect(find.text('REVIEW · 2 OF 2'), findsOneWidget);
+  });
+
+  testWidgets('the film title is a semantics heading', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pump(tester);
+
+    expect(isSemanticsHeader(tester, find.text('Heat')), isTrue);
+    semantics.dispose();
   });
 
   testWidgets('an offstage review tab takes no keys', (tester) async {

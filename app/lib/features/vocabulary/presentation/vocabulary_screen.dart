@@ -249,21 +249,24 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
           const SizedBox(width: AppScale.s6),
         ],
         Flexible(
-          child: Text.rich(
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            TextSpan(
-              text: context.l10n.vocabulary,
-              style: AppTextStyles.semiBold(size: AppFontSize.s20),
-              children: [
-                TextSpan(
-                  text: context.l10n.wordsTotal(state.total),
-                  style: AppTextStyles.regular(
-                    size: AppFontSize.s14_5,
-                    color: ColorManager.muted,
+          child: Semantics(
+            header: true,
+            child: Text.rich(
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              TextSpan(
+                text: context.l10n.vocabulary,
+                style: AppTextStyles.semiBold(size: AppFontSize.s20),
+                children: [
+                  TextSpan(
+                    text: context.l10n.wordsTotal(state.total),
+                    style: AppTextStyles.regular(
+                      size: AppFontSize.s14_5,
+                      color: ColorManager.muted,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

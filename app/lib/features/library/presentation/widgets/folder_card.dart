@@ -101,6 +101,7 @@ class _Header extends StatelessWidget {
     final l10n = context.l10n;
     final total = folder.videos.length;
     return Semantics(
+      header: true,
       button: true,
       label: l10n.folderCard(folder.name, total),
       child: Padding(
