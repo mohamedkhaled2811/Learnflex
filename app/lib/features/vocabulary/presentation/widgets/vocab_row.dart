@@ -144,7 +144,7 @@ class VocabRow extends StatelessWidget {
       ),
       ActionPill(
         icon: AppIcons.edit,
-        label: context.l10n.note,
+        label: context.l10n.addNote,
         onPressed: onNotes,
       ),
       ActionPill(
