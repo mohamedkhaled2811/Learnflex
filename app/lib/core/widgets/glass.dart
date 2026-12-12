@@ -220,14 +220,19 @@ class ActionPill extends StatelessWidget {
               : ColorManager.fill,
           textStyle: AppTextStyles.medium(size: AppFontSize.s13),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) Icon(icon, size: AppScale.s16),
-            if (icon != null && label != null)
-              const SizedBox(width: AppScale.s6),
-            if (label != null) Text(label!),
-          ],
+        child: Semantics(
+          // An icon-only pill has no text for its button to be named by:
+          // the tooltip names it, inside the button, where a label sits.
+          label: label == null ? tooltip : null,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) Icon(icon, size: AppScale.s16),
+              if (icon != null && label != null)
+                const SizedBox(width: AppScale.s6),
+              if (label != null) Text(label!),
+            ],
+          ),
         ),
       ),
     );

@@ -29,6 +29,7 @@
   "loopEnd": "Set loop end",
   "loopClear": "Clear loop",
   "speed": "Speed",
+  "seek": "Seek",
   "pauseOnUnknown": "Pause on unknown words",
   "stopPausingOnUnknown": "Stop pausing on unknown words",
   "audioSubtitles": "Audio and subtitles",
