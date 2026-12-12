@@ -85,6 +85,7 @@ verify:
 
 ux:
   enabled: true
+  evidence: golden
   project: D:/Projects/ux-analyzer/benchmarks/learnflex/project.yaml
   # cwd: app/ — produces app/build/windows/x64/runner/Debug/learnflex.exe
   # which is the executable the ux-analyzer project.yaml targets.

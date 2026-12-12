@@ -121,7 +121,15 @@ Rules:
   wrong, file a request saying why.
 - Run the phase verify commands you are allowlisted for and report exact
   results.
+- **Visual evidence**: if your change alters visible UI, capture
+  before/after screenshots with the same method and fixture data
+  (golden/widget renders preferred; running-app capture per adapter
+  otherwise) into `.factory/evidence/<issue>/before-*.png` and
+  `after-*.png`. Before = base code, after = your code — capture before
+  or from a base checkout, never both from the same tree. If pixels do
+  not change, state "no visual change" in the report instead.
 
 Report: `STATUS: DONE|BLOCKED`, changed files, behavior change in one
 paragraph, commands run with exact results, requests filed, reuse scan
-results, residual risks. Never stage, commit, push, or spawn subagents.
+results, evidence files (or no-visual-change note), residual risks.
+Never stage, commit, push, or spawn subagents.
