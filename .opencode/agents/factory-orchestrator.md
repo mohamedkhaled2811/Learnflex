@@ -65,7 +65,12 @@ yourself, or commit. Delegate all of that to the factory subagents.
 Per issue, in order:
 
 1. **Intake.** Read the issue (`gh issue view`) and `factory.yaml`. Recall
-   memory with an issue + layer query. Explore only enough to plan.
+   memory with an issue + layer query. Explore only enough to plan. Check
+   `Blocked by`/`Depends on` lines: if any blocker is not `factory:done`
+   or closed, stop and report — never plan or dispatch ahead of a blocker.
+   Run phases in the worktree named in your dispatch (one worktree per
+   issue when issues run concurrently); never work in a tree another
+   issue's phases are using.
 2. **Plan.** Write `.factory/issues/<n>/plan.md`: acceptance criteria,
    frozen contracts (entities, repository interfaces, DTOs/schemas,
    endpoints, state shapes), the phase list in dependency order, owned

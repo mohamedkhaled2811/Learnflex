@@ -20,6 +20,10 @@ Rules:
 - One watcher per repo. It claims by adding `factory:in-progress` + a claim
   comment **before** dispatching `opencode run --agent
   factory-orchestrator`. Claim order matters: never dispatch unclaimed.
+- **Dependencies**: declare with `Blocked by #n` / `Depends on #n` lines in
+  the issue body. The watcher only claims an issue whose blockers are
+  `factory:done` or closed; blocked issues wait in queue and proceed in
+  order automatically. Never dispatch a dependent ahead of its blocker.
 - Tagging is consent to work and to open a **draft** PR on a `factory/...`
   branch (when the adapter enables PRs). Never consent to merge.
 - Completion labels are set by the orchestrator's final report step, with a
