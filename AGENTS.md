@@ -74,3 +74,15 @@ A derived colour is a colour like any other: when it names part of the palette �
 The guards under `test/core/design/` — the design tokens, the icons, the borders, the shadows, the blurs — and `test/core/input/` and `test/core/paths/` — the keys and the paths — plus `test/core/architecture_test.dart` and `test/l10n/arb_test.dart` fail the build on a hand-written colour, font weight, font size, size/radius/inset, icon, border, shadow, blur or asset path, on a feature import from `core/`, and on an ARB file that drifted. They do not cover everything: an inline `TextStyle`, a quoted string, `EdgeInsets.all(16)`, a size taken from the wrong manager all pass them. Those are yours to notice — before the guards name a value, the manager should.
 
 Finish when, from `app/`, `flutter analyze` and `flutter test` are both green, and — when the sidecar changed — `uv run pytest` is green in `sidecar/`.
+
+<!-- factory:begin (managed by ai-software-factory init_adapter; edit factory.yaml instead) -->
+## AI software factory
+
+This repo is wired to the AI software factory (standalone repo
+`D:\Projects\ai-software-factory`). Layer agents (`factory-domain`,
+`factory-data`, `factory-ui`) edit only their `factory.yaml` globs;
+cross-layer needs go through `.factory/requests/*.md`. Work enters via the
+GitHub queue label in `factory.yaml` — untagged issues are human issues.
+Phase state lives in `.factory/`; verify commands and the UX scenario map
+live in `factory.yaml`. Never merge factory PRs without human review.
+<!-- factory:end -->

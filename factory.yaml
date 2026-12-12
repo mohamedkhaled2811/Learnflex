@@ -1,0 +1,99 @@
+# Learnflex adapter for the AI software factory.
+# Schema: docs/ADAPTER.md in the factory repo. Layer globs mirror the
+# feature structure in Learnflex AGENTS.md (data / domain / presentation).
+version: 1
+
+github:
+  label: ai-factory
+
+git:
+  base: main
+  branch_prefix: factory/
+  create_pr: true
+
+layers:
+  domain: # business logic: entities, use cases, cubits, pure core logic
+    edit:
+      - "app/lib/features/*/domain/**"
+      - "app/lib/features/*/presentation/cubit/**"
+      - "app/lib/core/error/**"
+      - "app/lib/core/state/**"
+      - "app/lib/core/format/**"
+      - "app/lib/core/strings/**"
+      - "app/lib/core/utils/**"
+      - "app/lib/core/input/**"
+      - "app/test/features/*/domain/**"
+      - "app/test/features/*/presentation/cubit/**"
+      - "app/test/features/*_cubit_test.dart"
+      - "app/test/core/error/**"
+      - "app/test/core/state/**"
+      - "app/test/core/strings/**"
+      - "app/test/core/utils/**"
+  data: # backend/infrastructure: DTOs, repositories, sidecar client + server, schemas
+    edit:
+      - "app/lib/features/*/data/**"
+      - "app/lib/features/*_di.dart"
+      - "app/lib/core/sidecar/**"
+      - "app/lib/core/di/**"
+      - "app/lib/core/paths/**"
+      - "sidecar/**"
+      - "shared/schemas/**"
+      - "app/test/features/*/data/**"
+      - "app/test/core/sidecar/**"
+      - "app/test/core/di/**"
+      - "app/test/core/paths/**"
+  ui: # presentation: screens/widgets, design tokens, localized copy, legacy player UI
+    edit:
+      - "app/lib/features/*/presentation/**"
+      - "app/lib/core/design/**"
+      - "app/lib/core/widgets/**"
+      - "app/lib/core/routing/**"
+      - "app/lib/l10n/**"
+      - "app/lib/*.dart"
+      - "app/test/features/*/presentation/**"
+      - "app/test/features/*_screen_test.dart"
+      - "app/test/core/design/**"
+      - "app/test/core/widgets/**"
+      - "app/test/l10n/**"
+      - "app/test/glass_test.dart"
+      - "app/test/routes_manager_test.dart"
+      - "app/test/app_lifecycle_test.dart"
+    deny: # cubit/state is business logic, owned by factory-domain
+      - "app/lib/features/*/presentation/cubit/**"
+      - "app/test/features/*/presentation/cubit/**"
+
+verify:
+  commands:
+    - name: flutter-analyze
+      cmd: flutter analyze
+      cwd: app
+    - name: flutter-test
+      cmd: flutter test
+      cwd: app
+    - name: sidecar-pytest
+      cmd: uv run pytest
+      cwd: sidecar # run when the issue touched sidecar/**; otherwise note as not applicable
+  shell_allow:
+    - "dart format*"
+
+ux:
+  enabled: true
+  project: D:/Projects/ux-analyzer/benchmarks/learnflex/project.yaml
+  # cwd: app/ — produces app/build/windows/x64/runner/Debug/learnflex.exe
+  # which is the executable the ux-analyzer project.yaml targets.
+  build_command: flutter build windows --debug
+  scenarios:
+    default: resume-seek-pause
+    player: resume-seek-pause
+    vocabulary-save: translate-word-save-and-check
+    review: review-due-and-grade
+    prewatch: prewatch-quiz-and-watch
+    search-library: search-library-open-skip-quiz
+    chat: ask-scene-question
+    settings-profile: browse-settings-and-profile
+  shell_allow:
+    - "flutter build*"
+    - "uv run uxa validate*"
+    - "uv run uxa run-one*"
+    - "uv run uxa report*"
+    - "uv run uxa export*"

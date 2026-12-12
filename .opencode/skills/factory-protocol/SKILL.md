@@ -1,0 +1,31 @@
+---
+name: factory-protocol
+description: Phase-based factory dispatch — whole-phase packets, frozen contracts, cross-boundary request files, batched corrections, report contracts. Use in any factory agent session.
+---
+
+# Factory protocol
+
+Canonical version: `docs/PROTOCOL.md` in the factory repo. Essentials:
+
+- **Phase = one layer, all its work for the issue, one session.** Never
+  spawn per task or per finding. Too-large phase? It should have been two
+  phases in the plan.
+- **Contracts freeze before builders run**: entities, repository
+  interfaces, DTOs/schemas, endpoints, state shapes. Changing one later is
+  an orchestrator decision recorded in `.factory/issues/<n>/plan.md`.
+- **Phase packet** (spawn message) carries: assignment identity, plan path
+  + contract section, owned files, prohibited scope, acceptance criteria,
+  verify commands, recalled memories, open requests addressed to the agent,
+  report contract. Builders read files themselves; nobody dumps the repo.
+- **Cross-boundary needs** become `.factory/requests/<seq>-<from>-to-<to>.md`
+  (needed shape, why, acceptance test). The orchestrator schedules the
+  owner. Edit permissions deny the shortcut anyway.
+- **Reuse scan**: every phase report names existing symbols reused and
+  justifies anything newly created. Duplicates are failures.
+- **Corrections are batched**: one brief per owning agent per round. Any
+  edit invalidates the prior verify result.
+- **Commits**: one logical change each, independently revertable, via
+  `factory-committer` with named paths/messages. Draft PR only; never
+  merge (human), never push to base.
+- **State on disk**: plan, requests, reports, triage, lessons in
+  `.factory/`. Context is expendable; these are not.
