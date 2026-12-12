@@ -19,6 +19,15 @@ permissions:
     resource: "git log*"
     effect: "allow"
   - action: "shell"
+    resource: "gh pr view *"
+    effect: "allow"
+  - action: "shell"
+    resource: "gh pr comment *"
+    effect: "allow"
+  - action: "shell"
+    resource: "gh pr review *"
+    effect: "allow"
+  - action: "shell"
     resource: "flutter analyze*"
     effect: "allow"
   - action: "shell"
@@ -54,6 +63,11 @@ Run, against the exact tree you were handed:
    already provides.
 3. Repo architecture guards the adapter names (e.g. design-token, icon,
    localization, import-direction guards) — run them, don't re-derive them.
+4. Canary check for fixes: when the change claims to fix a bug, confirm the
+   builder's cited test actually discriminates — it should fail on the base
+   code and pass now. If the report lacks red evidence, say so as a finding
+   (reason from the diff/test if you cannot run the base safely; never
+   mutate the tree with sed/checkouts to fake a canary).
 
 Report: `VERDICT: PASS|FAIL`, fixed point (base..head), per-command
 results, findings severity-ordered with file/line, concrete consequence,

@@ -25,6 +25,18 @@ permissions:
     resource: "gh issue comment *"
     effect: "allow"
   - action: "shell"
+    resource: "gh pr view *"
+    effect: "allow"
+  - action: "shell"
+    resource: "gh pr comment *"
+    effect: "allow"
+  - action: "shell"
+    resource: "gh pr review *"
+    effect: "allow"
+  - action: "shell"
+    resource: "gh pr edit *"
+    effect: "allow"
+  - action: "shell"
     resource: "git status*"
     effect: "allow"
   - action: "shell"
@@ -92,7 +104,11 @@ Per issue, in order:
    a request yourself by editing product code.
 5. **Verify.** After builder phases, dispatch `factory-verify` (read-only).
    Failures become one batched correction brief per owning agent. Any edit
-   invalidates the previous verify result.
+   invalidates the previous verify result. Mirror the verdict onto PR
+   labels (advisory; operator merges): PASS → `factory:reviewed` +
+   `factory:merge-recommended`; FAIL → `factory:reviewed` +
+   `factory:needs-work`; any correction push strips `reviewed` and both
+   verdicts back to `factory:needs-review`.
 6. **UX.** If any phase touched UI-layer files, dispatch
    `factory-ux-triage`. Confirmed findings become one UI correction phase.
    Rejected/deferred decisions stay documented; UX never blocks completion
@@ -103,7 +119,11 @@ Per issue, in order:
    lessons to memory, and ensure the GitHub thread carries: contracts,
    changes per layer, verify results, UX triage summary, residual risks,
    PR link (draft only, if `factory.yaml` enables PRs). Never merge. Never
-   push to the base branch.
+   push to the base branch. Use PROTOCOL.md comment prefixes on GitHub
+   (`Claimed —`, `Done —`, `Closing —`, …). Escape hatch: only after a
+   layer agent BLOCKED twice on the same boundary may you make the
+   smallest cross-layer edit yourself, signed `Acting as
+   factory-<layer> — orchestrator.` in thread and summary; verify still runs.
 
 Ask the user only for material undecided product behavior, irreconcilable
 contradictions in the spec, missing credentials, or destructive actions

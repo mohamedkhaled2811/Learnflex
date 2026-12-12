@@ -14,6 +14,9 @@ git:
   branch_prefix: factory/
   create_pr: true
 
+watcher:
+  stall_hours: 24
+
 layers:
   domain: # business logic: entities, use cases, cubits, pure core logic
     edit:
@@ -78,6 +81,7 @@ verify:
       cwd: sidecar # run when the issue touched sidecar/**; otherwise note as not applicable
   shell_allow:
     - "dart format*"
+    - "flutter gen-l10n*"
 
 ux:
   enabled: true

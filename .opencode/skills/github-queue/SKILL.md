@@ -11,6 +11,8 @@ description: GitHub label queue discipline — ai-factory enqueues, factory:in-p
 | `factory:in-progress` | Claimed; watcher ignores it |
 | `factory:done` | Finished, summary + PR link in thread |
 | `factory:failed` | Finished with failure, reason in thread; remove label to retry |
+| `factory:hold` | Operator hold-out — never touch until a human removes it |
+| `factory:stalled` | Watcher-applied: in-progress with no activity past the stall threshold |
 
 Rules:
 

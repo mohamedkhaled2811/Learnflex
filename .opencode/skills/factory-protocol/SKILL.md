@@ -29,3 +29,10 @@ Canonical version: `docs/PROTOCOL.md` in the factory repo. Essentials:
   merge (human), never push to base.
 - **State on disk**: plan, requests, reports, triage, lessons in
   `.factory/`. Context is expendable; these are not.
+- **Calibration**: quantitative claims in reports (counts, durations,
+  "nothing changed", ratios) must be verified against a primary source
+  (command output, diff, file) before being written down — never from
+  memory or estimation.
+- **GitHub hygiene**: comment prefixes (`Claimed —`, `Done —`,
+  `Closing —`) per PROTOCOL.md; PR review labels mirror verify verdicts
+  and are stripped on every correction push.
