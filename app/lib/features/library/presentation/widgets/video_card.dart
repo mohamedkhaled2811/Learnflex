@@ -18,14 +18,15 @@ import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/features/library/domain/entities/library_video.dart';
 import 'package:learnflex/features/library/presentation/library_labels.dart';
 
-/// A card in the grid: a 16:9 frame. Lifts under the pointer and opens on a
-/// tap, Enter or Space.
+/// A card in the grid: a 16:9 frame with what sits [below] it. Lifts under
+/// the pointer and opens on a tap, Enter or Space.
 class LibraryTile extends StatefulWidget {
   const LibraryTile({
     super.key,
     required this.label,
     required this.onOpen,
     required this.frame,
+    this.below,
   });
 
   /// What a screen reader names it.
@@ -34,6 +35,9 @@ class LibraryTile extends StatefulWidget {
 
   /// The frame's content, given whether the card is lifted.
   final Widget Function(bool lifted) frame;
+
+  /// Under the frame: the card's title block, when it has one.
+  final Widget? below;
 
   @override
   State<LibraryTile> createState() => _LibraryTileState();
@@ -88,6 +92,10 @@ class _LibraryTileState extends State<LibraryTile> {
                   child: widget.frame(lifted),
                 ),
               ),
+              if (widget.below != null) ...[
+                const SizedBox(height: AppScale.s8),
+                widget.below!,
+              ],
             ],
           ),
         ),
@@ -96,8 +104,8 @@ class _LibraryTileState extends State<LibraryTile> {
   }
 }
 
-/// A video in the grid: its frame, its title over it, its duration and its
-/// progress.
+/// A video in the grid: its frame, its title under it in two tiers, its
+/// duration and its progress.
 class VideoCard extends StatelessWidget {
   const VideoCard({
     super.key,
@@ -108,7 +116,7 @@ class VideoCard extends StatelessWidget {
   });
 
   /// How many lines a title takes before it ends in an ellipsis.
-  static const titleMaxLines = 1;
+  static const titleMaxLines = 2;
 
   final LibraryVideo video;
 
@@ -123,9 +131,19 @@ class VideoCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final v = video;
     final title = videoTitle(v);
+    final parts = splitVideoTitle(title);
     return LibraryTile(
       label: title,
       onOpen: onOpen,
+      below: Tooltip(
+        message: title,
+        child: CardTitle(
+          primary: parts.primary,
+          secondary: parts.secondary,
+          primarySize: AppFontSize.s15,
+          secondarySize: AppFontSize.s12_5,
+        ),
+      ),
       frame: (lifted) => ClipRRect(
         borderRadius: BorderRadius.circular(AppRadii.thumb),
         child: _Frame(
@@ -137,6 +155,52 @@ class VideoCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A card's title under its frame: the episode-identifying [primary] in
+/// semibold, and the technical tokens of [splitVideoTitle] under it in
+/// smaller muted text, when the title split confidently.
+class CardTitle extends StatelessWidget {
+  const CardTitle({
+    super.key,
+    required this.primary,
+    this.secondary,
+    required this.primarySize,
+    required this.secondarySize,
+  });
+
+  /// How many lines the technical tokens take before the ellipsis.
+  static const _secondaryMaxLines = 1;
+
+  final String primary;
+  final String? secondary;
+  final double primarySize;
+  final double secondarySize;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        primary,
+        maxLines: VideoCard.titleMaxLines,
+        overflow: TextOverflow.ellipsis,
+        style: AppTextStyles.semiBold(
+          size: primarySize,
+          color: ColorManager.text,
+        ),
+      ),
+      if (secondary != null) ...[
+        const SizedBox(height: AppScale.s2),
+        Text(
+          secondary!,
+          maxLines: _secondaryMaxLines,
+          overflow: TextOverflow.ellipsis,
+          style: AppTextStyles.mutedAt(secondarySize),
+        ),
+      ],
+    ],
+  );
 }
 
 /// The readout in a frame's corner: a duration, a count.
@@ -352,18 +416,6 @@ class _Frame extends StatelessWidget {
             ),
           ),
         FrameHover(lifted: lifted, icon: AppIcons.play),
-        PositionedDirectional(
-          start: AppScale.s10,
-          end: AppScale.s10,
-          bottom: AppScale.s10,
-          child: Text(
-            videoTitle(v),
-            maxLines: VideoCard.titleMaxLines,
-            overflow: TextOverflow.ellipsis,
-            style: AppTextStyles.onPicture(size: AppFontSize.s17)
-                .copyWith(fontWeight: FontWeightManager.semiBold),
-          ),
-        ),
         if (duration != null)
           PositionedDirectional(
             top: AppScale.s10,

@@ -271,7 +271,7 @@ void main() {
       );
 
       expect(find.text('More videos'), findsOneWidget);
-      expect(find.text('+4'), findsOneWidget);
+      expect(find.text('+6'), findsOneWidget);
       expect(
         find.descendant(
           of: find.byType(FolderCard),
@@ -285,6 +285,64 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('v10'), findsOneWidget);
       expect(find.text('10 videos'), findsOneWidget);
+    });
+
+    testWidgets('adjacent episodes with long shared prefixes read apart', (
+      tester,
+    ) async {
+      Map<String, dynamic> titled(String path, String title) => {
+        'path': path,
+        'file': path.split('/').last,
+        'title': title,
+        'duration_ms': 2650000,
+        'position_ms': 0,
+        'status': 'new',
+        'subtitles': ['EN'],
+        'has_subtitles': true,
+        'saved_words': 0,
+      };
+      const firstDotted =
+          'The.Great.Show.S01E01.The.Beginning.of.the.Journey.2160p.WEB-DL.DDP5.1.H.265-GROUP';
+      await pump(
+        tester,
+        const Size(1440, 1400),
+        wire: {
+          'folders': [
+            {'path': '/v', 'name': 'v', 'count': 3},
+          ],
+          'videos': [
+            titled('/v/first.mkv', firstDotted),
+            titled(
+              '/v/second.mkv',
+              'The.Great.Show.S01E02.The.Journey.Continues.Onward.2160p.WEB-DL.DDP5.1.H.265-GROUP',
+            ),
+            titled(
+              '/v/third.mkv',
+              'The Great Show 2025 S05E03 Chapter Three 1080p NF WEB-DL DDP5.1 H.264-GROUP',
+            ),
+          ],
+          'resume': null,
+        },
+      );
+
+      expect(
+        find.text('The.Great.Show.S01E01.The.Beginning.of.the.Journey'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('The.Great.Show.S01E02.The.Journey.Continues.Onward'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('The Great Show 2025 S05E03 Chapter Three'),
+        findsOneWidget,
+      );
+      expect(find.text('2160p WEB-DL DDP5.1 H.265-GROUP'), findsNWidgets(2));
+      expect(find.text('1080p NF WEB-DL DDP5.1 H.264-GROUP'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate((w) => w is Tooltip && w.message == firstDotted),
+        findsOneWidget,
+      );
     });
 
     testWidgets('opening a folder shows its videos, and the trail leads back', (

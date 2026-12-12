@@ -45,6 +45,7 @@ abstract final class AppScale {
   static const s100 = 100.0;
   static const s140 = 140.0;
   static const s150 = 150.0;
+  static const s220 = 220.0;
   static const s260 = 260.0;
   static const s280 = 280.0;
   static const s340 = 340.0;

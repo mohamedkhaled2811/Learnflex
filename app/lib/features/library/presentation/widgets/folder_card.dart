@@ -30,12 +30,6 @@ class FolderCard extends StatelessWidget {
     this.resume,
   });
 
-  /// The width a still asks for in the folder's row, the widest it takes when
-  /// the folder holds too few videos to fill it, and the gap between two.
-  static const _chip = AppScale.s150;
-  static const _chipMax = AppScale.s280;
-  static const _chipGap = AppScale.s12;
-
   final VideoFolder folder;
 
   /// Its first video's place in the library, which picks each still's
@@ -139,8 +133,8 @@ class _Header extends StatelessWidget {
 
 /// The folder's videos as one row: as many as fit, then a tile with how many
 /// more it holds. A video the card has room to show at a card's size is drawn
-/// like one, its title over its still; a smaller one carries its title under
-/// it, so the row can stay dense without crowding the picture.
+/// like one; a smaller one carries the same two-tier title under its still,
+/// so the row can stay dense without crowding the picture.
 class _Videos extends StatelessWidget {
   const _Videos({
     required this.videos,
@@ -157,9 +151,9 @@ class _Videos extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
-      const target = FolderCard._chip;
-      const widest = FolderCard._chipMax;
-      const gap = FolderCard._chipGap;
+      const target = LibrarySize.folderChip;
+      const widest = LibrarySize.folderChipMax;
+      const gap = LibrarySize.folderChipGap;
       final fit = math.max(((box.maxWidth + gap) / (target + gap)).floor(), 2);
       final fits = videos.length <= fit;
       final shown = fits ? videos.length : fit - 1;
@@ -170,6 +164,7 @@ class _Videos extends StatelessWidget {
       );
       final filled = width * count + gap * (count - 1) >= box.maxWidth;
       return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: filled
             ? MainAxisAlignment.start
             : MainAxisAlignment.spaceEvenly,
@@ -282,10 +277,12 @@ class _VideoChip extends StatelessWidget {
     final progress = v.status == VideoStatus.inProgress && duration != null
         ? v.position.inMilliseconds / duration.inMilliseconds
         : null;
+    final title = videoTitle(v);
+    final parts = splitVideoTitle(title);
     final shape = BorderRadius.circular(AppRadii.notice);
     return Semantics(
       button: true,
-      label: videoTitle(v),
+      label: title,
       child: InkWell(
         onTap: onPlay,
         borderRadius: shape,
@@ -321,13 +318,13 @@ class _VideoChip extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppScale.s6),
-            Text(
-              videoTitle(v),
-              maxLines: VideoCard.titleMaxLines,
-              overflow: TextOverflow.ellipsis,
-              style: AppTextStyles.regular(
-                size: AppFontSize.s13,
-                color: ColorManager.text,
+            Tooltip(
+              message: title,
+              child: CardTitle(
+                primary: parts.primary,
+                secondary: parts.secondary,
+                primarySize: AppFontSize.s13,
+                secondarySize: AppFontSize.s12,
               ),
             ),
           ],
