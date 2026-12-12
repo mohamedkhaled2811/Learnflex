@@ -6,6 +6,7 @@ import 'package:learnflex/features/library/data/library_api_repository.dart';
 import 'package:learnflex/features/library/presentation/cubit/library_cubit.dart';
 import 'package:learnflex/features/library/presentation/library_screen.dart';
 import 'package:learnflex/features/library/presentation/widgets/folder_card.dart';
+import 'package:learnflex/features/library/presentation/widgets/library_hero.dart';
 import 'package:learnflex/features/library/presentation/widgets/video_card.dart';
 import 'package:learnflex/features/profiles/data/profiles_api_repository.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
@@ -151,7 +152,21 @@ void main() {
   ) async {
     await pump(tester, const Size(1440, 1400));
     expect(paths, contains('/library'));
-    expect(find.text('Show'), findsOneWidget); // the hero's breadcrumb
+    // The hero titles the resumed file's name, with no breadcrumb above it.
+    expect(
+      find.descendant(
+        of: find.byType(LibraryHero),
+        matching: find.text('S01E02'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(LibraryHero),
+        matching: find.text('Show'),
+      ),
+      findsNothing,
+    );
     expect(find.text('S01E02'), findsWidgets);
     expect(find.text('30:34 of 44:10 · 14 min left'), findsOneWidget);
     expect(find.text('Coming up when you resume'), findsWidgets);
