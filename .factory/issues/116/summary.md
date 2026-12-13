@@ -28,6 +28,31 @@ Library cards: two-tier titles below thumbnails on wider cards.
 - Tests: splitter unit tests; adjacent-episode distinguishability test;
   More-count updates. Hero assertions untouched (#113 scope).
 
+## Post-verification corrections (v3 splitter, duration, hover)
+
+Operator-requested rounds after the first verify PASS, each re-verified:
+
+1. **Splitter v3** — corpus-validated on the operator's 29-file library
+   (27/29 clean primaries; current splitter had scored 10/29): token-classify
+   trailing run + bracket pre-strip + spaced-codec joins + expanded vocabulary.
+2. **Duration relocation** — badges off thumbnails; duration now small muted
+   text at bottom-right of the below-title block (grid + folder chips).
+3. **Hover snippet playback** — shared `HoverPreviewFrame`: 350ms debounce,
+   per-hover engine via the existing `HeroPreviewPlayback` factory, muted,
+   seek = saved pos −10s, 30s loop window, generation-guarded lifecycle with
+   exactly-once disposal (pending-open deferral + identity-threaded callbacks;
+   strict fake throws on double-dispose). No play disc, no dimming, pointer
+   cursor; identical behavior for grid videos and folder chips.
+4. Dead `FrameBadge`/`FrameHover` widgets and orphaned thumb tokens removed.
+
+Final verify PASS: 689 tests, 0 failures. Runtime spot-checks (orchestrator):
+layout/splitter/duration confirmed in the built app; hover snippet not
+observed within ~8s on a 4K HEVC title (slow first-frame decode suspected;
+state machine covered by fake-engine tests — operator to confirm in-session).
+
+Evidence after.png recaptured same-fixture after these changes (local only,
+published to the orphan evidence branch for the PR; never committed here).
+
 ## Residual risks (from verify)
 
 - No recorded base-red run; discrimination rests on new-API/new-layout
