@@ -71,6 +71,26 @@ published to the orphan evidence branch for the PR; never committed here).
    tokens removed. Verified PASS (690 tests, incl. stream-error-during-
    pending-open test).
 
+7. **Single shared preview engine** (operator runtime reports: black
+   snippets on some titles; first hover worked, later hovers silently
+   still; resume-card snippet never appeared). Root causes found and fixed:
+   per-hover engine churn racing dispose (successive hovers dead),
+   hero+hover concurrent decoders (some titles never present frames), and
+   a deterministic hit-test block — the resume card's `ContinueMark`
+   full-frame border box swallowed pointer-enter events so its snippet
+   never started. Now ONE `HoverPreviewController` engine serves hero +
+   all hovers (seek-not-reopen for the loaded path, switch-back on leave,
+   hero paused-headless via token ownership — actually hero shares the
+   engine and hides while a snippet owns it), `IgnorePointer` on the mark,
+   frames-readiness carried as controller state so seek switchbacks are
+   visible immediately, exactly-once disposal at owner unmount with
+   identity-threaded callbacks. Verified PASS (694 tests). Accepted
+   residuals: params-loss (`dw/dh→0`) does not hide an already-ready hover
+   snippet (hero does; no realistic trigger found); stale open completion
+   can redundantly clear loaded-path state (self-heals by re-open);
+   real-device sequential-hover behavior on DV/HDR titles remains the
+   operator's runtime confirmation.
+
 ## Residual risks (from verify)
 
 - No recorded base-red run; discrimination rests on new-API/new-layout
