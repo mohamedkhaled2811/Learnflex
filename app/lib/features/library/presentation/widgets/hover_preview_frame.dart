@@ -97,6 +97,10 @@ class HoverPreviewController {
     } else {
       framesReadyForLoaded.value = false;
       try {
+        // Await video-output creation before the first load: opening
+        // before the native controller subscribes loses the first
+        // video-params event and the texture never sizes (cold start).
+        if (engine is FramesReadyPlayback) await engine.prepare();
         await engine.open(
           path,
           startAt: startAt,

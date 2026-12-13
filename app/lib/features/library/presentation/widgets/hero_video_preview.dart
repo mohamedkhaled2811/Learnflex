@@ -64,6 +64,12 @@ abstract interface class FramesReadyPlayback implements HeroPreviewPlayback {
   /// Whether decoded frames have started arriving — true once the video
   /// track has real dimensions to show.
   Stream<bool> get framesReady;
+
+  /// Completes once the video output exists and is subscribed, so an
+  /// `open` issued afterwards cannot lose its first params event (the
+  /// cold-start race: open before the controller is created misses the
+  /// dimensions event entirely and the texture never sizes).
+  Future<void> prepare();
 }
 
 /// The hero's muted preview of the featured video: the passage a little
@@ -174,6 +180,14 @@ class _HeroVideoPreviewState extends State<HeroVideoPreview> {
       );
     }
     _subs.add(playback.errors.listen(_onError));
+    if (playback is FramesReadyPlayback) {
+      try {
+        await playback.prepare();
+      } catch (error) {
+        _onError(error);
+        return;
+      }
+    }
     try {
       await playback.open(
         widget.path,

@@ -9,6 +9,11 @@ import 'package:media_kit_video/media_kit_video.dart';
 /// this one never makes a sound and never shows controls.
 class MediaKitHeroPreviewPlayback implements FramesReadyPlayback {
   MediaKitHeroPreviewPlayback() {
+    // Start video-output creation now, at construction: the controller
+    // subscribes to video-params during its async creation, and an open
+    // issued before that subscription lands can lose the first params
+    // event (broadcast, no replay) — the texture then never sizes.
+    _controller;
     // The full player turns rotated video itself, by the angle the sidecar
     // reports: libmpv 0.34's CPU output path asserts on rotated frames and
     // takes the process with it (docs/DECISIONS.md). The preview has no
@@ -33,6 +38,11 @@ class MediaKitHeroPreviewPlayback implements FramesReadyPlayback {
   Stream<bool> get framesReady => _player.stream.videoParams
       .map((params) => (params.dw ?? 0) > 0 && (params.dh ?? 0) > 0)
       .distinct();
+
+  @override
+  Future<void> prepare() async {
+    await _controller.platform.future;
+  }
 
   @override
   Stream<Object> get errors => _player.stream.error;

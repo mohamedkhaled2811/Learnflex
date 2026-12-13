@@ -68,6 +68,24 @@ class FakeHoverPlayback implements FramesReadyPlayback {
 
   int _openCalls = 0;
 
+  /// Models the real engine's cold-start race: media_kit's native video
+  /// controller subscribes to mpv `video-params` only once its async
+  /// creation reaches construction (after handle/decoder queries), and
+  /// that stream is broadcast with no replay. An `open` issued before
+  /// `video()` was ever built can therefore lose the first params event
+  /// permanently for that open — no frames ever present. `prepare()`
+  /// (awaiting controller readiness, as the real impl does via
+  /// `VideoController.platform`) closes the gap by waiting until
+  /// `video()` has been built at least once.
+  bool _videoCalled = false;
+  bool _paramsLost = false;
+  final _controllerGate = Completer<void>();
+
+  @override
+  Future<void> prepare() async {
+    if (!_videoCalled) await _controllerGate.future;
+  }
+
   @override
   Stream<Duration> get position => _positions.stream;
 
@@ -95,6 +113,7 @@ class FakeHoverPlayback implements FramesReadyPlayback {
     openedStart = startAt;
     openedEnd = endAt;
     openedPlaying = playing;
+    _paramsLost = !_videoCalled;
     _openCalls++;
     final hold = openHold;
     if (hold != null && _openCalls == 1) await hold.future;
@@ -119,8 +138,11 @@ class FakeHoverPlayback implements FramesReadyPlayback {
   }
 
   @override
-  Widget video(BuildContext context) =>
-      const SizedBox.expand(key: Key('fake-hover-video'));
+  Widget video(BuildContext context) {
+    _videoCalled = true;
+    if (!_controllerGate.isCompleted) _controllerGate.complete();
+    return const SizedBox.expand(key: Key('fake-hover-video'));
+  }
 
   @override
   Future<void> dispose() async {
@@ -134,7 +156,10 @@ class FakeHoverPlayback implements FramesReadyPlayback {
 
   void emitPosition(Duration at) => _positions.add(at);
 
-  void emitFrames() => _frames.add(true);
+  void emitFrames() {
+    if (_paramsLost) return;
+    _frames.add(true);
+  }
 
   void emitError() => _failures.add(StateError('cannot play'));
 }
@@ -143,6 +168,7 @@ void main() {
   Future<(List<FakeHoverPlayback>, HoverPreviewController)> pumpFrame(
     WidgetTester tester, {
     String path = '/v/film.mkv',
+    Duration position = const Duration(seconds: 95),
     List<FakeHoverPlayback>? created,
     HoverPreviewController? controller,
     void Function(FakeHoverPlayback)? onCreate,
@@ -169,7 +195,7 @@ void main() {
             height: 200,
             child: HoverPreviewFrame(
               path: path,
-              position: const Duration(seconds: 95),
+              position: position,
               duration: const Duration(seconds: 600),
               controller: shared,
               child: const ColoredBox(
@@ -1261,6 +1287,177 @@ void main() {
     await gesture.moveTo(tester.getCenter(find.text('Film').first));
     await tester.pump();
     expect(activeCursor(), SystemMouseCursors.click);
+  });
+
+  testWidgets('the first settled hover after launch plays (cold start)', (
+    tester,
+  ) async {
+    final (created, controller) = await pumpFrame(tester);
+    final gesture = await enter(tester);
+
+    // Abandon a first approach before it settles: no engine is created.
+    await tester.pump(const Duration(milliseconds: 300));
+    await leave(tester, gesture);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(created, isEmpty);
+
+    // First SETTLED hover of this launch: must open, reach frames and
+    // become visible — the cold-start regression made exactly this die.
+    await gesture.moveTo(const Offset(150, 100));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    expect(created, hasLength(1));
+    final engine = created.single;
+    expect(engine.opens, ['/v/film.mkv']);
+    expect(engine.isPlaying, isTrue);
+    engine.emitFrames();
+    await tester.pump();
+    await tester.pump();
+    final opacity = tester.widget<AnimatedOpacity>(
+      find.byType(AnimatedOpacity),
+    );
+    expect(opacity.opacity, 1);
+    expect(find.byKey(const Key('fake-hover-video')), findsOneWidget);
+
+    // Leave + re-hover the same card: seek path, still visible.
+    await leave(tester, gesture);
+    await tester.pump();
+    await gesture.moveTo(const Offset(150, 100));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    expect(created, hasLength(1));
+    expect(engine.seeks, [const Duration(seconds: 85)]);
+    engine.emitFrames();
+    await tester.pump();
+    await tester.pump();
+    expect(
+      tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity,
+      1,
+    );
+
+    await leave(tester, gesture);
+    await tester.pump();
+    controller.dispose();
+    expect(engine.disposeCount, 1);
+  });
+
+  testWidgets('cold start on a resume-position first hover plays', (
+    tester,
+  ) async {
+    final (created, controller) = await pumpFrame(
+      tester,
+      path: '/v/Show/S01E02.mkv',
+      position: const Duration(seconds: 1834),
+    );
+    final gesture = await enter(tester);
+
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    expect(created, hasLength(1));
+    final engine = created.single;
+    expect(engine.opens, ['/v/Show/S01E02.mkv']);
+    expect(engine.openedStart, const Duration(seconds: 1824));
+    engine.emitFrames();
+    await tester.pump();
+    await tester.pump();
+    expect(
+      tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity,
+      1,
+    );
+
+    await leave(tester, gesture);
+    await tester.pump();
+    controller.dispose();
+    expect(engine.disposeCount, 1);
+  });
+
+  testWidgets('cold start on a folder-chip first hover plays', (tester) async {
+    tester.view
+      ..physicalSize = const Size(1400, 900)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final created = <FakeHoverPlayback>[];
+    final controller = HoverPreviewController(() {
+      final fake = FakeHoverPlayback();
+      created.add(fake);
+      return fake;
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: 1200,
+            child: FolderCard(
+              folder: VideoFolder(
+                path: '/v/Show',
+                names: const ['Show'],
+                videos: [
+                  for (var i = 1; i <= 10; i++)
+                    LibraryVideo(
+                      path: '/v/Show/v$i.mkv',
+                      file: 'v$i.mkv',
+                      title: 'v$i',
+                      duration: const Duration(seconds: 600),
+                    ),
+                ],
+              ),
+              index: 0,
+              filter: LibraryFilter.all,
+              onOpen: () {},
+              onPlay: (_) {},
+              hoverController: controller,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(created, isEmpty);
+
+    final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(gesture.removePointer);
+    await gesture.addPointer(location: const Offset(1300, 850));
+    await tester.pump();
+    await gesture.moveTo(
+      tester.getCenter(
+        find
+            .descendant(
+              of: find.byType(FolderCard),
+              matching: find.byType(FrameStill),
+            )
+            .first,
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    expect(created, hasLength(1));
+    expect(created.single.opens, ['/v/Show/v1.mkv']);
+    created.single.emitFrames();
+    await tester.pump();
+    await tester.pump();
+    expect(
+      tester
+          .widget<AnimatedOpacity>(
+            find.descendant(
+              of: find.byType(FolderCard),
+              matching: find.byType(AnimatedOpacity),
+            ),
+          )
+          .opacity,
+      1,
+    );
+
+    await leave(tester, gesture);
+    await tester.pump();
+    controller.dispose();
+    expect(created.single.disposeCount, 1);
   });
 }
 
