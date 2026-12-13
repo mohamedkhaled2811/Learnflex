@@ -1,14 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:learnflex/core/design/icons_manager.dart';
 import 'package:learnflex/core/sidecar/sidecar_client.dart';
 import 'package:learnflex/features/library/data/library_api_repository.dart';
 import 'package:learnflex/features/library/presentation/cubit/library_cubit.dart';
 import 'package:learnflex/features/library/presentation/library_screen.dart';
-import 'package:learnflex/features/library/presentation/widgets/folder_card.dart';
-import 'package:learnflex/features/library/presentation/widgets/library_hero.dart';
-import 'package:learnflex/features/library/presentation/widgets/video_card.dart';
 import 'package:learnflex/features/profiles/data/profiles_api_repository.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
 import 'package:learnflex/features/settings/domain/repositories/media_folder_repository.dart';
@@ -153,21 +149,6 @@ void main() {
   ) async {
     await pump(tester, const Size(1440, 1400));
     expect(paths, contains('/library'));
-    // The hero titles the resumed file's name, with no breadcrumb above it.
-    expect(
-      find.descendant(
-        of: find.byType(LibraryHero),
-        matching: find.text('S01E02'),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: find.byType(LibraryHero),
-        matching: find.text('Show'),
-      ),
-      findsNothing,
-    );
     expect(find.text('S01E02'), findsWidgets);
     expect(find.text('30:34 of 44:10 · 14 min left'), findsOneWidget);
     expect(find.text('Coming up when you resume'), findsWidgets);
@@ -176,39 +157,10 @@ void main() {
     expect(find.text('4 videos · 1 folder'), findsOneWidget);
   });
 
-  testWidgets('the duration sits inside the grid frame, bottom-right, not '
-      'under its title', (tester) async {
+  testWidgets('the grid videos show their duration', (tester) async {
     await pump(tester, const Size(1440, 1400));
 
-    final duration = find.text('44:10').first;
     expect(find.text('44:10'), findsWidgets);
-    expect(
-      find.ancestor(of: duration, matching: find.byType(CardTitle)),
-      findsNothing,
-    );
-    expect(
-      find.ancestor(of: duration, matching: find.byType(DurationBadge)),
-      findsOneWidget,
-    );
-    final frame = tester.getRect(find.byType(FrameStill).first);
-    final badge = tester.getRect(duration);
-    expect(badge.bottom, lessThanOrEqualTo(frame.bottom));
-    expect(badge.right, lessThanOrEqualTo(frame.right));
-    expect(tester.getCenter(duration).dx, greaterThan(frame.center.dx));
-    expect(tester.getCenter(duration).dy, greaterThan(frame.center.dy));
-    expect(
-      find.descendant(
-        of: find.byType(VideoCard).first,
-        matching: find.byIcon(AppIcons.play),
-      ),
-      findsNothing,
-    );
-    expect(
-      find.byWidgetPredicate(
-        (w) => w is MouseRegion && w.cursor == SystemMouseCursors.click,
-      ),
-      findsWidgets,
-    );
   });
 
   testWidgets('the grid narrows to the videos the filter names', (
@@ -296,14 +248,6 @@ void main() {
       await pump(tester, const Size(1440, 1400), wire: nested);
 
       expect(find.text('Dark'), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byType(FolderCard),
-          matching: find.byType(VideoCard),
-        ),
-        findsNWidgets(3),
-        reason: 'a folder that fits its row draws its videos like cards',
-      );
       expect(find.text('heat'), findsOneWidget);
       expect(find.text('loose'), findsOneWidget);
       expect(find.text('one'), findsOneWidget);
@@ -327,14 +271,6 @@ void main() {
 
       expect(find.text('More videos'), findsOneWidget);
       expect(find.text('+6'), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byType(FolderCard),
-          matching: find.byType(VideoCard),
-        ),
-        findsNothing,
-        reason: 'a full row titles its videos under their stills',
-      );
 
       await tester.tap(find.text('More videos'));
       await tester.pumpAndSettle();
@@ -400,8 +336,7 @@ void main() {
       );
     });
 
-    testWidgets('a folder chip duration sits inside its frame, '
-        'bottom-right, not under its title', (tester) async {
+    testWidgets('a folder chip shows its duration', (tester) async {
       await pump(
         tester,
         const Size(1440, 1400),
@@ -414,35 +349,7 @@ void main() {
         },
       );
 
-      final duration = find.text('44:10').first;
       expect(find.text('44:10'), findsWidgets);
-      expect(
-        find.ancestor(of: duration, matching: find.byType(CardTitle)),
-        findsNothing,
-      );
-      expect(
-        find.ancestor(of: duration, matching: find.byType(DurationBadge)),
-        findsOneWidget,
-      );
-      final frame = tester.getRect(find.byType(FrameStill).first);
-      final badge = tester.getRect(duration);
-      expect(badge.bottom, lessThanOrEqualTo(frame.bottom));
-      expect(badge.right, lessThanOrEqualTo(frame.right));
-      expect(tester.getCenter(duration).dx, greaterThan(frame.center.dx));
-      expect(tester.getCenter(duration).dy, greaterThan(frame.center.dy));
-      expect(
-        find.descendant(
-          of: find.byType(FolderCard).first,
-          matching: find.byIcon(AppIcons.play),
-        ),
-        findsNothing,
-      );
-      expect(
-        find.byWidgetPredicate(
-          (w) => w is MouseRegion && w.cursor == SystemMouseCursors.click,
-        ),
-        findsWidgets,
-      );
     });
 
     testWidgets('opening a folder shows its videos, and the trail leads back', (

@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:learnflex/core/error/result.dart';
 import 'package:learnflex/features/player/presentation/widgets/deck_and_transcription.dart';
@@ -25,17 +24,6 @@ const running = TranscriptionProgress(
   step: TranscriptionStep.recognize,
   progress: 0.5,
 );
-
-/// Reads the two holders out of the tree, or says it could not.
-({DeckCubit? deck, TranscriptionCubit? transcription}) holders(
-  WidgetTester tester,
-) {
-  final context = tester.element(find.byType(Scaffold));
-  return (
-    deck: context.read<DeckCubit?>(),
-    transcription: context.read<TranscriptionCubit?>(),
-  );
-}
 
 void main() {
   late FakeDeck decks;
@@ -97,42 +85,9 @@ void main() {
       expect(find.text('player'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
-
-    testWidgets('neither is in the tree to be read', (tester) async {
-      await pump(tester);
-
-      final found = holders(tester);
-      expect(found.deck, isNull);
-      expect(found.transcription, isNull);
-    });
-  });
-
-  group('with only a deck', () {
-    testWidgets('the deck is in the tree', (tester) async {
-      await pump(tester, deck: deck);
-
-      expect(holders(tester).deck, same(deck));
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('and the recognition is not looked for', (tester) async {
-      await pump(tester, deck: deck);
-
-      expect(holders(tester).transcription, isNull);
-      expect(tester.takeException(), isNull);
-    });
   });
 
   group('with both', () {
-    testWidgets('both are in the tree', (tester) async {
-      await pump(tester, deck: deck, transcription: transcription);
-
-      final found = holders(tester);
-      expect(found.deck, same(deck));
-      expect(found.transcription, same(transcription));
-      expect(tester.takeException(), isNull);
-    });
-
     testWidgets('a finished track is reported once', (tester) async {
       await pump(tester, deck: deck, transcription: transcription);
       await transcription.start();

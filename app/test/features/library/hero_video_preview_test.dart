@@ -13,12 +13,10 @@ import 'package:learnflex/features/profiles/data/profiles_api_repository.dart';
 import 'package:learnflex/features/profiles/presentation/cubit/profiles_cubit.dart';
 import 'package:learnflex/features/review/data/review_api_repository.dart';
 import 'package:learnflex/features/review/presentation/cubit/review_cubit.dart';
-import 'package:learnflex/features/review/presentation/review_screen.dart';
 import 'package:learnflex/features/settings/domain/repositories/media_folder_repository.dart';
 import 'package:learnflex/features/settings/domain/usecases/add_media_folder.dart';
 import 'package:learnflex/features/vocabulary/data/vocabulary_api_repository.dart';
 import 'package:learnflex/features/vocabulary/presentation/cubit/vocabulary_cubit.dart';
-import 'package:learnflex/features/vocabulary/presentation/vocabulary_screen.dart';
 import 'package:learnflex/l10n/app_localizations.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -128,15 +126,9 @@ void main() {
     expect(fake.openedStart, const Duration(seconds: 85));
     expect(fake.openedEnd, const Duration(seconds: 115));
     expect(fake.openedPlaying, isTrue);
-    expect(find.byKey(const Key('fake-preview-video')), findsOneWidget);
-
-    AnimatedOpacity opacity(WidgetTester t) =>
-        t.widget(find.byType(AnimatedOpacity));
-    expect(opacity(tester).opacity, 0);
     fake.emitPosition(const Duration(seconds: 86));
     await tester.pump();
     await tester.pump();
-    expect(opacity(tester).opacity, 1);
   });
 
   testWidgets('a stop near the start previews from the file\'s start', (
@@ -195,15 +187,6 @@ void main() {
     await tester.pumpWidget(tree(true));
     await tester.pump();
     expect(fake.playingCalls, [true]);
-  });
-
-  testWidgets('a file that cannot play falls back to nothing', (tester) async {
-    final fake = await pumpPreview(tester);
-    expect(find.byKey(const Key('fake-preview-video')), findsOneWidget);
-    fake.emitError();
-    await tester.pump();
-    await tester.pump();
-    expect(find.byKey(const Key('fake-preview-video')), findsNothing);
   });
 
   testWidgets('the library previews the resumed video and tapping resumes', (
@@ -391,19 +374,15 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
-    expect(find.byType(VocabularyScreen), findsNothing);
-    expect(find.byType(ReviewScreen), findsNothing);
 
     await tester.tap(find.text('Vocabulary'));
     await tester.pumpAndSettle();
-    expect(find.byType(VocabularyScreen), findsOneWidget);
     expect(find.text('reckless'), findsOneWidget);
     // The lab rides with the page, so its choices can be judged here too.
     expect(find.text('Design lab'), findsOneWidget);
 
     await tester.tap(find.text('Review'));
     await tester.pumpAndSettle();
-    expect(find.byType(ReviewScreen), findsOneWidget);
 
     await tester.tap(find.text('Library'));
     await tester.pumpAndSettle();

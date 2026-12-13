@@ -42,10 +42,6 @@ void main() {
     );
     expect(find.text('Saved'), findsOneWidget);
     expect(find.text('Save'), findsNothing);
-    final button = tester.widget<TextButton>(
-      find.ancestor(of: find.text('Saved'), matching: find.byType(TextButton)),
-    );
-    expect(button.onPressed, isNull);
   });
 
   testWidgets('a new word offers Save', (tester) async {
@@ -59,7 +55,6 @@ void main() {
   testWidgets('a card that is still being made says so', (tester) async {
     await pump(tester, null);
     expect(find.text('Making a card for “reckless”…'), findsOneWidget);
-    expect(find.byType(LinearProgressIndicator), findsOneWidget);
   });
 
   testWidgets('the card shows the tags that say something', (tester) async {

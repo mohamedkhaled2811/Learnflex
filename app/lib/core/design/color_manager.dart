@@ -23,7 +23,7 @@ abstract final class ColorManager {
   static const libraryShadeSoft = Color.fromRGBO(7, 7, 11, .7);
   static const libraryShadeTop = Color.fromRGBO(7, 7, 11, .6);
 
-  /// Behind a thumbnail's duration, its watched tick, and its hover play.
+  /// Behind a thumbnail's duration and watched tick.
   static const thumbBadge = Color.fromRGBO(7, 7, 11, .72);
   static const thumbTick = Color.fromRGBO(7, 7, 11, .62);
   static const thumbBase = Color(0xFF111218);

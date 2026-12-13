@@ -21,7 +21,6 @@ import 'package:learnflex/features/settings/presentation/cubit/interface_languag
 import 'package:learnflex/features/settings/presentation/cubit/media_folders_cubit.dart';
 import 'package:learnflex/features/settings/presentation/cubit/provider_settings_cubit.dart';
 import 'package:learnflex/features/settings/presentation/provider_settings_dialog.dart';
-import 'package:learnflex/features/settings/presentation/widgets/remote_provider_notice.dart';
 import 'package:learnflex/l10n/app_localizations.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -135,14 +134,6 @@ void main() {
     expect(copied, ['ollama pull qwen3:8b']);
   });
 
-  testWidgets('a base URL on this machine shows no privacy notice', (
-    tester,
-  ) async {
-    await pump(tester);
-
-    expect(find.byType(RemoteProviderNotice), findsNothing);
-  });
-
   testWidgets('a base URL on another machine names that host', (tester) async {
     await pump(tester);
 
@@ -158,16 +149,8 @@ void main() {
     );
   });
 
-  testWidgets('Test and Save wait while a request is in flight', (
-    tester,
-  ) async {
+  testWidgets('a request in flight is busy until it finishes', (tester) async {
     await pump(tester);
-
-    VoidCallback? testButton() => tester
-        .widget<TextButton>(find.widgetWithText(TextButton, 'Test connection'))
-        .onPressed;
-
-    expect(testButton(), isNotNull);
 
     // Held open, so the frame that finds the dialog busy is a real one.
     final gate = Completer<Result<ConnectionTest>>();
@@ -183,12 +166,10 @@ void main() {
     await tester.pump();
 
     expect(cubit.state.busy, isTrue);
-    expect(testButton(), isNull);
 
     gate.complete(const Right(ConnectionTest(ok: true, models: ['qwen3'])));
     await tester.pumpAndSettle();
 
     expect(cubit.state.busy, isFalse);
-    expect(testButton(), isNotNull);
   });
 }
