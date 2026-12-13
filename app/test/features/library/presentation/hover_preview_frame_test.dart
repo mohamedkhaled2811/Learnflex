@@ -8,8 +8,11 @@ import 'package:learnflex/core/design/icons_manager.dart';
 import 'package:learnflex/core/sidecar/sidecar_client.dart';
 import 'package:learnflex/features/library/data/library_api_repository.dart';
 import 'package:learnflex/features/library/domain/entities/library_video.dart';
+import 'package:learnflex/features/library/domain/entities/video_folder.dart';
 import 'package:learnflex/features/library/presentation/cubit/library_cubit.dart';
+import 'package:learnflex/features/library/presentation/cubit/library_state.dart';
 import 'package:learnflex/features/library/presentation/library_screen.dart';
+import 'package:learnflex/features/library/presentation/widgets/folder_card.dart';
 import 'package:learnflex/features/library/presentation/widgets/hero_video_preview.dart';
 import 'package:learnflex/features/library/presentation/widgets/hover_preview_frame.dart';
 import 'package:learnflex/features/library/presentation/widgets/video_card.dart';
@@ -1156,7 +1159,112 @@ void main() {
       expect(hover.disposeCount, 1);
     },
   );
+
+  testWidgets('the click cursor covers folder chips and grid cards alike', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(1400, 900)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    // TestGesture's default pointer/device identifier is 1.
+    MouseCursor? activeCursor() =>
+        tester.binding.mouseTracker.debugDeviceActiveCursor(1);
+
+    // Folder-row chips (more videos than fit its row).
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: 1200,
+            child: FolderCard(
+              folder: VideoFolder(
+                path: '/v/Show',
+                names: const ['Show'],
+                videos: [
+                  for (var i = 1; i <= 10; i++)
+                    LibraryVideo(
+                      path: '/v/Show/v$i.mkv',
+                      file: 'v$i.mkv',
+                      title: 'v$i',
+                      duration: const Duration(seconds: 600),
+                    ),
+                ],
+              ),
+              index: 0,
+              filter: LibraryFilter.all,
+              onOpen: () {},
+              onPlay: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(gesture.removePointer);
+    await gesture.addPointer(location: const Offset(1300, 850));
+    await tester.pump();
+    await gesture.moveTo(
+      tester.getCenter(
+        find
+            .descendant(
+              of: find.byType(FolderCard),
+              matching: find.byType(FrameStill),
+            )
+            .first,
+      ),
+    );
+    await tester.pump();
+    expect(activeCursor(), SystemMouseCursors.click);
+
+    await gesture.moveTo(tester.getCenter(find.text('v1').first));
+    await tester.pump();
+    expect(activeCursor(), SystemMouseCursors.click);
+
+    // Loose grid VideoCard.
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: 320,
+            child: VideoCard(
+              video: LibraryVideo(
+                path: '/v/film.mkv',
+                file: 'film.mkv',
+                title: 'Film.2025.1080p.WEB-DL',
+                duration: Duration(seconds: 600),
+                position: Duration(seconds: 95),
+              ),
+              index: 0,
+              onOpen: _noop,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await gesture.moveTo(tester.getCenter(find.byType(FrameStill).first));
+    await tester.pump();
+    expect(activeCursor(), SystemMouseCursors.click);
+
+    await gesture.moveTo(tester.getCenter(find.text('Film').first));
+    await tester.pump();
+    expect(activeCursor(), SystemMouseCursors.click);
+  });
 }
+
+void _noop() {}
 
 class _MockSidecar extends Mock implements SidecarClient {}
 

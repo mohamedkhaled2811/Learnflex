@@ -63,6 +63,7 @@ class FolderCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       shape: AppBorders.card,
       child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
         onTap: onOpen,
         borderRadius: BorderRadius.circular(AppRadii.notice),
         child: Padding(
@@ -301,6 +302,7 @@ class _VideoChip extends StatelessWidget {
         button: true,
         label: title,
         child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
           onTap: onPlay,
           borderRadius: shape,
           child: Column(

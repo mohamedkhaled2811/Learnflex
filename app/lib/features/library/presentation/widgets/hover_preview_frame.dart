@@ -463,6 +463,9 @@ class _HoverPreviewFrameState extends State<HoverPreviewFrame> {
   Widget build(BuildContext context) {
     final playback = _playback;
     return MouseRegion(
+      // Explicit, not defer: an inner InkWell's resolved cursor can be
+      // basic and would otherwise win over an outer click region.
+      cursor: SystemMouseCursors.click,
       onEnter: (_) => _enter(),
       onExit: (_) => _exit(),
       child: Stack(
