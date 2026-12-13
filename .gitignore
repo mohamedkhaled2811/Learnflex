@@ -25,3 +25,4 @@ sidecar/*.spec
 .dev-data/
 app/third_party/media_kit_video/pubspec.lock
 /.freebuff
+.factory/evidence/

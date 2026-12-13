@@ -126,8 +126,10 @@ Rules:
   (golden/widget renders preferred; running-app capture per adapter
   otherwise) into `.factory/evidence/<issue>/before-*.png` and
   `after-*.png`. Before = base code, after = your code — capture before
-  or from a base checkout, never both from the same tree. If pixels do
-  not change, state "no visual change" in the report instead.
+  or from a base checkout, never both from the same tree. Evidence PNGs
+  stay local (gitignored PR-review artifacts): never expect them to be
+  committed, and never add them yourself. If pixels do not change, state
+  "no visual change" in the report instead.
 
 Report: `STATUS: DONE|BLOCKED`, changed files, behavior change in one
 paragraph, commands run with exact results, requests filed, reuse scan

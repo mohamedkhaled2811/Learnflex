@@ -70,10 +70,13 @@ Run, against the exact tree you were handed:
    mutate the tree with sed/checkouts to fake a canary).
 
 5. Visual evidence: if the diff touches visible UI, confirm
-   `.factory/evidence/<issue>/` before/after captures exist, come from
-   the same method/fixtures on both sides, and differ in the intended
-   way (open them). Missing evidence on a visual change is a finding;
-   an explicit "no visual change" note for non-visual diffs passes.
+   `.factory/evidence/<issue>/` before/after captures exist LOCALLY in
+   the worktree, come from the same method/fixtures on both sides, and
+   differ in the intended way (open them). Missing evidence on a visual
+   change is a finding; an explicit "no visual change" note for
+   non-visual diffs passes. Evidence PNGs in the git diff (committed to
+   the branch) are always a finding — they are local PR-review artifacts,
+   never project files.
 
 Report: `VERDICT: PASS|FAIL`, fixed point (base..head), per-command
 results, findings severity-ordered with file/line, concrete consequence,

@@ -36,6 +36,7 @@ Canonical version: `docs/PROTOCOL.md` in the factory repo. Essentials:
 - **GitHub hygiene**: comment prefixes (`Claimed —`, `Done —`,
   `Closing —`) per PROTOCOL.md; PR review labels mirror verify verdicts
   and are stripped on every correction push.
-- **Visual evidence**: UI-touching phases ship same-method/same-fixture
-  before/after screenshots in `.factory/evidence/<issue>/`, committed on
-  the branch and referenced from the PR. Non-visual changes say so.
+- **Visual evidence**: UI-touching phases capture same-method/
+  same-fixture before/after screenshots into local `.factory/evidence/
+  <issue>/` (gitignored PR-review artifacts — NEVER committed to project
+  branches). Non-visual changes say so.
