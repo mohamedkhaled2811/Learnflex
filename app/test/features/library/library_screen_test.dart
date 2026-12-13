@@ -74,6 +74,10 @@ final library = {
   },
 };
 
+/// Whether the widget [finder] finds is flagged as a semantics heading.
+bool isSemanticsHeader(WidgetTester tester, Finder finder) =>
+    tester.getSemantics(finder).getSemanticsData().flagsCollection.isHeader;
+
 void main() {
   late FakeSidecar sidecar;
   late FakeFolders folders;
@@ -321,6 +325,26 @@ void main() {
       expect(find.text('one'), findsOneWidget);
     });
 
+    testWidgets('a folder card and its trail are semantics headings', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pump(tester, const Size(1440, 1400), wire: nested);
+
+      expect(
+        isSemanticsHeader(
+          tester,
+          find.bySemanticsLabel(RegExp('Folder Dark, 3 videos')),
+        ),
+        isTrue,
+      );
+
+      await tester.tap(find.text('Dark'));
+      await tester.pumpAndSettle();
+      expect(isSemanticsHeader(tester, find.text('Season 1')), isTrue);
+      semantics.dispose();
+    });
+
     testWidgets('the filter keeps a folder while any of its videos match', (
       tester,
     ) async {
@@ -345,6 +369,15 @@ void main() {
       expect(find.text('three'), findsOneWidget);
       expect(find.text('Dark'), findsNothing);
     });
+  });
+
+  testWidgets('section titles are semantics headings', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pump(tester, const Size(1440, 1400));
+
+    expect(isSemanticsHeader(tester, find.text('Episodes')), isTrue);
+    expect(isSemanticsHeader(tester, find.text('4 videos · 1 folder')), isTrue);
+    semantics.dispose();
   });
 
   testWidgets('it lays out at phone width', (tester) async {

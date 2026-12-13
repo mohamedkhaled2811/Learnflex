@@ -127,7 +127,13 @@ class VideosSection extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: AppScale.s8),
-              Text(counts, style: AppTextStyles.mutedAt(AppFontSize.s14)),
+              Semantics(
+                header: true,
+                child: Text(
+                  counts,
+                  style: AppTextStyles.mutedAt(AppFontSize.s14),
+                ),
+              ),
               const SizedBox(height: AppScale.s24),
               if (shown.isEmpty)
                 Padding(

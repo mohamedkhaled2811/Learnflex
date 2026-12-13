@@ -144,9 +144,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
   Widget build(BuildContext context) {
     final body = FocusScope(
       autofocus: true,
-      onKeyEvent: (_, e) => identical(e, _ran)
-          ? KeyEventResult.handled
-          : KeyEventResult.ignored,
+      onKeyEvent: (_, e) =>
+          identical(e, _ran) ? KeyEventResult.handled : KeyEventResult.ignored,
       child: Padding(
         padding: const EdgeInsets.all(AppSize.inset),
         child: Column(
@@ -505,11 +504,14 @@ class _FilmBar extends StatelessWidget {
               else
                 const SizedBox(width: AppScale.s8),
               Expanded(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.semiBold(size: AppFontSize.s15),
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.semiBold(size: AppFontSize.s15),
+                  ),
                 ),
               ),
               Text(
