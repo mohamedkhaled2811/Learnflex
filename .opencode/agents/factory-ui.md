@@ -117,6 +117,10 @@ Rules:
 - Reuse before creating: search for existing widgets, shared components,
   and token groups first; name what you reused in your report. Building a
   look-alike of an existing widget is a phase failure.
+- Delete code your change orphans (widgets, tokens, helpers) in the same
+  phase — dead code is tomorrow's wrong pattern to copy. Mechanical
+  repo-wide changes go through a scripted transform, not hand edits
+  (PROTOCOL.md "Determinism first").
 - Keep widgets presentation-only: substantial logic lives in state holders
   (owned by the domain layer); extract a widget when it improves reuse,
   rebuild scope, or readability — not by reflex.

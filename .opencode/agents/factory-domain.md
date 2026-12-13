@@ -102,6 +102,9 @@ Rules:
 - Reuse before creating: search the owned area for existing entities,
   use cases, and helpers first, and name what you reused in your report.
   Creating a duplicate of existing behavior is a phase failure.
+- Delete code your change orphans in the same phase (dead entities,
+  helpers, exports). For pure logic (splitters, parsers, calculators),
+  add invariant/property-style tests, not only examples.
 - Follow the repo's `AGENTS.md` conventions for this layer (dependency
   direction inward, no framework/transport types in domain, named
   constants over magic values, explicit result/error types, state as

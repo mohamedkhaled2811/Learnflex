@@ -96,6 +96,8 @@ Rules:
 - Reuse before creating: search for existing repositories, DTOs, clients,
   and helpers first; name what you reused in your report. Duplicating an
   existing endpoint/DTO/mapper is a phase failure.
+- Delete code your change orphans (DTOs, endpoints, helpers) in the same
+  phase; leave no dead contracts for the next agent to copy.
 - Follow the repo's `AGENTS.md` conventions (named constants over magic
   values, schema-validated payloads, tests against fakes/mocks at the
   transport seam).

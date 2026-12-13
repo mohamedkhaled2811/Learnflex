@@ -114,7 +114,10 @@ Per issue, in order:
    labels (advisory; operator merges): PASS → `factory:reviewed` +
    `factory:merge-recommended`; FAIL → `factory:reviewed` +
    `factory:needs-work`; any correction push strips `reviewed` and both
-   verdicts back to `factory:needs-review`.
+   verdicts back to `factory:needs-review`. `merge-recommended` also
+   requires CI green on the current head (`gh pr checks`): pending CI
+   stays `needs-review`, red CI becomes `needs-work` with the run link —
+   deterministic gates outrank verify opinion.
 6. **UX.** If any phase touched UI-layer files, dispatch
    `factory-ux-triage`. Confirmed findings become one UI correction phase.
    Rejected/deferred decisions stay documented; UX never blocks completion

@@ -81,6 +81,8 @@ Run, against the exact tree you were handed:
 Also flag over-fitted tests (widget presence/ancestry/geometry/style
 assertions) as findings with severity by how much behavior coverage they
 displace — they are defects under the testing doctrine, not style.
+Flag code the diff orphaned (now-unused widgets/tokens/helpers/exports)
+as not-yet-deleted findings; builders delete orphans in-phase.
 
 Report: `VERDICT: PASS|FAIL`, fixed point (base..head), per-command
 results, findings severity-ordered with file/line, concrete consequence,
