@@ -17,6 +17,11 @@ Canonical version: `docs/PROTOCOL.md` in the factory repo. Essentials:
   + contract section, owned files, prohibited scope, acceptance criteria,
   verify commands, recalled memories, open requests addressed to the agent,
   report contract. Builders read files themselves; nobody dumps the repo.
+- **Thinking boundary**: the orchestrator routes and coordinates; the
+  phase agent diagnoses and designs its own fix. Packets state symptom +
+  acceptance + constraints — never a prescribed solution (reasoning paid
+  twice is reasoning wasted). Exceptions: contracts the issue itself
+  specifies.
 - **Cross-boundary needs** become `.factory/requests/<seq>-<from>-to-<to>.md`
   (needed shape, why, acceptance test). The orchestrator schedules the
   owner. Edit permissions deny the shortcut anyway.
