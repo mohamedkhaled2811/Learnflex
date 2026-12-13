@@ -96,11 +96,71 @@ void main() {
       expect(parts.secondary, '2160p WEB-DL');
     });
 
+    test('a raw mpg or mpeg filename drops its extension before splitting', () {
+      final mpg = splitVideoTitle('Movie.2025.2160p.WEB-DL.mpg');
+      final mpeg = splitVideoTitle('Movie.2025.2160p.WEB-DL.mpeg');
+
+      expect(mpg.primary, 'Movie');
+      expect(mpg.secondary, '2025 2160p WEB-DL');
+      expect(mpeg.primary, 'Movie');
+      expect(mpeg.secondary, '2025 2160p WEB-DL');
+    });
+
     test('an empty title stays empty', () {
       final parts = splitVideoTitle('  ');
 
       expect(parts.primary, '');
       expect(parts.secondary, isNull);
+    });
+
+    test('a bracketed group tag splits off with the suffix', () {
+      final parts = splitVideoTitle(
+        'Movie.2025.2160p.WEB-DL.HDR10+[Group Tag]',
+      );
+
+      expect(parts.primary, 'Movie');
+      expect(parts.secondary, contains('[Group Tag]'));
+    });
+
+    test('spaced codec spellings merge before splitting', () {
+      final parts = splitVideoTitle(
+        'Show S01E02 Episode Title 2160p ATVP WEB-DL DDP5 1 Atmos DV HDR '
+        'H 265-FLUX',
+      );
+
+      expect(parts.primary, 'Show S01E02 Episode Title');
+      expect(parts.secondary, contains('DDP5.1'));
+      expect(parts.secondary, contains('H.265-FLUX'));
+      expect(parts.secondary, contains('ATVP'));
+    });
+
+    test('a language and group run splits after the episode name', () {
+      final parts = splitVideoTitle(
+        'Show.S01E05.Episode.Name.ITA.ENG.2160p.NF.WEB-DL.DDP5.1.Atmos.DV.'
+        'HDR.H.265-MeM.GP',
+      );
+
+      expect(parts.primary, 'Show.S01E05.Episode.Name');
+      expect(parts.secondary, startsWith('ITA'));
+    });
+
+    test('a sequel number before the year stays in the primary', () {
+      final parts = splitVideoTitle('Toy.Story.5.2026.2160p.WEB-DL');
+
+      expect(parts.primary, 'Toy.Story.5');
+    });
+
+    test('an It title is not the iT service tag', () {
+      final parts = splitVideoTitle('It.2025.2160p.WEB-DL');
+
+      expect(parts.primary, 'It');
+    });
+
+    test('an exact-case iT tag splits off', () {
+      final parts = splitVideoTitle('Movie.2026.iT.WEB-DL');
+
+      expect(parts.primary, 'Movie');
+      expect(parts.secondary, contains('iT'));
     });
   });
 }
