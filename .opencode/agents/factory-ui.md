@@ -131,6 +131,12 @@ Rules:
   style properties (over-fitted UI tests are prohibited — see the testing
   doctrine in PROTOCOL.md); assert user-visible behavior instead. Never
   weaken a test; if an expectation looks wrong, file a request saying why.
+- Bug fixes follow the bug-fix doctrine (PROTOCOL.md): reproduce first
+  (keep it as the regression test), root-cause from code evidence, fix at
+  the right level so the bug class cannot recur, then adversarially try
+  to re-reproduce it differently and sweep for side effects. If only a
+  workaround exists, implement it solely with prominent disclosure of
+  what it does not fix — never disguise a sidestep as a root-cause fix.
 - Run the phase verify commands you are allowlisted for and report exact
   results.
 - **Visual evidence**: if your change alters visible UI, capture

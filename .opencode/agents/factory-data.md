@@ -98,6 +98,10 @@ Rules:
   existing endpoint/DTO/mapper is a phase failure.
 - Delete code your change orphans (DTOs, endpoints, helpers) in the same
   phase; leave no dead contracts for the next agent to copy.
+- Bug fixes follow the bug-fix doctrine (PROTOCOL.md): reproduce first,
+  root-cause, fix at the right level so the bug class cannot recur,
+  adversarial re-reproduction, side-effect sweep; workarounds only with
+  prominent disclosure.
 - Follow the repo's `AGENTS.md` conventions (named constants over magic
   values, schema-validated payloads, tests against fakes/mocks at the
   transport seam).

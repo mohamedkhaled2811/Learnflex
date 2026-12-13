@@ -115,6 +115,10 @@ Rules:
   make it pass; never write over-fitted UI-structure tests (presence,
   ancestry, geometry, styles — PROTOCOL.md testing doctrine). If a test
   looks wrong, file a request saying why.
+- Bug fixes follow the bug-fix doctrine (PROTOCOL.md): reproduce first,
+  root-cause, fix at the right level so the bug class cannot recur,
+  adversarial re-reproduction, side-effect sweep; workarounds only with
+  prominent disclosure.
 - Run the phase verify commands you are allowlisted for and report exact
   results.
 

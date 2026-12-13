@@ -46,6 +46,11 @@ Canonical version: `docs/PROTOCOL.md` in the factory repo. Essentials:
 - **GitHub hygiene**: comment prefixes (`Claimed —`, `Done —`,
   `Closing —`) per PROTOCOL.md; PR review labels mirror verify verdicts
   and are stripped on every correction push.
+- **Bug-fix doctrine**: reproduce → root cause → fix at the right level
+  (make the bug class impossible if possible) → adversarially try to
+  re-reproduce differently → side-effect sweep. Workarounds must be
+  disclosed as imperfect with their tradeoffs; never ship a sidestep
+  dressed as a fix (full doctrine in PROTOCOL.md).
 - **Visual evidence**: UI-touching phases capture same-method/
   same-fixture before/after screenshots into local `.factory/evidence/
   <issue>/` (gitignored PR-review artifacts — NEVER committed to project

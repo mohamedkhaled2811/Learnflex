@@ -81,6 +81,11 @@ Run, against the exact tree you were handed:
 Also flag over-fitted tests (widget presence/ancestry/geometry/style
 assertions) as findings with severity by how much behavior coverage they
 displace — they are defects under the testing doctrine, not style.
+For bug fixes, audit the doctrine steps: reproduction present and
+kept as regression coverage, root cause evidenced, fix level justified
+(class-fix vs site-fix vs disclosed workaround — an undisclosed
+workaround or a sidestep that trades one bug for another is blocking),
+adversarial re-reproduction attempted, side effects enumerated.
 Flag code the diff orphaned (now-unused widgets/tokens/helpers/exports)
 as not-yet-deleted findings; builders delete orphans in-phase.
 
