@@ -53,6 +53,24 @@ state machine covered by fake-engine tests — operator to confirm in-session).
 Evidence after.png recaptured same-fixture after these changes (local only,
 published to the orphan evidence branch for the PR; never committed here).
 
+5. **Black-frame gate** (operator-reported: some titles showed black instead
+   of a snippet) — visibility now gates on actual frames (`videoParams`
+   dw/dh > 0 via the new `FramesReadyPlayback` subtype; hero preview gated
+   identically), position-only fade kept for non-capable engines, and a 2.5s
+   stall timeout falls back to the still. Worst case is now the thumbnail,
+   never a black box. Cross-layer touch (flagged): the sole engine impl in
+   `data/media_kit_hero_preview.dart` gained the `framesReady` stream.
+   Verified PASS (690 tests). Residual minors: hero capable-path and
+   stale-stall-after-successor paths are trace-verified without dedicated
+   tests; a DV profile that reports params but presents black would still
+   slip the gate (runtime check by operator on affected titles).
+6. **Exactly-once hardening** — pending-open deferral (release during open
+   defers disposal to the completion branch), per-engine identity-threaded
+   callbacks (late errors from superseded engines ignored), strict fake
+   (throws on double-dispose), dead FrameBadge/FrameHover + orphan thumb
+   tokens removed. Verified PASS (690 tests, incl. stream-error-during-
+   pending-open test).
+
 ## Residual risks (from verify)
 
 - No recorded base-red run; discrimination rests on new-API/new-layout
