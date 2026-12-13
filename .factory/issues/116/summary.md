@@ -114,6 +114,26 @@ published to the orphan evidence branch for the PR; never committed here).
    frame/title + grid frame/title; reproduced pre-fix (basic) then green.
    Verified PASS (695 tests).
 
+10. **Cold-start first hover dead** (operator: fresh launch, first hover
+    plays nothing; second video works; back to first works). Root cause:
+    `VideoController` creation is async (post-frame → handle → decoder
+    query → subscribe → texture) and only began at first `video()` build,
+    after `_start` had already issued `open()`; mpv `video-params` is
+    broadcast/no-replay, so the first open's params event was lost forever
+    for that open (texture never sized). Fix: creation forced at engine
+    construction; subtype-only `FramesReadyPlayback.prepare()` awaits the
+    controller platform future (subscribed + texture) before any first
+    open — hover and hero callers. 3 cold-start regression tests red
+    pre-fix by construction in fake model. Scope exception accepted by
+    orchestrator: single impl file in `data/` touched by ui phase (race
+    lives there; interface addition pure-Dart in presentation). Record
+    corrections from verify: no open-paused sequencing exists (prod opens
+    `playing: true`; stale safety rests on pre-existing rechecks); fake
+    fidelity is a proxy model, prod correctness rests on source trace.
+    Accepted residual: `prepare()` has no timeout (pathological texture
+    creation would wedge later hovers; timeout risks reintroducing the
+    race). Verified PASS (698 tests).
+
 ## Residual risks (from verify)
 
 - No recorded base-red run; discrimination rests on new-API/new-layout
