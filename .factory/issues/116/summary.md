@@ -104,6 +104,16 @@ published to the orphan evidence branch for the PR; never committed here).
    no same-method evidence pair for hover state (golden harness cannot
    show playback; integration-test opacity assertions carry the proof).
 
+9. **Folder-video pointer cursor** (operator: cursor over videos inside a
+   folder didn't match regular videos). Root cause: folder-path cards are
+   `InkWell`-based; `InkWell`'s adaptive cursor resolves to `basic` and, as
+   innermost non-defer region, shadowed the explicit click regions grid
+   cards relied on. Fix: `HoverPreviewFrame` MouseRegion sets `click`
+   explicitly (shared frame, both paths); chip/folder InkWells pass
+   `mouseCursor: click`. Effective-cursor test (tracker-level) covers chip
+   frame/title + grid frame/title; reproduced pre-fix (basic) then green.
+   Verified PASS (695 tests).
+
 ## Residual risks (from verify)
 
 - No recorded base-red run; discrimination rests on new-API/new-layout
