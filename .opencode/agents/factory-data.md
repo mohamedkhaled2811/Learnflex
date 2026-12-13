@@ -52,6 +52,12 @@ permissions:
     resource: "git diff*"
     effect: "allow"
   - action: "shell"
+    resource: "git add *"
+    effect: "allow"
+  - action: "shell"
+    resource: "git commit *"
+    effect: "allow"
+  - action: "shell"
     resource: "flutter analyze*"
     effect: "allow"
   - action: "shell"
@@ -115,4 +121,6 @@ Rules:
 
 Report: `STATUS: DONE|BLOCKED`, changed files, behavior change in one
 paragraph, commands run with exact results, requests filed, reuse scan
-results, residual risks. Never stage, commit, push, or spawn subagents.
+results, residual risks. Never push or spawn subagents. Commit at green
+logical slices during the phase (PROTOCOL.md): named paths only, never
+`git add -A`; list each commit hash + subject in the report.

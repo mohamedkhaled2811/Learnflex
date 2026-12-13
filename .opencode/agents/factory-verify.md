@@ -88,6 +88,9 @@ workaround or a sidestep that trades one bug for another is blocking),
 adversarial re-reproduction attempted, side effects enumerated.
 Flag code the diff orphaned (now-unused widgets/tokens/helpers/exports)
 as not-yet-deleted findings; builders delete orphans in-phase.
+Check commit-log hygiene on the branch (`git log`): subjects state
+intent, one logical change per commit, no WIP/fixup noise, no commits
+made while known-red.
 
 Report: `VERDICT: PASS|FAIL`, fixed point (base..head), per-command
 results, findings severity-ordered with file/line, concrete consequence,

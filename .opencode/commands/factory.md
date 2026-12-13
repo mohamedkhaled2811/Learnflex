@@ -13,8 +13,8 @@ Work GitHub issue $ARGUMENTS as the factory orchestrator:
 3. Recall memory for this issue, then write
    `.factory/issues/$ARGUMENTS/plan.md` with frozen contracts and the
    phase list before dispatching any builder.
-4. Run phases (domain → data → ui → verify → UX triage if UI touched),
-   reconcile `.factory/requests/`, batch corrections, commit via
-   `factory-committer`, and finish with the issue summary, memory retain,
-   and lessons file. Draft PR only if `factory.yaml` enables it; never
-   merge.
+4. Run phases (domain → data → ui → verify → UX triage if UI touched;
+   builders commit at green slices), reconcile `.factory/requests/`,
+   batch corrections as new commits, and finish with the issue summary,
+   memory retain, and lessons file. Draft PR only if `factory.yaml`
+   enables it; never merge.

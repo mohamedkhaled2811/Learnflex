@@ -34,9 +34,11 @@ Canonical version: `docs/PROTOCOL.md` in the factory repo. Essentials:
   NEVER assert widget presence, ancestry, geometry, or style properties —
   over-fitted tests that break on legitimate redesigns are removed on
   sight (full doctrine in PROTOCOL.md).
-- **Commits**: one logical change each, independently revertable, via
-  `factory-committer` with named paths/messages. Draft PR only; never
-  merge (human), never push to base.
+- **Commits**: builders commit at green logical slices during their phase
+  (one logical change each, independently revertable, named paths only,
+  never push); corrections are new commits on top. Orchestrator commits
+  `.factory/` artifacts and pushes. Draft PR only; never merge (human),
+  never push to base.
 - **State on disk**: plan, requests, reports, triage, lessons in
   `.factory/`. Context is expendable; these are not.
 - **Calibration**: quantitative claims in reports (counts, durations,

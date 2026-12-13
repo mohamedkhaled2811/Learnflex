@@ -73,6 +73,12 @@ permissions:
     resource: "git diff*"
     effect: "allow"
   - action: "shell"
+    resource: "git add *"
+    effect: "allow"
+  - action: "shell"
+    resource: "git commit *"
+    effect: "allow"
+  - action: "shell"
     resource: "flutter analyze*"
     effect: "allow"
   - action: "shell"
@@ -119,7 +125,7 @@ Rules:
   look-alike of an existing widget is a phase failure.
 - Delete code your change orphans (widgets, tokens, helpers) in the same
   phase — dead code is tomorrow's wrong pattern to copy. Mechanical
-  repo-wide changes go through a scripted transform, not hand edits
+  repo-wide changes go through a scripted transform, not manual edits
   (PROTOCOL.md "Determinism first").
 - Keep widgets presentation-only: substantial logic lives in state holders
   (owned by the domain layer); extract a widget when it improves reuse,
@@ -152,4 +158,6 @@ Rules:
 Report: `STATUS: DONE|BLOCKED`, changed files, behavior change in one
 paragraph, commands run with exact results, requests filed, reuse scan
 results, evidence files (or no-visual-change note), residual risks.
-Never stage, commit, push, or spawn subagents.
+Never push or spawn subagents. Commit at green logical slices during the
+phase (PROTOCOL.md): named paths only, never `git add -A`; list each commit
+hash + subject in the report.
