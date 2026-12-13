@@ -17,15 +17,17 @@ import 'package:learnflex/core/input/shortcuts_manager.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/features/library/domain/entities/library_video.dart';
 import 'package:learnflex/features/library/presentation/library_labels.dart';
+import 'package:learnflex/features/library/presentation/widgets/hover_preview_frame.dart';
 
-/// A card in the grid: a 16:9 frame. Lifts under the pointer and opens on a
-/// tap, Enter or Space.
+/// A card in the grid: a 16:9 frame with what sits [below] it. Lifts under
+/// the pointer and opens on a tap, Enter or Space.
 class LibraryTile extends StatefulWidget {
   const LibraryTile({
     super.key,
     required this.label,
     required this.onOpen,
     required this.frame,
+    this.below,
   });
 
   /// What a screen reader names it.
@@ -34,6 +36,9 @@ class LibraryTile extends StatefulWidget {
 
   /// The frame's content, given whether the card is lifted.
   final Widget Function(bool lifted) frame;
+
+  /// Under the frame: the card's title block, when it has one.
+  final Widget? below;
 
   @override
   State<LibraryTile> createState() => _LibraryTileState();
@@ -88,6 +93,10 @@ class _LibraryTileState extends State<LibraryTile> {
                   child: widget.frame(lifted),
                 ),
               ),
+              if (widget.below != null) ...[
+                const SizedBox(height: AppScale.s8),
+                widget.below!,
+              ],
             ],
           ),
         ),
@@ -96,8 +105,8 @@ class _LibraryTileState extends State<LibraryTile> {
   }
 }
 
-/// A video in the grid: its frame, its title over it, its duration and its
-/// progress.
+/// A video in the grid: its frame, its title under it in two tiers, its
+/// duration and its progress.
 class VideoCard extends StatelessWidget {
   const VideoCard({
     super.key,
@@ -105,10 +114,11 @@ class VideoCard extends StatelessWidget {
     required this.index,
     required this.onOpen,
     this.resuming = false,
+    this.hoverController,
   });
 
   /// How many lines a title takes before it ends in an ellipsis.
-  static const titleMaxLines = 1;
+  static const titleMaxLines = 2;
 
   final LibraryVideo video;
 
@@ -119,31 +129,91 @@ class VideoCard extends StatelessWidget {
   /// Whether it is the video the hero offers to resume.
   final bool resuming;
 
+  /// The shared hover engine above the cards; null keeps the still.
+  final HoverPreviewController? hoverController;
+
   @override
   Widget build(BuildContext context) {
     final v = video;
     final title = videoTitle(v);
+    final parts = splitVideoTitle(title);
     return LibraryTile(
       label: title,
       onOpen: onOpen,
-      frame: (lifted) => ClipRRect(
+      below: Tooltip(
+        message: title,
+        child: CardTitle(
+          primary: parts.primary,
+          secondary: parts.secondary,
+          primarySize: AppFontSize.s15,
+          secondarySize: AppFontSize.s12_5,
+        ),
+      ),
+      frame: (_) => ClipRRect(
         borderRadius: BorderRadius.circular(AppRadii.thumb),
         child: _Frame(
           video: v,
           index: index,
           resuming: resuming,
-          lifted: lifted,
+          hoverController: hoverController,
         ),
       ),
     );
   }
 }
 
-/// The readout in a frame's corner: a duration, a count.
-class FrameBadge extends StatelessWidget {
-  const FrameBadge({super.key, required this.child});
+/// A card's title under its frame: the episode-identifying [primary] in
+/// semibold, and the technical tokens of [splitVideoTitle] under it in
+/// smaller muted text, when the title split confidently.
+class CardTitle extends StatelessWidget {
+  const CardTitle({
+    super.key,
+    required this.primary,
+    this.secondary,
+    required this.primarySize,
+    required this.secondarySize,
+  });
 
-  final Widget child;
+  /// How many lines the technical tokens take before the ellipsis.
+  static const _secondaryMaxLines = 1;
+
+  final String primary;
+  final String? secondary;
+  final double primarySize;
+  final double secondarySize;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        primary,
+        maxLines: VideoCard.titleMaxLines,
+        overflow: TextOverflow.ellipsis,
+        style: AppTextStyles.semiBold(
+          size: primarySize,
+          color: ColorManager.text,
+        ),
+      ),
+      if (secondary != null) ...[
+        const SizedBox(height: AppScale.s2),
+        Text(
+          secondary!,
+          maxLines: _secondaryMaxLines,
+          overflow: TextOverflow.ellipsis,
+          style: AppTextStyles.mutedAt(secondarySize),
+        ),
+      ],
+    ],
+  );
+}
+
+/// A frame's length in its bottom-right corner, over a dark pill so it
+/// stays readable over any still or playing snippet.
+class DurationBadge extends StatelessWidget {
+  const DurationBadge({super.key, required this.duration});
+
+  final Duration duration;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -155,18 +225,12 @@ class FrameBadge extends StatelessWidget {
       color: ColorManager.thumbBadge,
       borderRadius: BorderRadius.circular(AppRadii.level),
     ),
-    child: DefaultTextStyle.merge(
+    child: Text(
+      clock(duration),
       style: AppTextStyles.readout(
         size: AppFontSize.s12,
         color: ColorManager.white,
       ).copyWith(fontWeight: FontWeightManager.semiBold),
-      child: IconTheme.merge(
-        data: const IconThemeData(
-          size: AppScale.s14,
-          color: ColorManager.white,
-        ),
-        child: child,
-      ),
     ),
   );
 }
@@ -191,34 +255,6 @@ class FrameProgress extends StatelessWidget {
         child: Container(
           height: AppScale.s4,
           color: done ? ColorManager.watchedBar : ColorManager.progress,
-        ),
-      ),
-    ),
-  );
-}
-
-/// The disc over a lifted frame, its [icon] saying what a click does.
-class FrameHover extends StatelessWidget {
-  const FrameHover({super.key, required this.lifted, required this.icon});
-
-  final bool lifted;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) => AnimatedOpacity(
-    opacity: lifted ? 1 : 0,
-    duration: AppMotion.quick,
-    child: ColoredBox(
-      color: ColorManager.thumbHover,
-      child: Center(
-        child: Container(
-          width: LibrarySize.playDisc,
-          height: LibrarySize.playDisc,
-          decoration: const BoxDecoration(
-            color: ColorManager.playDisc,
-            shape: BoxShape.circle,
-          ),
-          child: Icon(icon, size: AppScale.s30, color: ColorManager.onWhite),
         ),
       ),
     ),
@@ -307,13 +343,15 @@ class _Frame extends StatelessWidget {
     required this.video,
     required this.index,
     required this.resuming,
-    required this.lifted,
+    this.hoverController,
   });
 
   final LibraryVideo video;
   final int index;
   final bool resuming;
-  final bool lifted;
+
+  /// The shared hover engine above the cards; null keeps the still.
+  final HoverPreviewController? hoverController;
 
   @override
   Widget build(BuildContext context) {
@@ -327,8 +365,16 @@ class _Frame extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        FrameStill(index: index, thumbnail: v.thumbnail),
-        if (resuming) const ContinueMark(),
+        HoverPreviewFrame(
+          path: v.path,
+          position: v.position,
+          duration: v.duration,
+          controller: hoverController,
+          child: FrameStill(index: index, thumbnail: v.thumbnail),
+        ),
+        // IgnorePointer: the ring's decoration hit-tests across the
+        // whole frame, which would starve the hover region below it.
+        if (resuming) const IgnorePointer(child: ContinueMark()),
         if (done && !resuming)
           PositionedDirectional(
             top: AppScale.s10,
@@ -351,27 +397,16 @@ class _Frame extends StatelessWidget {
               ),
             ),
           ),
-        FrameHover(lifted: lifted, icon: AppIcons.play),
-        PositionedDirectional(
-          start: AppScale.s10,
-          end: AppScale.s10,
-          bottom: AppScale.s10,
-          child: Text(
-            videoTitle(v),
-            maxLines: VideoCard.titleMaxLines,
-            overflow: TextOverflow.ellipsis,
-            style: AppTextStyles.onPicture(size: AppFontSize.s17)
-                .copyWith(fontWeight: FontWeightManager.semiBold),
-          ),
-        ),
-        if (duration != null)
-          PositionedDirectional(
-            top: AppScale.s10,
-            end: AppScale.s10,
-            child: FrameBadge(child: Text(clock(duration))),
-          ),
         if (done || progress != null)
           FrameProgress(fraction: progress ?? 1, done: done),
+        // Above the progress bar (its 4px at the bottom) and above the
+        // hover snippet, so the length reads in every frame state.
+        if (duration != null)
+          PositionedDirectional(
+            bottom: AppScale.s8,
+            end: AppScale.s8,
+            child: DurationBadge(duration: duration),
+          ),
       ],
     );
   }

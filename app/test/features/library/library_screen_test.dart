@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:learnflex/core/design/icons_manager.dart';
 import 'package:learnflex/core/sidecar/sidecar_client.dart';
 import 'package:learnflex/features/library/data/library_api_repository.dart';
 import 'package:learnflex/features/library/presentation/cubit/library_cubit.dart';
@@ -175,6 +176,41 @@ void main() {
     expect(find.text('4 videos · 1 folder'), findsOneWidget);
   });
 
+  testWidgets('the duration sits inside the grid frame, bottom-right, not '
+      'under its title', (tester) async {
+    await pump(tester, const Size(1440, 1400));
+
+    final duration = find.text('44:10').first;
+    expect(find.text('44:10'), findsWidgets);
+    expect(
+      find.ancestor(of: duration, matching: find.byType(CardTitle)),
+      findsNothing,
+    );
+    expect(
+      find.ancestor(of: duration, matching: find.byType(DurationBadge)),
+      findsOneWidget,
+    );
+    final frame = tester.getRect(find.byType(FrameStill).first);
+    final badge = tester.getRect(duration);
+    expect(badge.bottom, lessThanOrEqualTo(frame.bottom));
+    expect(badge.right, lessThanOrEqualTo(frame.right));
+    expect(tester.getCenter(duration).dx, greaterThan(frame.center.dx));
+    expect(tester.getCenter(duration).dy, greaterThan(frame.center.dy));
+    expect(
+      find.descendant(
+        of: find.byType(VideoCard).first,
+        matching: find.byIcon(AppIcons.play),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is MouseRegion && w.cursor == SystemMouseCursors.click,
+      ),
+      findsWidgets,
+    );
+  });
+
   testWidgets('the grid narrows to the videos the filter names', (
     tester,
   ) async {
@@ -290,7 +326,7 @@ void main() {
       );
 
       expect(find.text('More videos'), findsOneWidget);
-      expect(find.text('+4'), findsOneWidget);
+      expect(find.text('+6'), findsOneWidget);
       expect(
         find.descendant(
           of: find.byType(FolderCard),
@@ -304,6 +340,109 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('v10'), findsOneWidget);
       expect(find.text('10 videos'), findsOneWidget);
+    });
+
+    testWidgets('adjacent episodes with long shared prefixes read apart', (
+      tester,
+    ) async {
+      Map<String, dynamic> titled(String path, String title) => {
+        'path': path,
+        'file': path.split('/').last,
+        'title': title,
+        'duration_ms': 2650000,
+        'position_ms': 0,
+        'status': 'new',
+        'subtitles': ['EN'],
+        'has_subtitles': true,
+        'saved_words': 0,
+      };
+      const firstDotted =
+          'The.Great.Show.S01E01.The.Beginning.of.the.Journey.2160p.WEB-DL.DDP5.1.H.265-GROUP';
+      await pump(
+        tester,
+        const Size(1440, 1400),
+        wire: {
+          'folders': [
+            {'path': '/v', 'name': 'v', 'count': 3},
+          ],
+          'videos': [
+            titled('/v/first.mkv', firstDotted),
+            titled(
+              '/v/second.mkv',
+              'The.Great.Show.S01E02.The.Journey.Continues.Onward.2160p.WEB-DL.DDP5.1.H.265-GROUP',
+            ),
+            titled(
+              '/v/third.mkv',
+              'The Great Show 2025 S05E03 Chapter Three 1080p NF WEB-DL DDP5.1 H.264-GROUP',
+            ),
+          ],
+          'resume': null,
+        },
+      );
+
+      expect(
+        find.text('The.Great.Show.S01E01.The.Beginning.of.the.Journey'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('The.Great.Show.S01E02.The.Journey.Continues.Onward'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('The Great Show 2025 S05E03 Chapter Three'),
+        findsOneWidget,
+      );
+      expect(find.text('2160p WEB-DL DDP5.1 H.265-GROUP'), findsNWidgets(2));
+      expect(find.text('1080p NF WEB-DL DDP5.1 H.264-GROUP'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate((w) => w is Tooltip && w.message == firstDotted),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a folder chip duration sits inside its frame, '
+        'bottom-right, not under its title', (tester) async {
+      await pump(
+        tester,
+        const Size(1440, 1400),
+        wire: {
+          'folders': [
+            {'path': '/v', 'name': 'v', 'count': 10},
+          ],
+          'videos': [for (var i = 1; i <= 10; i++) file('/v/Show/v$i.mkv')],
+          'resume': null,
+        },
+      );
+
+      final duration = find.text('44:10').first;
+      expect(find.text('44:10'), findsWidgets);
+      expect(
+        find.ancestor(of: duration, matching: find.byType(CardTitle)),
+        findsNothing,
+      );
+      expect(
+        find.ancestor(of: duration, matching: find.byType(DurationBadge)),
+        findsOneWidget,
+      );
+      final frame = tester.getRect(find.byType(FrameStill).first);
+      final badge = tester.getRect(duration);
+      expect(badge.bottom, lessThanOrEqualTo(frame.bottom));
+      expect(badge.right, lessThanOrEqualTo(frame.right));
+      expect(tester.getCenter(duration).dx, greaterThan(frame.center.dx));
+      expect(tester.getCenter(duration).dy, greaterThan(frame.center.dy));
+      expect(
+        find.descendant(
+          of: find.byType(FolderCard).first,
+          matching: find.byIcon(AppIcons.play),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is MouseRegion && w.cursor == SystemMouseCursors.click,
+        ),
+        findsWidgets,
+      );
     });
 
     testWidgets('opening a folder shows its videos, and the trail leads back', (

@@ -20,6 +20,7 @@ import 'package:learnflex/features/library/domain/entities/video_folder.dart';
 import 'package:learnflex/features/library/presentation/cubit/library_cubit.dart';
 import 'package:learnflex/features/library/presentation/cubit/library_state.dart';
 import 'package:learnflex/features/library/presentation/widgets/hero_video_preview.dart';
+import 'package:learnflex/features/library/presentation/widgets/hover_preview_frame.dart';
 import 'package:learnflex/features/library/presentation/widgets/library_header.dart';
 import 'package:learnflex/features/library/presentation/widgets/library_hero.dart';
 import 'package:learnflex/features/library/presentation/widgets/videos_section.dart';
@@ -47,7 +48,8 @@ class LibraryScreen extends StatefulWidget {
   /// A file given on the command line: played at once.
   final String? initialVideo;
 
-  /// Builds the hero preview's muted engine; null shows no preview.
+  /// Builds a muted preview engine, for the hero's passage and for a
+  /// card's hover snippet; null shows no preview anywhere.
   final HeroPreviewPlayback Function()? createHeroPreview;
 
   /// Builds the vocabulary tab's cubit; null leaves the tab empty.
@@ -94,6 +96,11 @@ class _LibraryScreenState extends State<LibraryScreen>
   VocabularyCubit? _vocabCubit;
   ReviewCubit? _reviewCubit;
 
+  /// The one hover-snippet engine for every card on this screen, built
+  /// lazily on the first settled hover and disposed with the screen.
+  /// The hero keeps its own engine and is never paused by hovers.
+  HoverPreviewController? _hoverController;
+
   /// Whether the hero preview may play.
   bool get _previewPlaying =>
       _tab == 0 && !_away && !_scrolledPast && !_backgrounded;
@@ -103,6 +110,10 @@ class _LibraryScreenState extends State<LibraryScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     scroll.addListener(_onScroll);
+    final createHover = widget.createHeroPreview;
+    if (createHover != null) {
+      _hoverController = HoverPreviewController(createHover);
+    }
     cubit.load();
     final video = widget.initialVideo;
     if (video != null) {
@@ -115,6 +126,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     scroll.removeListener(_onScroll);
     WidgetsBinding.instance.removeObserver(this);
     scroll.dispose();
+    _hoverController?.dispose();
     super.dispose();
   }
 
@@ -268,6 +280,8 @@ class _LibraryScreenState extends State<LibraryScreen>
       final createPreview = widget.createHeroPreview;
       final resuming =
           featured != null && featured.path == library?.resume?.path;
+      // The hero plays on its own engine, uninterrupted by hovers; card
+      // snippets run on the separate shared hover engine.
       final preview = createPreview == null || featured == null
           ? null
           : HeroVideoPreview(
@@ -342,6 +356,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                         onOpen: (v) => play(v.path),
                         onBrowse: browse,
                         onUp: up,
+                        hoverController: _hoverController,
                       ),
                     ),
                   ],

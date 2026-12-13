@@ -26,11 +26,7 @@ abstract final class ColorManager {
   /// Behind a thumbnail's duration, its watched tick, and its hover play.
   static const thumbBadge = Color.fromRGBO(7, 7, 11, .72);
   static const thumbTick = Color.fromRGBO(7, 7, 11, .62);
-  static const thumbHover = Color.fromRGBO(7, 7, 11, .28);
   static const thumbBase = Color(0xFF111218);
-
-  /// The play disc on a hovered thumbnail.
-  static const playDisc = Color.fromRGBO(255, 255, 255, .92);
 
   /// The bar under a watched thumbnail.
   static const watchedBar = Color.fromRGBO(230, 232, 239, .6);

@@ -73,12 +73,18 @@ abstract final class LibrarySize {
   static const tileMin = AppScale.s280;
   static const menuWidth = AppScale.s260;
 
+  /// A still in a folder's row asks for this width, takes at most
+  /// [folderChipMax] when the folder holds too few videos to fill the row,
+  /// and sits [folderChipGap] from the next still.
+  static const folderChip = AppScale.s220;
+  static const folderChipMax = AppScale.s280;
+  static const folderChipGap = AppScale.s12;
+
   /// A frame's shape: a video's, and a video's still in a folder's row.
   static const frameAspect = 16 / 9;
 
   static const logo = AppScale.s40;
   static const bigButton = AppScale.s52;
-  static const playDisc = AppScale.s56;
   static const tick = AppScale.s30;
 
   /// How far a hovered thumbnail rises.

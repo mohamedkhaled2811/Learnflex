@@ -9,12 +9,12 @@ import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
-import 'package:learnflex/core/format/clock.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/features/library/domain/entities/library_video.dart';
 import 'package:learnflex/features/library/domain/entities/video_folder.dart';
 import 'package:learnflex/features/library/presentation/cubit/library_state.dart';
 import 'package:learnflex/features/library/presentation/library_labels.dart';
+import 'package:learnflex/features/library/presentation/widgets/hover_preview_frame.dart';
 import 'package:learnflex/features/library/presentation/widgets/video_card.dart';
 
 /// A folder in the grid: a row that names it, then its videos side by side,
@@ -28,13 +28,8 @@ class FolderCard extends StatelessWidget {
     required this.onOpen,
     required this.onPlay,
     this.resume,
+    this.hoverController,
   });
-
-  /// The width a still asks for in the folder's row, the widest it takes when
-  /// the folder holds too few videos to fill it, and the gap between two.
-  static const _chip = AppScale.s150;
-  static const _chipMax = AppScale.s280;
-  static const _chipGap = AppScale.s12;
 
   final VideoFolder folder;
 
@@ -54,6 +49,9 @@ class FolderCard extends StatelessWidget {
   /// The path of the video the hero offers to resume, ringed where it sits.
   final String? resume;
 
+  /// The shared hover engine above the cards; null keeps the stills.
+  final HoverPreviewController? hoverController;
+
   @override
   Widget build(BuildContext context) {
     final videos = [
@@ -65,6 +63,7 @@ class FolderCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       shape: AppBorders.card,
       child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
         onTap: onOpen,
         borderRadius: BorderRadius.circular(AppRadii.notice),
         child: Padding(
@@ -80,6 +79,7 @@ class FolderCard extends StatelessWidget {
                   index: index,
                   resume: resume,
                   onPlay: onPlay,
+                  hoverController: hoverController,
                 ),
               ],
             ],
@@ -140,14 +140,15 @@ class _Header extends StatelessWidget {
 
 /// The folder's videos as one row: as many as fit, then a tile with how many
 /// more it holds. A video the card has room to show at a card's size is drawn
-/// like one, its title over its still; a smaller one carries its title under
-/// it, so the row can stay dense without crowding the picture.
+/// like one; a smaller one carries the same two-tier title under its still,
+/// so the row can stay dense without crowding the picture.
 class _Videos extends StatelessWidget {
   const _Videos({
     required this.videos,
     required this.index,
     required this.resume,
     required this.onPlay,
+    this.hoverController,
   });
 
   final List<LibraryVideo> videos;
@@ -155,12 +156,15 @@ class _Videos extends StatelessWidget {
   final String? resume;
   final ValueChanged<LibraryVideo> onPlay;
 
+  /// The shared hover engine above the cards; null keeps the stills.
+  final HoverPreviewController? hoverController;
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
-      const target = FolderCard._chip;
-      const widest = FolderCard._chipMax;
-      const gap = FolderCard._chipGap;
+      const target = LibrarySize.folderChip;
+      const widest = LibrarySize.folderChipMax;
+      const gap = LibrarySize.folderChipGap;
       final fit = math.max(((box.maxWidth + gap) / (target + gap)).floor(), 2);
       final fits = videos.length <= fit;
       final shown = fits ? videos.length : fit - 1;
@@ -171,6 +175,7 @@ class _Videos extends StatelessWidget {
       );
       final filled = width * count + gap * (count - 1) >= box.maxWidth;
       return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: filled
             ? MainAxisAlignment.start
             : MainAxisAlignment.spaceEvenly,
@@ -185,12 +190,14 @@ class _Videos extends StatelessWidget {
                       index: index + i,
                       resuming: v.path == resume,
                       onOpen: () => onPlay(v),
+                      hoverController: hoverController,
                     )
                   : _VideoChip(
                       video: v,
                       index: index + i,
                       resuming: v.path == resume,
                       onPlay: () => onPlay(v),
+                      hoverController: hoverController,
                     ),
             ),
           ],
@@ -268,12 +275,16 @@ class _VideoChip extends StatelessWidget {
     required this.index,
     required this.resuming,
     required this.onPlay,
+    this.hoverController,
   });
 
   final LibraryVideo video;
   final int index;
   final bool resuming;
   final VoidCallback onPlay;
+
+  /// The shared hover engine above the cards; null keeps the still.
+  final HoverPreviewController? hoverController;
 
   @override
   Widget build(BuildContext context) {
@@ -283,55 +294,69 @@ class _VideoChip extends StatelessWidget {
     final progress = v.status == VideoStatus.inProgress && duration != null
         ? v.position.inMilliseconds / duration.inMilliseconds
         : null;
+    final title = videoTitle(v);
+    final parts = splitVideoTitle(title);
     final shape = BorderRadius.circular(AppRadii.notice);
-    return Semantics(
-      button: true,
-      label: videoTitle(v),
-      child: InkWell(
-        onTap: onPlay,
-        borderRadius: shape,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AspectRatio(
-              aspectRatio: LibrarySize.frameAspect,
-              child: ClipRRect(
-                borderRadius: shape,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    FrameStill(index: index, thumbnail: v.thumbnail),
-                    if (resuming)
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          borderRadius: shape,
-                          border: AppBorders.ring,
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: Semantics(
+        button: true,
+        label: title,
+        child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
+          onTap: onPlay,
+          borderRadius: shape,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AspectRatio(
+                aspectRatio: LibrarySize.frameAspect,
+                child: ClipRRect(
+                  borderRadius: shape,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      HoverPreviewFrame(
+                        path: v.path,
+                        position: v.position,
+                        duration: v.duration,
+                        controller: hoverController,
+                        child: FrameStill(index: index, thumbnail: v.thumbnail),
+                      ),
+                      if (resuming)
+                        IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              borderRadius: shape,
+                              border: AppBorders.ring,
+                            ),
+                          ),
                         ),
-                      ),
-                    if (duration != null)
-                      PositionedDirectional(
-                        top: AppScale.s6,
-                        end: AppScale.s6,
-                        child: FrameBadge(child: Text(clock(duration))),
-                      ),
-                    if (done || progress != null)
-                      FrameProgress(fraction: progress ?? 1, done: done),
-                  ],
+                      if (done || progress != null)
+                        FrameProgress(fraction: progress ?? 1, done: done),
+                      if (duration != null)
+                        PositionedDirectional(
+                          bottom: AppScale.s8,
+                          end: AppScale.s8,
+                          child: DurationBadge(duration: duration),
+                        ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: AppScale.s6),
-            Text(
-              videoTitle(v),
-              maxLines: VideoCard.titleMaxLines,
-              overflow: TextOverflow.ellipsis,
-              style: AppTextStyles.regular(
-                size: AppFontSize.s13,
-                color: ColorManager.text,
+              const SizedBox(height: AppScale.s6),
+              Tooltip(
+                message: title,
+                child: CardTitle(
+                  primary: parts.primary,
+                  secondary: parts.secondary,
+                  primarySize: AppFontSize.s13,
+                  secondarySize: AppFontSize.s12,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
