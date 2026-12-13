@@ -91,6 +91,19 @@ published to the orphan evidence branch for the PR; never committed here).
    real-device sequential-hover behavior on DV/HDR titles remains the
    operator's runtime confirmation.
 
+8. **Dual playback restoration** (operator: hero must keep playing during
+   hover; frozen hero not acceptable). Final architecture: hero owns its
+   engine uninterrupted (legacy lifecycle restored, frames gate kept);
+   ONE shared hover engine reused across all cards (seek-if-loaded,
+   pause-on-leave, dispose once at screen unmount); hero never paused or
+   switched by hover. Two concurrent decoders is the accepted design —
+   per-title contention failure degrades that snippet to its still while
+   the hero keeps playing (never black, hero unaffected). Verified PASS
+   (694 tests). Accepted minors: no hero-capable-path dedicated test
+   (trace-verified), stale-stall-after-successor untested (trace-verified),
+   no same-method evidence pair for hover state (golden harness cannot
+   show playback; integration-test opacity assertions carry the proof).
+
 ## Residual risks (from verify)
 
 - No recorded base-red run; discrimination rests on new-API/new-layout
