@@ -160,6 +160,12 @@ void main() {
     expect(find.text('File missing'), findsNWidgets(2));
   });
 
+  testWidgets('the note action is labelled Add note', (tester) async {
+    await pump(tester);
+    expect(find.text('Add note'), findsNWidgets(2));
+    expect(find.text('Note'), findsNothing);
+  });
+
   testWidgets('delete then undo never deletes', (tester) async {
     await pump(tester);
     await tester.tap(find.byTooltip('Delete').first);
