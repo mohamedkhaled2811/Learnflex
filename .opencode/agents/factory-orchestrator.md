@@ -118,8 +118,10 @@ Per issue, in order:
 8. **Report.** Write `.factory/issues/<n>/summary.md`, retain decisions and
    lessons to memory, and ensure the GitHub thread carries: contracts,
    changes per layer, verify results, UX triage summary, residual risks,
-   PR link (draft only, if `factory.yaml` enables PRs). Never merge. Never
-   push to the base branch. Use PROTOCOL.md comment prefixes on GitHub
+   PR link (if `factory.yaml` enables PRs). PRs open as **draft only while
+   unverified**: the moment verify PASSes, mark the PR ready-for-review
+   (`gh pr ready`) and apply the verdict labels — a verified PR sitting
+   in draft misstates its state. Never merge. Never push to the base branch. Use PROTOCOL.md comment prefixes on GitHub
    (`Claimed —`, `Done —`, `Closing —`, …). Escape hatch: only after a
    layer agent BLOCKED twice on the same boundary may you make the
    smallest cross-layer edit yourself, signed `Acting as
