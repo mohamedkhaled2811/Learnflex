@@ -212,7 +212,6 @@ void main() {
 
     await tester.pump(const Duration(milliseconds: 300));
     expect(created, isEmpty);
-    expect(controller.snippetActive.value, isFalse);
     expect(find.byKey(const Key('still')), findsOneWidget);
 
     await tester.pump(const Duration(milliseconds: 60));
@@ -224,7 +223,6 @@ void main() {
     expect(fake.openedEnd, const Duration(seconds: 115));
     expect(fake.openedPlaying, isTrue);
     expect(fake.isPlaying, isTrue);
-    expect(controller.snippetActive.value, isTrue);
     expect(find.byKey(const Key('fake-hover-video')), findsOneWidget);
     expect(find.byKey(const Key('still')), findsOneWidget);
 
@@ -244,7 +242,6 @@ void main() {
     await tester.pump();
     expect(fake.disposeCount, 0);
     expect(fake.playingCalls.last, isFalse);
-    expect(controller.snippetActive.value, isFalse);
     expect(find.byKey(const Key('fake-hover-video')), findsNothing);
     expect(find.byKey(const Key('still')), findsOneWidget);
 
@@ -888,12 +885,10 @@ void main() {
     expect(created, hasLength(1));
     final engine = created.single;
     expect(engine.opens, ['/v/film.mkv']);
-    expect(controller.snippetActive.value, isTrue);
 
     // Unmount the frame while its open is still in flight.
     await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
     await tester.pump();
-    expect(controller.snippetActive.value, isFalse);
     expect(engine.isPlaying, isFalse);
 
     // The open lands now (playing:true) — it must be paused again, not
@@ -974,7 +969,7 @@ void main() {
   );
 
   testWidgets(
-    'hero and hover share one engine; same-file hover seeks, leave switches back',
+    'the hero keeps playing while card snippets play on their own engine',
     (tester) async {
       final created = <FakeHoverPlayback>[];
       final sidecar = _MockSidecar();
@@ -1038,12 +1033,24 @@ void main() {
       final hero = created.single;
       expect(hero.isPlaying, isTrue);
       expect(hero.openedPath, '/v/Show/S01E02.mkv');
+      hero.emitFrames();
+      await tester.pump();
+      await tester.pump();
 
       final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
       addTearDown(gesture.removePointer);
       await gesture.addPointer(location: const Offset(720, 500));
       await tester.pump();
-      await gesture.moveTo(tester.getCenter(find.byType(FrameStill).first));
+      await gesture.moveTo(
+        tester.getCenter(
+          find
+              .descendant(
+                of: find.byType(VideoCard).first,
+                matching: find.byType(FrameStill),
+              )
+              .first,
+        ),
+      );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump();
@@ -1069,35 +1076,31 @@ void main() {
           )
           .opacity;
 
-      // The settled hover reuses the hero's one engine, opened on the
-      // card's file — no second engine ever created. New path: the
-      // snippet stays hidden until frames arrive.
-      expect(created, hasLength(1));
-      expect(hero.opens, ['/v/Show/S01E02.mkv', '/v/Show/S01E01.mkv']);
-      expect(hero.openedPath, '/v/Show/S01E01.mkv');
+      // The settled hover built its own (second) engine, opened on the
+      // card's file; the hero's engine is untouched and keeps playing.
+      // New path: the snippet stays hidden until frames arrive.
+      expect(created, hasLength(2));
+      final hover = created[1];
+      expect(hover.opens, ['/v/Show/S01E01.mkv']);
+      expect(hero.opens, ['/v/Show/S01E02.mkv']);
       expect(hero.isPlaying, isTrue);
+      expect(hero.playingCalls, isEmpty);
+      expect(heroOpacity(), 1);
       expect(cardOpacity(0), 0);
-      hero.emitFrames();
+      hover.emitFrames();
       await tester.pump();
       await tester.pump();
       expect(cardOpacity(0), 1);
+      expect(heroOpacity(), 1);
+      expect(hero.playingCalls, isEmpty);
 
-      // Leaving switches the shared engine back to the hero source (an
-      // open, different file): hidden again until frames re-arrive.
+      // Leaving pauses only the hover engine; the hero never stopped.
       await gesture.moveTo(const Offset(720, 500));
       await tester.pump();
       await tester.pump();
-      expect(hero.opens, [
-        '/v/Show/S01E02.mkv',
-        '/v/Show/S01E01.mkv',
-        '/v/Show/S01E02.mkv',
-      ]);
-      expect(hero.openedPath, '/v/Show/S01E02.mkv');
+      expect(hover.playingCalls.last, isFalse);
+      expect(hero.playingCalls, isEmpty);
       expect(hero.isPlaying, isTrue);
-      expect(heroOpacity(), 0);
-      hero.emitFrames();
-      await tester.pump();
-      await tester.pump();
       expect(heroOpacity(), 1);
 
       // Hovering the resume card itself: same file already loaded, so the
@@ -1121,33 +1124,36 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump();
-      expect(created, hasLength(1));
-      expect(hero.opens, hasLength(3));
-      expect(hero.seeks, [const Duration(seconds: 1824)]);
+      // The resume snippet plays on the hover engine (opened at the
+      // saved position −10s) while the hero engine keeps playing the
+      // same file untouched.
+      expect(created, hasLength(2));
+      expect(hover.opens, ['/v/Show/S01E01.mkv', '/v/Show/S01E02.mkv']);
+      expect(hover.openedStart, const Duration(seconds: 1824));
+      expect(hero.opens, ['/v/Show/S01E02.mkv']);
+      expect(hero.playingCalls, isEmpty);
       expect(hero.isPlaying, isTrue);
-      // Visible immediately: readiness carried over the seek-only switch
-      // (no manual frames emission on this path).
+      expect(cardOpacity(1), 0);
+      hover.emitFrames();
       await tester.pump();
       await tester.pump();
       expect(cardOpacity(1), 1);
+      expect(heroOpacity(), 1);
 
-      // Leaving that card seeks back to the hero start, still no re-open,
-      // and the hero picture is visible again without any emission.
+      // Leaving pauses only the hover engine; hero never stopped.
       await resumeGesture.moveTo(const Offset(720, 500));
       await tester.pump();
       await tester.pump();
-      expect(hero.opens, hasLength(3));
-      expect(hero.seeks, [
-        const Duration(seconds: 1824),
-        const Duration(seconds: 1824),
-      ]);
+      expect(hover.playingCalls.last, isFalse);
+      expect(hero.playingCalls, isEmpty);
       expect(hero.isPlaying, isTrue);
       expect(heroOpacity(), 1);
 
-      // Leaving the screen disposes the one shared engine exactly once.
+      // Leaving the screen disposes each engine exactly once.
       await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
       await tester.pump();
       expect(hero.disposeCount, 1);
+      expect(hover.disposeCount, 1);
     },
   );
 }

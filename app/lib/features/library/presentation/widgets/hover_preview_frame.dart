@@ -17,14 +17,13 @@ const _snippetRewind = Duration(seconds: 10);
 /// mirroring the hero preview's pass.
 const _snippetWindow = Duration(seconds: 30);
 
-/// The one preview engine for the whole library surface — hero and card
-/// hovers alike — owned above them (by the library screen). Built lazily
-/// on first use through the preview factory, then reused across every
-/// source switch: no per-hover create/dispose churn (which raced native
-/// texture teardown and silenced later hovers), and no two engines ever
-/// hold the same file at once (which left the resume video's snippet
-/// dark beside the hero's paused copy of it). Disposed exactly once,
-/// when the owner unmounts; source switches never dispose it.
+/// The one hover-snippet engine for the whole library surface, owned
+/// above the cards (by the library screen) and separate from the hero's
+/// own engine, which plays uninterrupted throughout. Built lazily on
+/// the first settled hover through the preview factory, then reused
+/// across every hover: no per-hover create/dispose churn (which raced
+/// native texture teardown and silenced later hovers). Disposed exactly
+/// once, when the owner unmounts; source switches never dispose it.
 class HoverPreviewController {
   HoverPreviewController(this._create);
 
@@ -36,21 +35,6 @@ class HoverPreviewController {
   /// The file the engine currently has loaded, so switching to the same
   /// file again seeks inside it instead of re-opening it.
   String? _loadedPath;
-
-  /// The hero's registered source, switched back to when a hover ends.
-  Object? _heroToken;
-  String? _heroPath;
-  Duration _heroStartAt = Duration.zero;
-  Duration? _heroEndAt;
-  bool _heroDesiredPlaying = false;
-
-  /// Whether a snippet is currently switching/playing: the hero preview
-  /// pauses while this is true, so only one decoder runs at a time.
-  final ValueNotifier<bool> snippetActive = ValueNotifier(false);
-
-  /// Which source token currently owns the engine, for views that must
-  /// hide when another source takes over (the hero backdrop).
-  final ValueNotifier<Object?> currentToken = ValueNotifier(null);
 
   /// Whether frames are ready for the currently loaded path, driven by
   /// the engine's own frames signal. Seek-only switches emit no new
@@ -64,7 +48,6 @@ class HoverPreviewController {
 
   void _setCurrent(Object? token) {
     _currentToken = token;
-    currentToken.value = token;
   }
 
   /// Whether [token] is the source the engine is currently bound to.
@@ -93,47 +76,8 @@ class HoverPreviewController {
     }
   }
 
-  /// Registers the hero's source, to switch back to when a hover ends.
-  void registerHero(
-    Object token,
-    String path,
-    Duration startAt,
-    Duration? endAt,
-    bool playing,
-  ) {
-    _heroToken = token;
-    _heroPath = path;
-    _heroStartAt = startAt;
-    _heroEndAt = endAt;
-    _heroDesiredPlaying = playing;
-  }
-
-  /// The hero's desired playing state, applied now if it owns the
-  /// engine, else when the engine switches back to it.
-  void setHeroPlaying(bool playing) {
-    _heroDesiredPlaying = playing;
-    final token = _heroToken;
-    if (token != null && isCurrent(token) && _engine != null) {
-      unawaited(_engine!.setPlaying(playing));
-    }
-  }
-
-  /// Unregisters the hero; pauses the engine if it still owns it.
-  void clearHero(Object token) {
-    if (!identical(_heroToken, token)) return;
-    _heroToken = null;
-    _heroPath = null;
-    if (identical(_currentToken, token)) {
-      _setCurrent(null);
-      snippetActive.value = false;
-      final engine = _engine;
-      if (engine != null) unawaited(engine.setPlaying(false));
-    }
-  }
-
-  /// Opens [path] for [token] — or, when the engine already has that
-  /// file loaded, seeks inside it instead of re-opening it. Hero tokens
-  /// bind without marking a snippet active; hover tokens mark one.
+  /// Opens [path] for [token] — or, when the hover engine already has
+  /// that file loaded, seeks inside it instead of re-opening it.
   Future<void> openFor(
     Object token,
     String path, {
@@ -144,7 +88,6 @@ class HoverPreviewController {
     final engine = _engine;
     if (engine == null || _disposed) return;
     _setCurrent(token);
-    snippetActive.value = !identical(token, _heroToken);
     if (_loadedPath == path) {
       // Already presenting this file: seek inside it. Frame readiness
       // carries over — no new params event will fire for a seek.
@@ -174,28 +117,13 @@ class HoverPreviewController {
     }
   }
 
-  /// Ends [token]'s hover: switches back to the hero's source if one is
-  /// registered, else pauses the engine if it still owns it.
+  /// Ends [token]'s hover: pauses the engine if it still owns it. The
+  /// hero runs on its own engine and is never touched by hover state.
   void stopFor(Object token) {
     if (!identical(_currentToken, token)) return;
     _setCurrent(null);
     final engine = _engine;
-    final heroToken = _heroToken;
-    final heroPath = _heroPath;
-    if (engine != null && heroToken != null && heroPath != null && !_disposed) {
-      unawaited(
-        openFor(
-          heroToken,
-          heroPath,
-          startAt: _heroStartAt,
-          endAt: _heroEndAt,
-          playing: _heroDesiredPlaying,
-        ),
-      );
-    } else {
-      snippetActive.value = false;
-      if (engine != null) unawaited(engine.setPlaying(false));
-    }
+    if (engine != null) unawaited(engine.setPlaying(false));
   }
 
   /// Pauses the engine if nobody owns it — for an `open` that completed
@@ -211,7 +139,6 @@ class HoverPreviewController {
     if (_disposed) return;
     _disposed = true;
     _setCurrent(null);
-    snippetActive.value = false;
     framesReadyForLoaded.value = false;
     final sub = _framesSub;
     _framesSub = null;

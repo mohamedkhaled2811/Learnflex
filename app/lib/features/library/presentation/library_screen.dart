@@ -96,10 +96,9 @@ class _LibraryScreenState extends State<LibraryScreen>
   VocabularyCubit? _vocabCubit;
   ReviewCubit? _reviewCubit;
 
-  /// The one preview engine shared by the hero and every card hover on
-  /// this screen, built lazily on first use and disposed with the
-  /// screen. Sources switch on the single engine, so no two decoders
-  /// ever run — or hold the same file — at once.
+  /// The one hover-snippet engine for every card on this screen, built
+  /// lazily on the first settled hover and disposed with the screen.
+  /// The hero keeps its own engine and is never paused by hovers.
   HoverPreviewController? _hoverController;
 
   /// Whether the hero preview may play.
@@ -281,9 +280,8 @@ class _LibraryScreenState extends State<LibraryScreen>
       final createPreview = widget.createHeroPreview;
       final resuming =
           featured != null && featured.path == library?.resume?.path;
-      // Hero and hovers share the one preview engine: the hero view
-      // registers its source, yields to a hover snippet, and switches
-      // back when the hover ends.
+      // The hero plays on its own engine, uninterrupted by hovers; card
+      // snippets run on the separate shared hover engine.
       final preview = createPreview == null || featured == null
           ? null
           : HeroVideoPreview(
@@ -293,7 +291,6 @@ class _LibraryScreenState extends State<LibraryScreen>
               duration: featured.duration,
               playing: _previewPlaying,
               createPlayback: createPreview,
-              controller: _hoverController,
             );
       // Tapping the hero plays the featured video as its button does: on
       // from the saved position when resuming, through the pre-watch when

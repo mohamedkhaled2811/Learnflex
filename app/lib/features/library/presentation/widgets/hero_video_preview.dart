@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/motion_manager.dart';
-import 'package:learnflex/features/library/presentation/widgets/hover_preview_frame.dart';
 
 /// How far before the saved position the hero preview starts: far enough back
 /// to be inside the moment again, close enough that the place is recognised.
@@ -71,6 +70,10 @@ abstract interface class FramesReadyPlayback implements HeroPreviewPlayback {
 /// before where the learner stopped, looping quietly behind the title and
 /// the resume button. The backdrop around it takes the tap that plays the
 /// video from the saved position.
+///
+/// The hero owns its own engine for the screen's lifetime and is never
+/// paused or switched away by card hover snippets (those run on their
+/// own shared engine), so hero and snippet play at the same time.
 class HeroVideoPreview extends StatefulWidget {
   const HeroVideoPreview({
     super.key,
@@ -79,7 +82,6 @@ class HeroVideoPreview extends StatefulWidget {
     this.duration,
     required this.playing,
     required this.createPlayback,
-    this.controller,
   });
 
   /// The featured video's file.
@@ -97,12 +99,6 @@ class HeroVideoPreview extends StatefulWidget {
   /// Builds the muted engine for this preview.
   final HeroPreviewPlayback Function() createPlayback;
 
-  /// The shared preview engine above hero and hovers; when set, this
-  /// preview registers its source there instead of owning an engine,
-  /// yields the engine to a hover snippet, and resumes on switch-back.
-  /// Null keeps the legacy own-engine behavior.
-  final HoverPreviewController? controller;
-
   @override
   State<HeroVideoPreview> createState() => _HeroVideoPreviewState();
 }
@@ -110,18 +106,6 @@ class HeroVideoPreview extends StatefulWidget {
 class _HeroVideoPreviewState extends State<HeroVideoPreview> {
   HeroPreviewPlayback? _playback;
   final _subs = <StreamSubscription<Object?>>[];
-
-  /// This preview's source token on the shared engine; null in legacy
-  /// own-engine mode.
-  Object? _heroToken;
-
-  /// Whether the shared engine currently shows this preview's source.
-  /// Always true in legacy mode, where no other source can take over.
-  bool get _isCurrentHero {
-    final controller = widget.controller;
-    final token = _heroToken;
-    return controller == null || (token != null && controller.isCurrent(token));
-  }
 
   /// The file's length as the engine reports it, when the library did not.
   Duration? _knownDuration;
@@ -159,11 +143,6 @@ class _HeroVideoPreviewState extends State<HeroVideoPreview> {
   }
 
   Future<void> _open() async {
-    final controller = widget.controller;
-    if (controller != null) {
-      await _openShared(controller);
-      return;
-    }
     final HeroPreviewPlayback playback;
     try {
       playback = widget.createPlayback();
@@ -207,57 +186,8 @@ class _HeroVideoPreviewState extends State<HeroVideoPreview> {
     }
   }
 
-  /// Shared-engine open: register this source with the controller and
-  /// open it only if the engine is free (or already ours) — a hover
-  /// snippet in flight keeps the engine until it switches back.
-  Future<void> _openShared(HoverPreviewController controller) async {
-    final HeroPreviewPlayback playback;
-    try {
-      final acquired = controller.acquireEngine();
-      if (acquired == null) throw StateError('preview engine disposed');
-      playback = acquired;
-    } catch (error) {
-      _onError(error);
-      return;
-    }
-    final token = Object();
-    _heroToken = token;
-    controller.registerHero(
-      token,
-      widget.path,
-      _startAt,
-      _endAt,
-      widget.playing,
-    );
-    controller.framesReadyForLoaded.addListener(_onFramesStateChanged);
-    controller.currentToken.addListener(_onCurrentChanged);
-    _playback = playback;
-    _subs
-      ..add(playback.position.listen(_onPosition, onError: _onError))
-      ..add(
-        playback.duration.listen((d) {
-          if (_isCurrentHero) _knownDuration = d;
-        }, onError: _onError),
-      )
-      ..add(playback.completed.listen(_onCompleted, onError: _onError));
-    _subs.add(playback.errors.listen(_onError));
-    if (controller.isIdle || controller.isCurrent(token)) {
-      try {
-        await controller.openFor(
-          token,
-          widget.path,
-          startAt: _startAt,
-          endAt: _endAt,
-          playing: widget.playing,
-        );
-      } catch (error) {
-        if (_isCurrentHero) _onError(error);
-      }
-    }
-  }
-
   void _onPosition(Duration at) {
-    if (!mounted || _failed || !_isCurrentHero) return;
+    if (!mounted || _failed) return;
     if (!_ready && _playback is! FramesReadyPlayback) {
       setState(() => _ready = true);
     }
@@ -272,17 +202,13 @@ class _HeroVideoPreviewState extends State<HeroVideoPreview> {
   }
 
   void _onCompleted(bool done) {
-    if (!done || !mounted || _failed || !widget.playing || !_isCurrentHero) {
-      return;
-    }
+    if (!done || !mounted || _failed || !widget.playing) return;
     _backToStart();
   }
 
   Future<void> _backToStart() async {
-    if (!_isCurrentHero) return;
     try {
       await _playback?.seek(_startAt);
-      if (!_isCurrentHero) return;
       if (widget.playing) await _playback?.setPlaying(true);
     } catch (error) {
       _onError(error);
@@ -290,40 +216,13 @@ class _HeroVideoPreviewState extends State<HeroVideoPreview> {
   }
 
   void _onError(Object _) {
-    if (!mounted || _failed || !_isCurrentHero) return;
-    setState(() => _failed = true);
-  }
-
-  /// Frame readiness is controller state for the loaded path: it carries
-  /// over seek-only switches (no new params event fires), so regaining
-  /// ownership after a same-file hover is visible immediately, while a
-  /// new-path open clears it until frames arrive again.
-  void _onFramesStateChanged() {
-    final controller = widget.controller;
-    if (!mounted || _failed || controller == null || !_isCurrentHero) return;
-    final ready = controller.framesReadyForLoaded.value;
-    if (ready != _ready) setState(() => _ready = ready);
-  }
-
-  void _onCurrentChanged() {
-    // Ownership returned via a seek-only switch carries readiness over;
-    // sync from the controller state rather than resetting.
-    _onFramesStateChanged();
+    if (mounted && !_failed) setState(() => _failed = true);
   }
 
   @override
   void didUpdateWidget(HeroVideoPreview old) {
     super.didUpdateWidget(old);
-    if (old.playing == widget.playing) return;
-    final controller = widget.controller;
-    if (controller != null) {
-      // Record the desired state; it applies now only if this preview
-      // still owns the shared engine, else on switch-back.
-      final token = _heroToken;
-      if (token != null) controller.setHeroPlaying(widget.playing);
-      return;
-    }
-    if (_failed) return;
+    if (old.playing == widget.playing || _failed) return;
     _playback?.setPlaying(widget.playing).catchError((Object error) {
       _onError(error);
     });
@@ -334,18 +233,8 @@ class _HeroVideoPreviewState extends State<HeroVideoPreview> {
     for (final sub in _subs) {
       unawaited(sub.cancel());
     }
-    final controller = widget.controller;
-    if (controller != null) {
-      controller.currentToken.removeListener(_onCurrentChanged);
-      controller.framesReadyForLoaded.removeListener(_onFramesStateChanged);
-      // Shared engine: unregister (pausing it if it was ours) but never
-      // dispose it — the screen-level controller owns that, once.
-      final token = _heroToken;
-      if (token != null) controller.clearHero(token);
-    } else {
-      final playback = _playback;
-      if (playback != null) unawaited(playback.dispose());
-    }
+    final playback = _playback;
+    if (playback != null) unawaited(playback.dispose());
     super.dispose();
   }
 
@@ -353,24 +242,11 @@ class _HeroVideoPreviewState extends State<HeroVideoPreview> {
   Widget build(BuildContext context) {
     final playback = _playback;
     if (_failed || playback == null) return const SizedBox.shrink();
-    final controller = widget.controller;
-    if (controller == null) return _buildStack(mine: true);
-    // Shared engine: show the video only while this source owns it — a
-    // hover snippet on the same engine must not appear in the hero.
-    return ValueListenableBuilder<Object?>(
-      valueListenable: controller.currentToken,
-      builder: (context, current, _) =>
-          _buildStack(mine: identical(current, _heroToken)),
-    );
-  }
-
-  Widget _buildStack({required bool mine}) {
-    final playback = _playback!;
     return Stack(
       fit: StackFit.expand,
       children: [
         AnimatedOpacity(
-          opacity: _ready && mine ? 1 : 0,
+          opacity: _ready ? 1 : 0,
           duration: AppMotion.quick,
           child: playback.video(context),
         ),
