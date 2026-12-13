@@ -47,7 +47,8 @@ class LibraryScreen extends StatefulWidget {
   /// A file given on the command line: played at once.
   final String? initialVideo;
 
-  /// Builds the hero preview's muted engine; null shows no preview.
+  /// Builds a muted preview engine, for the hero's passage and for a
+  /// card's hover snippet; null shows no preview anywhere.
   final HeroPreviewPlayback Function()? createHeroPreview;
 
   /// Builds the vocabulary tab's cubit; null leaves the tab empty.
@@ -342,6 +343,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                         onOpen: (v) => play(v.path),
                         onBrowse: browse,
                         onUp: up,
+                        createPreviewPlayback: widget.createHeroPreview,
                       ),
                     ),
                   ],

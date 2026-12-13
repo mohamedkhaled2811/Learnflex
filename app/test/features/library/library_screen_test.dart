@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:learnflex/core/design/icons_manager.dart';
 import 'package:learnflex/core/sidecar/sidecar_client.dart';
 import 'package:learnflex/features/library/data/library_api_repository.dart';
 import 'package:learnflex/features/library/presentation/cubit/library_cubit.dart';
@@ -169,6 +170,36 @@ void main() {
     expect(find.text('scrape by'), findsOneWidget);
     expect(find.text('Episodes'), findsOneWidget);
     expect(find.text('4 videos · 1 folder'), findsOneWidget);
+  });
+
+  testWidgets('the duration sits under the grid title, not on its frame', (
+    tester,
+  ) async {
+    await pump(tester, const Size(1440, 1400));
+
+    final duration = find.text('44:10').first;
+    expect(find.text('44:10'), findsWidgets);
+    expect(
+      find.ancestor(of: duration, matching: find.byType(Tooltip)),
+      findsWidgets,
+    );
+    expect(
+      tester.getCenter(duration).dy,
+      greaterThan(tester.getRect(find.byType(FrameStill).first).bottom),
+    );
+    expect(
+      find.descendant(
+        of: find.byType(VideoCard).first,
+        matching: find.byIcon(AppIcons.play),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is MouseRegion && w.cursor == SystemMouseCursors.click,
+      ),
+      findsWidgets,
+    );
   });
 
   testWidgets('the grid narrows to the videos the filter names', (
@@ -357,6 +388,45 @@ void main() {
       expect(
         find.byWidgetPredicate((w) => w is Tooltip && w.message == firstDotted),
         findsOneWidget,
+      );
+    });
+
+    testWidgets('a folder chip duration sits under its title, not on its '
+        'frame', (tester) async {
+      await pump(
+        tester,
+        const Size(1440, 1400),
+        wire: {
+          'folders': [
+            {'path': '/v', 'name': 'v', 'count': 10},
+          ],
+          'videos': [for (var i = 1; i <= 10; i++) file('/v/Show/v$i.mkv')],
+          'resume': null,
+        },
+      );
+
+      final duration = find.text('44:10').first;
+      expect(find.text('44:10'), findsWidgets);
+      expect(
+        find.ancestor(of: duration, matching: find.byType(Tooltip)),
+        findsWidgets,
+      );
+      expect(
+        tester.getCenter(duration).dy,
+        greaterThan(tester.getRect(find.byType(FrameStill).first).bottom),
+      );
+      expect(
+        find.descendant(
+          of: find.byType(FolderCard).first,
+          matching: find.byIcon(AppIcons.play),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is MouseRegion && w.cursor == SystemMouseCursors.click,
+        ),
+        findsWidgets,
       );
     });
 

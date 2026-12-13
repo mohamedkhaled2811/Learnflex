@@ -17,6 +17,8 @@ import 'package:learnflex/core/input/shortcuts_manager.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/features/library/domain/entities/library_video.dart';
 import 'package:learnflex/features/library/presentation/library_labels.dart';
+import 'package:learnflex/features/library/presentation/widgets/hero_video_preview.dart';
+import 'package:learnflex/features/library/presentation/widgets/hover_preview_frame.dart';
 
 /// A card in the grid: a 16:9 frame with what sits [below] it. Lifts under
 /// the pointer and opens on a tap, Enter or Space.
@@ -113,6 +115,7 @@ class VideoCard extends StatelessWidget {
     required this.index,
     required this.onOpen,
     this.resuming = false,
+    this.createPreviewPlayback,
   });
 
   /// How many lines a title takes before it ends in an ellipsis.
@@ -127,30 +130,48 @@ class VideoCard extends StatelessWidget {
   /// Whether it is the video the hero offers to resume.
   final bool resuming;
 
+  /// Builds the muted engine for a hover snippet; null keeps the still.
+  final HeroPreviewPlayback Function()? createPreviewPlayback;
+
   @override
   Widget build(BuildContext context) {
     final v = video;
     final title = videoTitle(v);
     final parts = splitVideoTitle(title);
+    final duration = v.duration;
     return LibraryTile(
       label: title,
       onOpen: onOpen,
       below: Tooltip(
         message: title,
-        child: CardTitle(
-          primary: parts.primary,
-          secondary: parts.secondary,
-          primarySize: AppFontSize.s15,
-          secondarySize: AppFontSize.s12_5,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: CardTitle(
+                primary: parts.primary,
+                secondary: parts.secondary,
+                primarySize: AppFontSize.s15,
+                secondarySize: AppFontSize.s12_5,
+              ),
+            ),
+            if (duration != null) ...[
+              const SizedBox(width: AppScale.s8),
+              Text(
+                clock(duration),
+                style: AppTextStyles.mutedAt(AppFontSize.s12),
+              ),
+            ],
+          ],
         ),
       ),
-      frame: (lifted) => ClipRRect(
+      frame: (_) => ClipRRect(
         borderRadius: BorderRadius.circular(AppRadii.thumb),
         child: _Frame(
           video: v,
           index: index,
           resuming: resuming,
-          lifted: lifted,
+          createPreviewPlayback: createPreviewPlayback,
         ),
       ),
     );
@@ -203,38 +224,6 @@ class CardTitle extends StatelessWidget {
   );
 }
 
-/// The readout in a frame's corner: a duration, a count.
-class FrameBadge extends StatelessWidget {
-  const FrameBadge({super.key, required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(
-      horizontal: AppScale.s7,
-      vertical: AppScale.s2,
-    ),
-    decoration: BoxDecoration(
-      color: ColorManager.thumbBadge,
-      borderRadius: BorderRadius.circular(AppRadii.level),
-    ),
-    child: DefaultTextStyle.merge(
-      style: AppTextStyles.readout(
-        size: AppFontSize.s12,
-        color: ColorManager.white,
-      ).copyWith(fontWeight: FontWeightManager.semiBold),
-      child: IconTheme.merge(
-        data: const IconThemeData(
-          size: AppScale.s14,
-          color: ColorManager.white,
-        ),
-        child: child,
-      ),
-    ),
-  );
-}
-
 /// The bar along the frame's bottom edge: full in the watched colour when
 /// [done], else [fraction] of it in the progress colour.
 class FrameProgress extends StatelessWidget {
@@ -255,34 +244,6 @@ class FrameProgress extends StatelessWidget {
         child: Container(
           height: AppScale.s4,
           color: done ? ColorManager.watchedBar : ColorManager.progress,
-        ),
-      ),
-    ),
-  );
-}
-
-/// The disc over a lifted frame, its [icon] saying what a click does.
-class FrameHover extends StatelessWidget {
-  const FrameHover({super.key, required this.lifted, required this.icon});
-
-  final bool lifted;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) => AnimatedOpacity(
-    opacity: lifted ? 1 : 0,
-    duration: AppMotion.quick,
-    child: ColoredBox(
-      color: ColorManager.thumbHover,
-      child: Center(
-        child: Container(
-          width: LibrarySize.playDisc,
-          height: LibrarySize.playDisc,
-          decoration: const BoxDecoration(
-            color: ColorManager.playDisc,
-            shape: BoxShape.circle,
-          ),
-          child: Icon(icon, size: AppScale.s30, color: ColorManager.onWhite),
         ),
       ),
     ),
@@ -371,13 +332,15 @@ class _Frame extends StatelessWidget {
     required this.video,
     required this.index,
     required this.resuming,
-    required this.lifted,
+    this.createPreviewPlayback,
   });
 
   final LibraryVideo video;
   final int index;
   final bool resuming;
-  final bool lifted;
+
+  /// Builds the muted engine for a hover snippet; null keeps the still.
+  final HeroPreviewPlayback Function()? createPreviewPlayback;
 
   @override
   Widget build(BuildContext context) {
@@ -391,7 +354,13 @@ class _Frame extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        FrameStill(index: index, thumbnail: v.thumbnail),
+        HoverPreviewFrame(
+          path: v.path,
+          position: v.position,
+          duration: v.duration,
+          createPlayback: createPreviewPlayback,
+          child: FrameStill(index: index, thumbnail: v.thumbnail),
+        ),
         if (resuming) const ContinueMark(),
         if (done && !resuming)
           PositionedDirectional(
@@ -414,13 +383,6 @@ class _Frame extends StatelessWidget {
                 ),
               ),
             ),
-          ),
-        FrameHover(lifted: lifted, icon: AppIcons.play),
-        if (duration != null)
-          PositionedDirectional(
-            top: AppScale.s10,
-            end: AppScale.s10,
-            child: FrameBadge(child: Text(clock(duration))),
           ),
         if (done || progress != null)
           FrameProgress(fraction: progress ?? 1, done: done),

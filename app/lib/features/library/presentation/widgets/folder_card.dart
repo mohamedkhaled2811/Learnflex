@@ -15,6 +15,8 @@ import 'package:learnflex/features/library/domain/entities/library_video.dart';
 import 'package:learnflex/features/library/domain/entities/video_folder.dart';
 import 'package:learnflex/features/library/presentation/cubit/library_state.dart';
 import 'package:learnflex/features/library/presentation/library_labels.dart';
+import 'package:learnflex/features/library/presentation/widgets/hero_video_preview.dart';
+import 'package:learnflex/features/library/presentation/widgets/hover_preview_frame.dart';
 import 'package:learnflex/features/library/presentation/widgets/video_card.dart';
 
 /// A folder in the grid: a row that names it, then its videos side by side,
@@ -28,6 +30,7 @@ class FolderCard extends StatelessWidget {
     required this.onOpen,
     required this.onPlay,
     this.resume,
+    this.createPreviewPlayback,
   });
 
   final VideoFolder folder;
@@ -47,6 +50,9 @@ class FolderCard extends StatelessWidget {
 
   /// The path of the video the hero offers to resume, ringed where it sits.
   final String? resume;
+
+  /// Builds the muted engine for a hover snippet; null keeps the stills.
+  final HeroPreviewPlayback Function()? createPreviewPlayback;
 
   @override
   Widget build(BuildContext context) {
@@ -74,6 +80,7 @@ class FolderCard extends StatelessWidget {
                   index: index,
                   resume: resume,
                   onPlay: onPlay,
+                  createPreviewPlayback: createPreviewPlayback,
                 ),
               ],
             ],
@@ -141,12 +148,16 @@ class _Videos extends StatelessWidget {
     required this.index,
     required this.resume,
     required this.onPlay,
+    this.createPreviewPlayback,
   });
 
   final List<LibraryVideo> videos;
   final int index;
   final String? resume;
   final ValueChanged<LibraryVideo> onPlay;
+
+  /// Builds the muted engine for a hover snippet; null keeps the stills.
+  final HeroPreviewPlayback Function()? createPreviewPlayback;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -179,12 +190,14 @@ class _Videos extends StatelessWidget {
                       index: index + i,
                       resuming: v.path == resume,
                       onOpen: () => onPlay(v),
+                      createPreviewPlayback: createPreviewPlayback,
                     )
                   : _VideoChip(
                       video: v,
                       index: index + i,
                       resuming: v.path == resume,
                       onPlay: () => onPlay(v),
+                      createPreviewPlayback: createPreviewPlayback,
                     ),
             ),
           ],
@@ -262,12 +275,16 @@ class _VideoChip extends StatelessWidget {
     required this.index,
     required this.resuming,
     required this.onPlay,
+    this.createPreviewPlayback,
   });
 
   final LibraryVideo video;
   final int index;
   final bool resuming;
   final VoidCallback onPlay;
+
+  /// Builds the muted engine for a hover snippet; null keeps the still.
+  final HeroPreviewPlayback Function()? createPreviewPlayback;
 
   @override
   Widget build(BuildContext context) {
@@ -280,54 +297,71 @@ class _VideoChip extends StatelessWidget {
     final title = videoTitle(v);
     final parts = splitVideoTitle(title);
     final shape = BorderRadius.circular(AppRadii.notice);
-    return Semantics(
-      button: true,
-      label: title,
-      child: InkWell(
-        onTap: onPlay,
-        borderRadius: shape,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AspectRatio(
-              aspectRatio: LibrarySize.frameAspect,
-              child: ClipRRect(
-                borderRadius: shape,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    FrameStill(index: index, thumbnail: v.thumbnail),
-                    if (resuming)
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          borderRadius: shape,
-                          border: AppBorders.ring,
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: Semantics(
+        button: true,
+        label: title,
+        child: InkWell(
+          onTap: onPlay,
+          borderRadius: shape,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AspectRatio(
+                aspectRatio: LibrarySize.frameAspect,
+                child: ClipRRect(
+                  borderRadius: shape,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      HoverPreviewFrame(
+                        path: v.path,
+                        position: v.position,
+                        duration: v.duration,
+                        createPlayback: createPreviewPlayback,
+                        child: FrameStill(index: index, thumbnail: v.thumbnail),
+                      ),
+                      if (resuming)
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: shape,
+                            border: AppBorders.ring,
+                          ),
                         ),
+                      if (done || progress != null)
+                        FrameProgress(fraction: progress ?? 1, done: done),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppScale.s6),
+              Tooltip(
+                message: title,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: CardTitle(
+                        primary: parts.primary,
+                        secondary: parts.secondary,
+                        primarySize: AppFontSize.s13,
+                        secondarySize: AppFontSize.s12,
                       ),
-                    if (duration != null)
-                      PositionedDirectional(
-                        top: AppScale.s6,
-                        end: AppScale.s6,
-                        child: FrameBadge(child: Text(clock(duration))),
+                    ),
+                    if (duration != null) ...[
+                      const SizedBox(width: AppScale.s8),
+                      Text(
+                        clock(duration),
+                        style: AppTextStyles.mutedAt(AppFontSize.s12),
                       ),
-                    if (done || progress != null)
-                      FrameProgress(fraction: progress ?? 1, done: done),
+                    ],
                   ],
                 ),
               ),
-            ),
-            const SizedBox(height: AppScale.s6),
-            Tooltip(
-              message: title,
-              child: CardTitle(
-                primary: parts.primary,
-                secondary: parts.secondary,
-                primarySize: AppFontSize.s13,
-                secondarySize: AppFontSize.s12,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
