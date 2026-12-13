@@ -14,7 +14,6 @@ import 'package:learnflex/features/library/domain/entities/library_video.dart';
 import 'package:learnflex/features/library/domain/entities/video_folder.dart';
 import 'package:learnflex/features/library/presentation/cubit/library_state.dart';
 import 'package:learnflex/features/library/presentation/library_labels.dart';
-import 'package:learnflex/features/library/presentation/widgets/hero_video_preview.dart';
 import 'package:learnflex/features/library/presentation/widgets/hover_preview_frame.dart';
 import 'package:learnflex/features/library/presentation/widgets/video_card.dart';
 
@@ -29,7 +28,7 @@ class FolderCard extends StatelessWidget {
     required this.onOpen,
     required this.onPlay,
     this.resume,
-    this.createPreviewPlayback,
+    this.hoverController,
   });
 
   final VideoFolder folder;
@@ -50,8 +49,8 @@ class FolderCard extends StatelessWidget {
   /// The path of the video the hero offers to resume, ringed where it sits.
   final String? resume;
 
-  /// Builds the muted engine for a hover snippet; null keeps the stills.
-  final HeroPreviewPlayback Function()? createPreviewPlayback;
+  /// The shared hover engine above the cards; null keeps the stills.
+  final HoverPreviewController? hoverController;
 
   @override
   Widget build(BuildContext context) {
@@ -79,7 +78,7 @@ class FolderCard extends StatelessWidget {
                   index: index,
                   resume: resume,
                   onPlay: onPlay,
-                  createPreviewPlayback: createPreviewPlayback,
+                  hoverController: hoverController,
                 ),
               ],
             ],
@@ -147,7 +146,7 @@ class _Videos extends StatelessWidget {
     required this.index,
     required this.resume,
     required this.onPlay,
-    this.createPreviewPlayback,
+    this.hoverController,
   });
 
   final List<LibraryVideo> videos;
@@ -155,8 +154,8 @@ class _Videos extends StatelessWidget {
   final String? resume;
   final ValueChanged<LibraryVideo> onPlay;
 
-  /// Builds the muted engine for a hover snippet; null keeps the stills.
-  final HeroPreviewPlayback Function()? createPreviewPlayback;
+  /// The shared hover engine above the cards; null keeps the stills.
+  final HoverPreviewController? hoverController;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -189,14 +188,14 @@ class _Videos extends StatelessWidget {
                       index: index + i,
                       resuming: v.path == resume,
                       onOpen: () => onPlay(v),
-                      createPreviewPlayback: createPreviewPlayback,
+                      hoverController: hoverController,
                     )
                   : _VideoChip(
                       video: v,
                       index: index + i,
                       resuming: v.path == resume,
                       onPlay: () => onPlay(v),
-                      createPreviewPlayback: createPreviewPlayback,
+                      hoverController: hoverController,
                     ),
             ),
           ],
@@ -274,7 +273,7 @@ class _VideoChip extends StatelessWidget {
     required this.index,
     required this.resuming,
     required this.onPlay,
-    this.createPreviewPlayback,
+    this.hoverController,
   });
 
   final LibraryVideo video;
@@ -282,8 +281,8 @@ class _VideoChip extends StatelessWidget {
   final bool resuming;
   final VoidCallback onPlay;
 
-  /// Builds the muted engine for a hover snippet; null keeps the still.
-  final HeroPreviewPlayback Function()? createPreviewPlayback;
+  /// The shared hover engine above the cards; null keeps the still.
+  final HoverPreviewController? hoverController;
 
   @override
   Widget build(BuildContext context) {
@@ -319,14 +318,16 @@ class _VideoChip extends StatelessWidget {
                         path: v.path,
                         position: v.position,
                         duration: v.duration,
-                        createPlayback: createPreviewPlayback,
+                        controller: hoverController,
                         child: FrameStill(index: index, thumbnail: v.thumbnail),
                       ),
                       if (resuming)
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            borderRadius: shape,
-                            border: AppBorders.ring,
+                        IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              borderRadius: shape,
+                              border: AppBorders.ring,
+                            ),
                           ),
                         ),
                       if (done || progress != null)

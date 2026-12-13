@@ -17,7 +17,6 @@ import 'package:learnflex/core/input/shortcuts_manager.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/features/library/domain/entities/library_video.dart';
 import 'package:learnflex/features/library/presentation/library_labels.dart';
-import 'package:learnflex/features/library/presentation/widgets/hero_video_preview.dart';
 import 'package:learnflex/features/library/presentation/widgets/hover_preview_frame.dart';
 
 /// A card in the grid: a 16:9 frame with what sits [below] it. Lifts under
@@ -115,7 +114,7 @@ class VideoCard extends StatelessWidget {
     required this.index,
     required this.onOpen,
     this.resuming = false,
-    this.createPreviewPlayback,
+    this.hoverController,
   });
 
   /// How many lines a title takes before it ends in an ellipsis.
@@ -130,8 +129,8 @@ class VideoCard extends StatelessWidget {
   /// Whether it is the video the hero offers to resume.
   final bool resuming;
 
-  /// Builds the muted engine for a hover snippet; null keeps the still.
-  final HeroPreviewPlayback Function()? createPreviewPlayback;
+  /// The shared hover engine above the cards; null keeps the still.
+  final HoverPreviewController? hoverController;
 
   @override
   Widget build(BuildContext context) {
@@ -156,7 +155,7 @@ class VideoCard extends StatelessWidget {
           video: v,
           index: index,
           resuming: resuming,
-          createPreviewPlayback: createPreviewPlayback,
+          hoverController: hoverController,
         ),
       ),
     );
@@ -344,15 +343,15 @@ class _Frame extends StatelessWidget {
     required this.video,
     required this.index,
     required this.resuming,
-    this.createPreviewPlayback,
+    this.hoverController,
   });
 
   final LibraryVideo video;
   final int index;
   final bool resuming;
 
-  /// Builds the muted engine for a hover snippet; null keeps the still.
-  final HeroPreviewPlayback Function()? createPreviewPlayback;
+  /// The shared hover engine above the cards; null keeps the still.
+  final HoverPreviewController? hoverController;
 
   @override
   Widget build(BuildContext context) {
@@ -370,10 +369,12 @@ class _Frame extends StatelessWidget {
           path: v.path,
           position: v.position,
           duration: v.duration,
-          createPlayback: createPreviewPlayback,
+          controller: hoverController,
           child: FrameStill(index: index, thumbnail: v.thumbnail),
         ),
-        if (resuming) const ContinueMark(),
+        // IgnorePointer: the ring's decoration hit-tests across the
+        // whole frame, which would starve the hover region below it.
+        if (resuming) const IgnorePointer(child: ContinueMark()),
         if (done && !resuming)
           PositionedDirectional(
             top: AppScale.s10,

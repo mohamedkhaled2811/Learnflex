@@ -20,6 +20,7 @@ import 'package:learnflex/features/library/domain/entities/video_folder.dart';
 import 'package:learnflex/features/library/presentation/cubit/library_cubit.dart';
 import 'package:learnflex/features/library/presentation/cubit/library_state.dart';
 import 'package:learnflex/features/library/presentation/widgets/hero_video_preview.dart';
+import 'package:learnflex/features/library/presentation/widgets/hover_preview_frame.dart';
 import 'package:learnflex/features/library/presentation/widgets/library_header.dart';
 import 'package:learnflex/features/library/presentation/widgets/library_hero.dart';
 import 'package:learnflex/features/library/presentation/widgets/videos_section.dart';
@@ -95,6 +96,12 @@ class _LibraryScreenState extends State<LibraryScreen>
   VocabularyCubit? _vocabCubit;
   ReviewCubit? _reviewCubit;
 
+  /// The one preview engine shared by the hero and every card hover on
+  /// this screen, built lazily on first use and disposed with the
+  /// screen. Sources switch on the single engine, so no two decoders
+  /// ever run — or hold the same file — at once.
+  HoverPreviewController? _hoverController;
+
   /// Whether the hero preview may play.
   bool get _previewPlaying =>
       _tab == 0 && !_away && !_scrolledPast && !_backgrounded;
@@ -104,6 +111,10 @@ class _LibraryScreenState extends State<LibraryScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     scroll.addListener(_onScroll);
+    final createHover = widget.createHeroPreview;
+    if (createHover != null) {
+      _hoverController = HoverPreviewController(createHover);
+    }
     cubit.load();
     final video = widget.initialVideo;
     if (video != null) {
@@ -116,6 +127,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     scroll.removeListener(_onScroll);
     WidgetsBinding.instance.removeObserver(this);
     scroll.dispose();
+    _hoverController?.dispose();
     super.dispose();
   }
 
@@ -269,6 +281,9 @@ class _LibraryScreenState extends State<LibraryScreen>
       final createPreview = widget.createHeroPreview;
       final resuming =
           featured != null && featured.path == library?.resume?.path;
+      // Hero and hovers share the one preview engine: the hero view
+      // registers its source, yields to a hover snippet, and switches
+      // back when the hover ends.
       final preview = createPreview == null || featured == null
           ? null
           : HeroVideoPreview(
@@ -278,6 +293,7 @@ class _LibraryScreenState extends State<LibraryScreen>
               duration: featured.duration,
               playing: _previewPlaying,
               createPlayback: createPreview,
+              controller: _hoverController,
             );
       // Tapping the hero plays the featured video as its button does: on
       // from the saved position when resuming, through the pre-watch when
@@ -343,7 +359,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                         onOpen: (v) => play(v.path),
                         onBrowse: browse,
                         onUp: up,
-                        createPreviewPlayback: widget.createHeroPreview,
+                        hoverController: _hoverController,
                       ),
                     ),
                   ],

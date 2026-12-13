@@ -15,7 +15,7 @@ import 'package:learnflex/features/library/presentation/cubit/library_cubit.dart
 import 'package:learnflex/features/library/presentation/cubit/library_state.dart';
 import 'package:learnflex/features/library/presentation/widgets/folder_card.dart';
 import 'package:learnflex/features/library/presentation/widgets/glass_segments.dart';
-import 'package:learnflex/features/library/presentation/widgets/hero_video_preview.dart';
+import 'package:learnflex/features/library/presentation/widgets/hover_preview_frame.dart';
 import 'package:learnflex/features/library/presentation/widgets/video_card.dart';
 
 /// The folder being browsed: its title, or the way back up to the library's
@@ -30,7 +30,7 @@ class VideosSection extends StatelessWidget {
     required this.onOpen,
     required this.onBrowse,
     required this.onUp,
-    this.createPreviewPlayback,
+    this.hoverController,
   });
 
   final LibraryState state;
@@ -47,8 +47,8 @@ class VideosSection extends StatelessWidget {
   /// Goes back up to the folder that many levels below the root.
   final ValueChanged<int> onUp;
 
-  /// Builds the muted engine for a card's hover snippet; null keeps stills.
-  final HeroPreviewPlayback Function()? createPreviewPlayback;
+  /// The shared hover engine above the cards; null keeps stills.
+  final HoverPreviewController? hoverController;
 
   @override
   Widget build(BuildContext context) {
@@ -166,7 +166,7 @@ class VideosSection extends StatelessWidget {
                                 index: library.videos.indexOf(video),
                                 resuming: video.path == resume,
                                 onOpen: () => onOpen(video),
-                                createPreviewPlayback: createPreviewPlayback,
+                                hoverController: hoverController,
                               ),
                               VideoFolder() => FolderCard(
                                 folder: e,
@@ -175,7 +175,7 @@ class VideosSection extends StatelessWidget {
                                 resume: resume,
                                 onOpen: () => onBrowse(e),
                                 onPlay: onOpen,
-                                createPreviewPlayback: createPreviewPlayback,
+                                hoverController: hoverController,
                               ),
                             },
                           ),
