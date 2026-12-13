@@ -58,6 +58,8 @@ layers:
       - "app/lib/*.dart"
       - "app/test/features/*/presentation/**"
       - "app/test/features/*_screen_test.dart"
+      - "app/test/features/library/hero_video_preview_test.dart"
+      - "app/test/features/profiles/profile_picker_test.dart"
       - "app/test/core/design/**"
       - "app/test/core/widgets/**"
       - "app/test/l10n/**"
