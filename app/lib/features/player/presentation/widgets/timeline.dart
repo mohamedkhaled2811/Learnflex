@@ -47,6 +47,9 @@ class _TimelineState extends State<Timeline> {
   /// words leading into it.
   static const _runUp = Duration(seconds: 2);
 
+  /// How far the seek bar's increase and decrease move playback.
+  static const _seekStep = Duration(seconds: 5);
+
   /// How near either end of the bar a marker list turns inward rather than
   /// centring over it.
   static const _edge = 130.0;
@@ -83,6 +86,19 @@ class _TimelineState extends State<Timeline> {
         double frac(Offset p) => (p.dx / c.maxWidth).clamp(0.0, 1.0);
         void seek(double f) =>
             widget.player.seek(widget.player.now.duration * f);
+        void seekTo(Duration to) => widget.player.seek(to);
+        final duration = widget.player.now.duration;
+        final position = drag == null
+            ? widget.player.positionNow
+            : duration * drag!;
+        Duration stepped(Duration by) {
+          final to = position + by;
+          if (to.isNegative) return Duration.zero;
+          return duration > Duration.zero && to > duration ? duration : to;
+        }
+
+        String positionLabel(Duration d) =>
+            context.l10n.positionOf(clock(d), clock(duration));
         void tap(Offset p) {
           final hit = _near(clusters, p.dx);
           if (hit == null) return seek(frac(p));
@@ -120,26 +136,37 @@ class _TimelineState extends State<Timeline> {
                   : SystemMouseCursors.click,
               onHover: (e) => _hover(_near(clusters, e.localPosition.dx)),
               onExit: (_) => _hover(null),
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTapUp: (d) => tap(d.localPosition),
-                onHorizontalDragStart: (d) =>
-                    setState(() => drag = frac(d.localPosition)),
-                onHorizontalDragUpdate: (d) =>
-                    setState(() => drag = frac(d.localPosition)),
-                onHorizontalDragEnd: (_) {
-                  if (drag != null) seek(drag!);
-                  setState(() => drag = null);
-                },
-                child: SizedBox(
-                  height: AppSize.timelineHeight,
-                  width: double.infinity,
-                  child: CustomPaint(
-                    painter: _TimelinePainter(
-                      drag ?? at(widget.player.positionNow) ?? 0,
-                      at(widget.loop.a),
-                      at(widget.loop.b),
-                      clusters,
+              child: Semantics(
+                slider: true,
+                label: context.l10n.seek,
+                value: positionLabel(position),
+                increasedValue: positionLabel(stepped(_seekStep)),
+                decreasedValue: positionLabel(stepped(-_seekStep)),
+                onIncrease: () => seekTo(stepped(_seekStep)),
+                onDecrease: () => seekTo(stepped(-_seekStep)),
+                child: ExcludeSemantics(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTapUp: (d) => tap(d.localPosition),
+                    onHorizontalDragStart: (d) =>
+                        setState(() => drag = frac(d.localPosition)),
+                    onHorizontalDragUpdate: (d) =>
+                        setState(() => drag = frac(d.localPosition)),
+                    onHorizontalDragEnd: (_) {
+                      if (drag != null) seek(drag!);
+                      setState(() => drag = null);
+                    },
+                    child: SizedBox(
+                      height: AppSize.timelineHeight,
+                      width: double.infinity,
+                      child: CustomPaint(
+                        painter: _TimelinePainter(
+                          drag ?? at(widget.player.positionNow) ?? 0,
+                          at(widget.loop.a),
+                          at(widget.loop.b),
+                          clusters,
+                        ),
+                      ),
                     ),
                   ),
                 ),
