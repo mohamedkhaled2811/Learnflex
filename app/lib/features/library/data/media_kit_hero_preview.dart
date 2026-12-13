@@ -7,7 +7,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 /// [HeroPreviewPlayback] over media_kit: one muted player for the hero's
 /// passage, released with the preview. The full player keeps its own engine;
 /// this one never makes a sound and never shows controls.
-class MediaKitHeroPreviewPlayback implements HeroPreviewPlayback {
+class MediaKitHeroPreviewPlayback implements FramesReadyPlayback {
   MediaKitHeroPreviewPlayback() {
     // The full player turns rotated video itself, by the angle the sidecar
     // reports: libmpv 0.34's CPU output path asserts on rotated frames and
@@ -28,6 +28,11 @@ class MediaKitHeroPreviewPlayback implements HeroPreviewPlayback {
 
   @override
   Stream<bool> get completed => _player.stream.completed;
+
+  @override
+  Stream<bool> get framesReady => _player.stream.videoParams
+      .map((params) => (params.dw ?? 0) > 0 && (params.dh ?? 0) > 0)
+      .distinct();
 
   @override
   Stream<Object> get errors => _player.stream.error;

@@ -12,8 +12,9 @@ import 'package:learnflex/l10n/app_localizations.dart';
 
 /// A stand-in preview engine, as in the hero preview test: records what
 /// the frame asked of it and lets the test drive its streams.
-class FakeHoverPlayback implements HeroPreviewPlayback {
+class FakeHoverPlayback implements FramesReadyPlayback {
   final _positions = StreamController<Duration>.broadcast();
+  final _frames = StreamController<bool>.broadcast();
   final _failures = StreamController<Object>.broadcast();
 
   String? openedPath;
@@ -44,6 +45,9 @@ class FakeHoverPlayback implements HeroPreviewPlayback {
 
   @override
   Stream<bool> get completed => const Stream<bool>.empty();
+
+  @override
+  Stream<bool> get framesReady => _frames.stream;
 
   @override
   Stream<Object> get errors => _failures.stream;
@@ -83,10 +87,13 @@ class FakeHoverPlayback implements HeroPreviewPlayback {
     if (disposed) throw StateError('disposed twice');
     disposed = true;
     await _positions.close();
+    await _frames.close();
     await _failures.close();
   }
 
   void emitPosition(Duration at) => _positions.add(at);
+
+  void emitFrames() => _frames.add(true);
 
   void emitError() => _failures.add(StateError('cannot play'));
 }
@@ -169,13 +176,17 @@ void main() {
     expect(find.byKey(const Key('fake-hover-video')), findsOneWidget);
     expect(find.byKey(const Key('still')), findsOneWidget);
 
+    // Position alone does not fade the snippet in: frames must arrive.
     fake.emitPosition(const Duration(seconds: 86));
     await tester.pump();
     await tester.pump();
-    final opacity = tester.widget<AnimatedOpacity>(
-      find.byType(AnimatedOpacity),
-    );
-    expect(opacity.opacity, 1);
+    AnimatedOpacity opacityNow() => tester.widget(find.byType(AnimatedOpacity));
+    expect(opacityNow().opacity, 0);
+
+    fake.emitFrames();
+    await tester.pump();
+    await tester.pump();
+    expect(opacityNow().opacity, 1);
 
     await leave(tester, gesture);
     await tester.pump();
@@ -545,5 +556,59 @@ void main() {
     await leave(tester, gesture);
     await tester.pump();
     expect(successor.disposeCount, 1);
+  });
+
+  testWidgets('frames gate the snippet and a stall falls back to the still', (
+    tester,
+  ) async {
+    final created = await pumpFrame(tester);
+    final gesture = await enter(tester);
+
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    expect(created, hasLength(1));
+    AnimatedOpacity opacityNow() => tester.widget(find.byType(AnimatedOpacity));
+
+    // (a) Position arrives but no frames: the layer stays hidden and the
+    // still shows — never black.
+    created[0].emitPosition(const Duration(seconds: 86));
+    await tester.pump();
+    await tester.pump();
+    expect(opacityNow().opacity, 0);
+    expect(find.byKey(const Key('still')), findsOneWidget);
+
+    // (b) Frames arrive: the snippet fades in.
+    created[0].emitFrames();
+    await tester.pump();
+    await tester.pump();
+    expect(opacityNow().opacity, 1);
+    expect(created[0].disposeCount, 0);
+
+    await leave(tester, gesture);
+    await tester.pump();
+    expect(created[0].disposeCount, 1);
+
+    // (c) A successor that advances position but never sends frames
+    // stalls out: failed, still shown, engine disposed exactly once.
+    await gesture.moveTo(const Offset(150, 100));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    expect(created, hasLength(2));
+    created[1].emitPosition(const Duration(seconds: 86));
+    await tester.pump();
+    await tester.pump();
+    expect(opacityNow().opacity, 0);
+
+    await tester.pump(const Duration(milliseconds: 2600));
+    await tester.pump();
+    expect(find.byKey(const Key('fake-hover-video')), findsNothing);
+    expect(find.byKey(const Key('still')), findsOneWidget);
+    expect(created[1].disposeCount, 1);
+    expect(tester.takeException(), isNull);
+
+    await leave(tester, gesture);
+    await tester.pump();
+    expect(created[1].disposeCount, 1);
   });
 }

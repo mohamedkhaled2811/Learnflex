@@ -17,6 +17,12 @@ const _snippetRewind = Duration(seconds: 10);
 /// mirroring the hero preview's pass.
 const _snippetWindow = Duration(seconds: 30);
 
+/// How long to wait for actual frames after an engine starts before
+/// giving up on it: some files advance position while mpv presents no
+/// picture at all (codec/HDR paths), and those must fall back to the
+/// still instead of showing black. Tune it here.
+const _frameStallTimeout = Duration(milliseconds: 2500);
+
 /// A card frame that plays a muted snippet of its video while the pointer
 /// rests on it, over the still it wraps. One engine is built per hover —
 /// the same [HeroPreviewPlayback] factory the hero preview uses — held
@@ -57,6 +63,7 @@ class _HoverPreviewFrameState extends State<HoverPreviewFrame> {
   HeroPreviewPlayback? _playback;
   final _subs = <StreamSubscription<Object?>>[];
   Timer? _timer;
+  Timer? _stallTimer;
 
   /// Bumped on every enter, exit, path change and dispose: an open started
   /// under an older generation releases its engine instead of showing it.
@@ -158,7 +165,19 @@ class _HoverPreviewFrameState extends State<HoverPreviewFrame> {
         ),
       )
       ..add(playback.errors.listen((Object e) => _onError(playback, e)));
+    if (playback is FramesReadyPlayback) {
+      // Engines that can report frame arrival gate the fade-in on it (see
+      // [_onPosition] for the position-only fallback).
+      _subs.add(
+        playback.framesReady.listen(
+          (ready) => _onFrames(playback, ready),
+          onError: (Object e) => _onError(playback, e),
+        ),
+      );
+    }
     _openPending = true;
+    _stallTimer?.cancel();
+    _stallTimer = Timer(_frameStallTimeout, () => _onStall(playback));
     setState(() {
       _ready = false;
       _failed = false;
@@ -207,9 +226,39 @@ class _HoverPreviewFrameState extends State<HoverPreviewFrame> {
     }
   }
 
+  /// Frames have actually arrived: the one signal that may fade the
+  /// snippet in. Position events alone never do — they run ahead of a
+  /// black picture on files mpv cannot present.
+  void _onFrames(HeroPreviewPlayback source, bool ready) {
+    if (!ready || !mounted || _failed || !identical(_playback, source)) {
+      return;
+    }
+    _stallTimer?.cancel();
+    _stallTimer = null;
+    if (!_ready) setState(() => _ready = true);
+  }
+
+  /// No frames within [_frameStallTimeout] of starting: fail this engine
+  /// through the usual error path, so the still stays and the engine is
+  /// released exactly once.
+  void _onStall(HeroPreviewPlayback source) {
+    if (!mounted || _failed || _ready || !identical(_playback, source)) {
+      return;
+    }
+    _onError(source, TimeoutException('no frames arrived'));
+  }
+
   void _onPosition(HeroPreviewPlayback source, Duration at) {
     if (!mounted || _failed || !identical(_playback, source)) return;
-    if (!_ready) setState(() => _ready = true);
+    if (source is! FramesReadyPlayback) {
+      // No frame signal on this engine: first position is the best
+      // available evidence playback is under way, so it readies the
+      // fade-in and satisfies the stall timer. Engines with the signal
+      // wait for actual frames ([_onFrames]) and stall on their absence.
+      _stallTimer?.cancel();
+      _stallTimer = null;
+      if (!_ready) setState(() => _ready = true);
+    }
     final end = _endAt;
     if (end == null || at < end) {
       _looping = false;
@@ -250,6 +299,8 @@ class _HoverPreviewFrameState extends State<HoverPreviewFrame> {
   }
 
   void _releasePlayback() {
+    _stallTimer?.cancel();
+    _stallTimer = null;
     for (final sub in _subs) {
       unawaited(sub.cancel());
     }

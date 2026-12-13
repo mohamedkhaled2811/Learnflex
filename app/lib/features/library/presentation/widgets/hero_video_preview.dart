@@ -22,7 +22,7 @@ const _glowRadius = 1.1;
 /// plays or holds it, and draws its frames. The media_kit implementation
 /// lives in `data/`; tests stand in with a fake.
 abstract interface class HeroPreviewPlayback {
-  /// Where playback has got to, for the loop and the fade-in.
+  /// Where playback has got to, for the loop.
   Stream<Duration> get position;
 
   /// The file's length, once the engine knows it.
@@ -54,6 +54,16 @@ abstract interface class HeroPreviewPlayback {
 
   /// Releases the engine.
   Future<void> dispose();
+}
+
+/// A [HeroPreviewPlayback] that can report when decoded frames actually
+/// arrive. Callers gate their fade-in on this when the engine offers it
+/// and fall back to position alone when it does not — position can run
+/// ahead of a black picture on files the output path cannot present.
+abstract interface class FramesReadyPlayback implements HeroPreviewPlayback {
+  /// Whether decoded frames have started arriving — true once the video
+  /// track has real dimensions to show.
+  Stream<bool> get framesReady;
 }
 
 /// The hero's muted preview of the featured video: the passage a little
@@ -142,8 +152,24 @@ class _HeroVideoPreviewState extends State<HeroVideoPreview> {
       ..add(
         playback.duration.listen((d) => _knownDuration = d, onError: _onError),
       )
-      ..add(playback.completed.listen(_onCompleted, onError: _onError))
-      ..add(playback.errors.listen(_onError));
+      ..add(playback.completed.listen(_onCompleted, onError: _onError));
+    if (playback is FramesReadyPlayback) {
+      // Fade in only once frames actually arrive: position alone can run
+      // ahead of a black picture. Engines without the signal keep the
+      // position fade-in in [_onPosition].
+      _subs.add(
+        playback.framesReady.listen((ready) {
+          if (ready &&
+              mounted &&
+              !_failed &&
+              !_ready &&
+              identical(_playback, playback)) {
+            setState(() => _ready = true);
+          }
+        }, onError: _onError),
+      );
+    }
+    _subs.add(playback.errors.listen(_onError));
     try {
       await playback.open(
         widget.path,
@@ -158,7 +184,9 @@ class _HeroVideoPreviewState extends State<HeroVideoPreview> {
 
   void _onPosition(Duration at) {
     if (!mounted || _failed) return;
-    if (!_ready) setState(() => _ready = true);
+    if (!_ready && _playback is! FramesReadyPlayback) {
+      setState(() => _ready = true);
+    }
     final end = _endAt;
     if (end == null || at < end) {
       _looping = false;
