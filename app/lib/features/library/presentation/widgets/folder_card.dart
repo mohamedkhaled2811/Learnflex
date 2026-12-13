@@ -9,7 +9,6 @@ import 'package:learnflex/core/design/radii_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/design/values_manager.dart';
-import 'package:learnflex/core/format/clock.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/features/library/domain/entities/library_video.dart';
 import 'package:learnflex/features/library/domain/entities/video_folder.dart';
@@ -332,6 +331,12 @@ class _VideoChip extends StatelessWidget {
                         ),
                       if (done || progress != null)
                         FrameProgress(fraction: progress ?? 1, done: done),
+                      if (duration != null)
+                        PositionedDirectional(
+                          bottom: AppScale.s8,
+                          end: AppScale.s8,
+                          child: DurationBadge(duration: duration),
+                        ),
                     ],
                   ),
                 ),
@@ -339,25 +344,11 @@ class _VideoChip extends StatelessWidget {
               const SizedBox(height: AppScale.s6),
               Tooltip(
                 message: title,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Expanded(
-                      child: CardTitle(
-                        primary: parts.primary,
-                        secondary: parts.secondary,
-                        primarySize: AppFontSize.s13,
-                        secondarySize: AppFontSize.s12,
-                      ),
-                    ),
-                    if (duration != null) ...[
-                      const SizedBox(width: AppScale.s8),
-                      Text(
-                        clock(duration),
-                        style: AppTextStyles.mutedAt(AppFontSize.s12),
-                      ),
-                    ],
-                  ],
+                child: CardTitle(
+                  primary: parts.primary,
+                  secondary: parts.secondary,
+                  primarySize: AppFontSize.s13,
+                  secondarySize: AppFontSize.s12,
                 ),
               ),
             ],

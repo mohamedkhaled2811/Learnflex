@@ -172,21 +172,26 @@ void main() {
     expect(find.text('4 videos · 1 folder'), findsOneWidget);
   });
 
-  testWidgets('the duration sits under the grid title, not on its frame', (
-    tester,
-  ) async {
+  testWidgets('the duration sits inside the grid frame, bottom-right, not '
+      'under its title', (tester) async {
     await pump(tester, const Size(1440, 1400));
 
     final duration = find.text('44:10').first;
     expect(find.text('44:10'), findsWidgets);
     expect(
-      find.ancestor(of: duration, matching: find.byType(Tooltip)),
-      findsWidgets,
+      find.ancestor(of: duration, matching: find.byType(CardTitle)),
+      findsNothing,
     );
     expect(
-      tester.getCenter(duration).dy,
-      greaterThan(tester.getRect(find.byType(FrameStill).first).bottom),
+      find.ancestor(of: duration, matching: find.byType(DurationBadge)),
+      findsOneWidget,
     );
+    final frame = tester.getRect(find.byType(FrameStill).first);
+    final badge = tester.getRect(duration);
+    expect(badge.bottom, lessThanOrEqualTo(frame.bottom));
+    expect(badge.right, lessThanOrEqualTo(frame.right));
+    expect(tester.getCenter(duration).dx, greaterThan(frame.center.dx));
+    expect(tester.getCenter(duration).dy, greaterThan(frame.center.dy));
     expect(
       find.descendant(
         of: find.byType(VideoCard).first,
@@ -391,8 +396,8 @@ void main() {
       );
     });
 
-    testWidgets('a folder chip duration sits under its title, not on its '
-        'frame', (tester) async {
+    testWidgets('a folder chip duration sits inside its frame, '
+        'bottom-right, not under its title', (tester) async {
       await pump(
         tester,
         const Size(1440, 1400),
@@ -408,13 +413,19 @@ void main() {
       final duration = find.text('44:10').first;
       expect(find.text('44:10'), findsWidgets);
       expect(
-        find.ancestor(of: duration, matching: find.byType(Tooltip)),
-        findsWidgets,
+        find.ancestor(of: duration, matching: find.byType(CardTitle)),
+        findsNothing,
       );
       expect(
-        tester.getCenter(duration).dy,
-        greaterThan(tester.getRect(find.byType(FrameStill).first).bottom),
+        find.ancestor(of: duration, matching: find.byType(DurationBadge)),
+        findsOneWidget,
       );
+      final frame = tester.getRect(find.byType(FrameStill).first);
+      final badge = tester.getRect(duration);
+      expect(badge.bottom, lessThanOrEqualTo(frame.bottom));
+      expect(badge.right, lessThanOrEqualTo(frame.right));
+      expect(tester.getCenter(duration).dx, greaterThan(frame.center.dx));
+      expect(tester.getCenter(duration).dy, greaterThan(frame.center.dy));
       expect(
         find.descendant(
           of: find.byType(FolderCard).first,

@@ -283,17 +283,24 @@ void main() {
     );
     await tester.pump();
 
-    // The duration sits under the title, at its bottom right.
+    // The duration sits inside the frame, bottom-right, not under the
+    // title below it.
     final duration = find.text('10:00');
     expect(duration, findsOneWidget);
     expect(
-      find.ancestor(of: duration, matching: find.byType(Tooltip)),
-      findsWidgets,
+      find.ancestor(of: duration, matching: find.byType(CardTitle)),
+      findsNothing,
     );
     expect(
-      tester.getCenter(duration).dy,
-      greaterThan(tester.getRect(find.byType(FrameStill).first).bottom),
+      find.ancestor(of: duration, matching: find.byType(DurationBadge)),
+      findsOneWidget,
     );
+    final frame = tester.getRect(find.byType(FrameStill).first);
+    final badge = tester.getRect(duration);
+    expect(badge.bottom, lessThanOrEqualTo(frame.bottom));
+    expect(badge.right, lessThanOrEqualTo(frame.right));
+    expect(tester.getCenter(duration).dx, greaterThan(frame.center.dx));
+    expect(tester.getCenter(duration).dy, greaterThan(frame.center.dy));
     expect(
       find.descendant(
         of: find.byType(VideoCard),
@@ -319,6 +326,8 @@ void main() {
 
     expect(created, hasLength(1));
     expect(find.byKey(const Key('fake-hover-video')), findsOneWidget);
+    // The duration badge sits above the playing snippet, in the frame.
+    expect(find.text('10:00'), findsOneWidget);
     expect(
       find.descendant(
         of: find.byType(VideoCard),

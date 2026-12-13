@@ -138,31 +138,16 @@ class VideoCard extends StatelessWidget {
     final v = video;
     final title = videoTitle(v);
     final parts = splitVideoTitle(title);
-    final duration = v.duration;
     return LibraryTile(
       label: title,
       onOpen: onOpen,
       below: Tooltip(
         message: title,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(
-              child: CardTitle(
-                primary: parts.primary,
-                secondary: parts.secondary,
-                primarySize: AppFontSize.s15,
-                secondarySize: AppFontSize.s12_5,
-              ),
-            ),
-            if (duration != null) ...[
-              const SizedBox(width: AppScale.s8),
-              Text(
-                clock(duration),
-                style: AppTextStyles.mutedAt(AppFontSize.s12),
-              ),
-            ],
-          ],
+        child: CardTitle(
+          primary: parts.primary,
+          secondary: parts.secondary,
+          primarySize: AppFontSize.s15,
+          secondarySize: AppFontSize.s12_5,
         ),
       ),
       frame: (_) => ClipRRect(
@@ -221,6 +206,33 @@ class CardTitle extends StatelessWidget {
         ),
       ],
     ],
+  );
+}
+
+/// A frame's length in its bottom-right corner, over a dark pill so it
+/// stays readable over any still or playing snippet.
+class DurationBadge extends StatelessWidget {
+  const DurationBadge({super.key, required this.duration});
+
+  final Duration duration;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppScale.s7,
+      vertical: AppScale.s2,
+    ),
+    decoration: BoxDecoration(
+      color: ColorManager.thumbBadge,
+      borderRadius: BorderRadius.circular(AppRadii.level),
+    ),
+    child: Text(
+      clock(duration),
+      style: AppTextStyles.readout(
+        size: AppFontSize.s12,
+        color: ColorManager.white,
+      ).copyWith(fontWeight: FontWeightManager.semiBold),
+    ),
   );
 }
 
@@ -386,6 +398,14 @@ class _Frame extends StatelessWidget {
           ),
         if (done || progress != null)
           FrameProgress(fraction: progress ?? 1, done: done),
+        // Above the progress bar (its 4px at the bottom) and above the
+        // hover snippet, so the length reads in every frame state.
+        if (duration != null)
+          PositionedDirectional(
+            bottom: AppScale.s8,
+            end: AppScale.s8,
+            child: DurationBadge(duration: duration),
+          ),
       ],
     );
   }
