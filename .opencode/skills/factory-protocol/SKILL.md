@@ -39,4 +39,6 @@ Canonical version: `docs/PROTOCOL.md` in the factory repo. Essentials:
 - **Visual evidence**: UI-touching phases capture same-method/
   same-fixture before/after screenshots into local `.factory/evidence/
   <issue>/` (gitignored PR-review artifacts — NEVER committed to project
-  branches). Non-visual changes say so.
+  branches). The orchestrator publishes them to an orphan
+  `factory/evidence-<issue>` branch and embeds SHA raw URLs in the PR
+  body. Non-visual changes say so.
