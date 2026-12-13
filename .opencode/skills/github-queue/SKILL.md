@@ -26,6 +26,12 @@ Rules:
   the issue body. The watcher only claims an issue whose blockers are
   `factory:done` or closed; blocked issues wait in queue and proceed in
   order automatically. Never dispatch a dependent ahead of its blocker.
+- **Bundling**: the watcher pre-creates one worktree+branch per claimed
+  issue and dispatches the poll's batch in one orchestrator run. Small
+  same-layer issues may be bundled into one phase-agent session worked
+  sequentially (own worktree/branch/PR per issue); large or cross-layer
+  issues stay separate. Start the listener with `scripts/watch.ps1 <repo>`
+  (Windows) or `scripts/watch.sh <repo>` (POSIX).
 - Tagging is consent to work and to open a **draft** PR on a `factory/...`
   branch (when the adapter enables PRs). Never consent to merge.
 - Completion labels are set by the orchestrator's final report step, with a

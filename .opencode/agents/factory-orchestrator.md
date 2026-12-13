@@ -93,7 +93,13 @@ Per issue, in order:
    into two phases now — never spawn per-task at execution time.
 3. **Dispatch phases** sequentially in dependency order unless contracts
    are frozen and owned files are disjoint (say so in the plan if you
-   parallelize). Every spawn message is a complete phase packet: issue,
+   parallelize). **Bundling**: when the claimed batch contains several
+   small, unblocked issues owned by the same layer, dispatch ONE phase
+   session for the bundle and let that agent work them sequentially —
+   each issue keeps its own worktree (pre-created by the watcher), branch,
+   plan, verify, commits, and PR. Large, cross-layer, or
+   contract-changing issues always get their own session. Record bundle
+   composition in each issue's plan. Every spawn message is a complete phase packet: issue,
    phase, branch, base commit, plan path + contract section, owned files,
    prohibited scope, acceptance criteria, verify commands, recalled
    memories, open `.factory/requests/` files addressed to that agent, and
