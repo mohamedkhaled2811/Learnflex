@@ -106,9 +106,12 @@ Rules:
   direction inward, no framework/transport types in domain, named
   constants over magic values, explicit result/error types, state as
   immutable value types with complete equality).
-- Test at the seam: failing test first when behavior is specifiable,
+- Test at the seam: failing test first when behavior is specifiable
+  (logic/state/repository-mapping tests with input → expected output),
   smallest passing implementation, then refactor. Never weaken a test to
-  make it pass; if a test looks wrong, file a request saying why.
+  make it pass; never write over-fitted UI-structure tests (presence,
+  ancestry, geometry, styles — PROTOCOL.md testing doctrine). If a test
+  looks wrong, file a request saying why.
 - Run the phase verify commands you are allowlisted for and report exact
   results.
 

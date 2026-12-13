@@ -24,6 +24,11 @@ Canonical version: `docs/PROTOCOL.md` in the factory repo. Essentials:
   justifies anything newly created. Duplicates are failures.
 - **Corrections are batched**: one brief per owning agent per round. Any
   edit invalidates the prior verify result.
+- **Testing doctrine**: tests assert logic/behavior (function outputs,
+  state transitions, user-visible strings/semantics, repository mapping).
+  NEVER assert widget presence, ancestry, geometry, or style properties —
+  over-fitted tests that break on legitimate redesigns are removed on
+  sight (full doctrine in PROTOCOL.md).
 - **Commits**: one logical change each, independently revertable, via
   `factory-committer` with named paths/messages. Draft PR only; never
   merge (human), never push to base.

@@ -99,8 +99,11 @@ Rules:
 - Follow the repo's `AGENTS.md` conventions (named constants over magic
   values, schema-validated payloads, tests against fakes/mocks at the
   transport seam).
-- Test at the seam: failing test first when behavior is specifiable,
-  smallest passing implementation, then refactor. Never weaken a test.
+- Test at the seam: failing test first when behavior is specifiable
+  (mapping/validation/failure-translation logic with input → expected
+  output), smallest passing implementation, then refactor. Never weaken
+  a test; never write over-fitted UI-structure tests (PROTOCOL.md testing
+  doctrine).
 - Run the phase verify commands you are allowlisted for and report exact
   results.
 

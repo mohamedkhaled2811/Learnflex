@@ -116,9 +116,11 @@ Rules:
   rebuild scope, or readability — not by reflex.
 - Give interactive elements accessible names/labels so automation and
   assistive tech can find them (icon-only controls especially).
-- Test at the seam: widget/state tests for new behavior, failing first
-  when specifiable. Never weaken a test; if a golden/expectation looks
-  wrong, file a request saying why.
+- Test at the seam: logic/state tests for new behavior, failing first
+  when specifiable. Never assert widget presence, ancestry, geometry, or
+  style properties (over-fitted UI tests are prohibited — see the testing
+  doctrine in PROTOCOL.md); assert user-visible behavior instead. Never
+  weaken a test; if an expectation looks wrong, file a request saying why.
 - Run the phase verify commands you are allowlisted for and report exact
   results.
 - **Visual evidence**: if your change alters visible UI, capture
