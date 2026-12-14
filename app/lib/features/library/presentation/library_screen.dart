@@ -335,12 +335,11 @@ class _LibraryScreenState extends State<LibraryScreen>
             )
           : Listener(
               onPointerDown: onPointerDown,
-              child: SingleChildScrollView(
+              child: CustomScrollView(
                 controller: scroll,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ConstrainedBox(
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: ConstrainedBox(
                       constraints: const BoxConstraints(
                         minHeight: LibrarySize.heroMinHeight,
                       ),
@@ -357,21 +356,18 @@ class _LibraryScreenState extends State<LibraryScreen>
                         ),
                       ),
                     ),
-                    Transform.translate(
-                      offset: const Offset(0, -AppScale.s24),
-                      child: VideosSection(
-                        key: section,
-                        state: state,
-                        gutter: gutter,
-                        onAddFolder: addFolder,
-                        onOpen: (v) => play(v.path),
-                        onBrowse: browse,
-                        onUp: up,
-                        hoverController: _hoverController,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                  VideosSection(
+                    key: section,
+                    state: state,
+                    gutter: gutter,
+                    onAddFolder: addFolder,
+                    onOpen: (v) => play(v.path),
+                    onBrowse: browse,
+                    onUp: up,
+                    hoverController: _hoverController,
+                  ),
+                ],
               ),
             );
       final vocabTab =
