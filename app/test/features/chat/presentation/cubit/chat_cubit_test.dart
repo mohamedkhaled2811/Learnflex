@@ -7,6 +7,7 @@ import 'package:learnflex/features/chat/domain/entities/ask_about.dart';
 import 'package:learnflex/features/chat/domain/repositories/chat_repository.dart';
 import 'package:learnflex/features/chat/domain/usecases/ask_question.dart';
 import 'package:learnflex/features/chat/presentation/cubit/chat_cubit.dart';
+import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
 import 'package:mocktail/mocktail.dart';
 
 class FakeChat extends Mock implements ChatRepository {}
@@ -63,6 +64,31 @@ void main() {
     final request =
         verify(() => chat.ask(captureAny())).captured.single as AskRequest;
     expect(request.selection, 'Reckless — in "line 3"');
+  });
+
+  test('the cues on screen at ask time go with the question', () async {
+    final cues = [
+      for (var i = 0; i < 10; i++)
+        Cue(
+          i,
+          Duration(seconds: i * 2),
+          Duration(seconds: i * 2) + const Duration(seconds: 1),
+          'line $i',
+        ),
+    ];
+
+    cubit.ask(
+      mediaId: 'm1',
+      sourceId: 7,
+      position: const Duration(seconds: 11),
+      question: 'what happened?',
+      cues: cues,
+    );
+    await pumpEventQueue();
+
+    final request =
+        verify(() => chat.ask(captureAny())).captured.single as AskRequest;
+    expect(request.context.map((cue) => cue.index), contains(5));
   });
 
   test('asking says so, before anything has arrived', () {
