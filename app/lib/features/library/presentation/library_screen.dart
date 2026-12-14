@@ -181,10 +181,22 @@ class _LibraryScreenState extends State<LibraryScreen>
     if (depth < offsets.length) offsets.length = depth;
     cubit.closeTo(depth);
     if (offset == null) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    // The grid builds its rows lazily, so its full extent is estimated from
+    // the rows laid out so far: a far jump lands short, then holds once the
+    // rows around the landing have been measured. Jump again while the
+    // estimate refines, a few times at most, until the offset holds.
+    void restore(double target, int attemptsLeft) {
       if (!scroll.hasClients) return;
-      scroll.jumpTo(offset.clamp(0, scroll.position.maxScrollExtent));
-    });
+      scroll.jumpTo(target.clamp(0, scroll.position.maxScrollExtent));
+      if (attemptsLeft <= 0) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !scroll.hasClients) return;
+        if ((scroll.offset - target).abs() < 0.5) return;
+        restore(target, attemptsLeft - 1);
+      });
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) => restore(offset, 3));
   }
 
   /// The mouse's back button: back to the library tab, else up one folder.
