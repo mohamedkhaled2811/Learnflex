@@ -46,6 +46,7 @@ class ControlBar extends StatelessWidget {
     required this.nativeSource,
     required this.onNative,
     required this.onReplay,
+    required this.onSeek,
     required this.onTranslateLine,
     this.onSpeech,
     this.markers = const [],
@@ -65,6 +66,7 @@ class ControlBar extends StatelessWidget {
   final SubtitleSource? nativeSource;
   final ValueChanged<SubtitleSource?> onNative;
   final VoidCallback onReplay;
+  final Future<void> Function(Duration) onSeek;
   final VoidCallback onTranslateLine;
   final VoidCallback? onSpeech; // make subtitles from the audio
   final List<Marker> markers; // unknown and saved words, at player time
@@ -89,8 +91,12 @@ class ControlBar extends StatelessWidget {
         children: [
           StreamBuilder<Duration>(
             stream: player.position,
-            builder: (_, _) =>
-                Timeline(player: player, loop: loop, markers: markers),
+            builder: (_, _) => Timeline(
+              player: player,
+              loop: loop,
+              markers: markers,
+              onSeek: onSeek,
+            ),
           ),
           const SizedBox(height: AppScale.s2),
           Row(
