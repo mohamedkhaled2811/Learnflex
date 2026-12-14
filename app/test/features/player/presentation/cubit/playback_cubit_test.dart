@@ -15,6 +15,7 @@ import 'package:learnflex/features/player/domain/usecases/save_position.dart';
 import 'package:learnflex/features/player/domain/usecases/seek_by.dart';
 import 'package:learnflex/features/player/presentation/cubit/playback_cubit.dart';
 import 'package:learnflex/features/player/presentation/cubit/playback_state.dart';
+import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/fake_video_player.dart';
@@ -192,6 +193,299 @@ void main() {
       await cubit.open(requestFor('/films/one.mkv'));
 
       await cubit.saveNow();
+
+      verifyNever(
+        () => media.savePosition(
+          any(),
+          position: any(named: 'position'),
+          finished: any(named: 'finished'),
+        ),
+      );
+    });
+
+    test(
+      'watching past an unanswered offer saves where playback stopped',
+      () async {
+        when(() => media.open(any())).thenAnswer(
+          (_) async =>
+              const Right(MediaSession(mediaId: 'm1', savedPosition: halfway)),
+        );
+        build();
+        await cubit.open(requestFor('/films/one.mkv'));
+        player.snapshot = const PlaybackSnapshot(duration: hour);
+
+        await cubit.startWatching();
+        player.at = const Duration(minutes: 32);
+        await cubit.pauseAndSave();
+
+        verify(
+          () => media.savePosition(
+            'm1',
+            position: const Duration(minutes: 32),
+            finished: false,
+          ),
+        ).called(1);
+      },
+    );
+
+    test('starting over clears the saved spot at once', () async {
+      when(() => media.open(any())).thenAnswer(
+        (_) async =>
+            const Right(MediaSession(mediaId: 'm1', savedPosition: halfway)),
+      );
+      build();
+      await cubit.open(requestFor('/films/one.mkv'));
+      player.snapshot = const PlaybackSnapshot(duration: hour);
+
+      await cubit.answerResume(false);
+
+      expect(cubit.state.resumeOffer, isNull);
+      verify(
+        () =>
+            media.savePosition('m1', position: Duration.zero, finished: false),
+      ).called(1);
+    });
+
+    test('a seek while paused saves the new spot', () async {
+      build();
+      await cubit.open(requestFor('/films/one.mkv'));
+      player.snapshot = const PlaybackSnapshot(duration: hour);
+      player.at = const Duration(minutes: 10);
+
+      await cubit.seekBy(const Duration(seconds: 5));
+
+      verify(
+        () => media.savePosition(
+          'm1',
+          position: const Duration(minutes: 10, seconds: 5),
+          finished: false,
+        ),
+      ).called(1);
+    });
+
+    test('answering the offer with Resume saves the offered spot', () async {
+      when(() => media.open(any())).thenAnswer(
+        (_) async =>
+            const Right(MediaSession(mediaId: 'm1', savedPosition: halfway)),
+      );
+      build();
+      await cubit.open(requestFor('/films/one.mkv'));
+      player.snapshot = const PlaybackSnapshot(duration: hour);
+
+      await cubit.answerResume(true);
+
+      verify(() => media.savePosition('m1', position: halfway, finished: false))
+          .called(1);
+    });
+
+    test(
+      'putting the offer away saves nothing, and leaving keeps the spot',
+      () async {
+        when(() => media.open(any())).thenAnswer(
+          (_) async =>
+              const Right(MediaSession(mediaId: 'm1', savedPosition: halfway)),
+        );
+        build();
+        await cubit.open(requestFor('/films/one.mkv'));
+        player.snapshot = const PlaybackSnapshot(duration: hour);
+
+        cubit.dismissResumeOffer();
+        await cubit.pauseAndSave();
+
+        expect(cubit.state.resumeOffer, isNull);
+        verifyNever(
+          () => media.savePosition(
+            any(),
+            position: any(named: 'position'),
+            finished: any(named: 'finished'),
+          ),
+        );
+      },
+    );
+
+    test('leaving without watching keeps the offered spot', () async {
+      when(() => media.open(any())).thenAnswer(
+        (_) async =>
+            const Right(MediaSession(mediaId: 'm1', savedPosition: halfway)),
+      );
+      build();
+      await cubit.open(requestFor('/films/one.mkv'));
+      player.snapshot = const PlaybackSnapshot(duration: hour);
+
+      await cubit.pauseAndSave();
+
+      verifyNever(
+        () => media.savePosition(
+          any(),
+          position: any(named: 'position'),
+          finished: any(named: 'finished'),
+        ),
+      );
+    });
+
+    test('opening with start-over clears the saved spot', () async {
+      when(() => media.open(any())).thenAnswer(
+        (_) async =>
+            const Right(MediaSession(mediaId: 'm1', savedPosition: halfway)),
+      );
+      build();
+
+      await cubit.open(
+        requestFor('/films/one.mkv', resume: false, prewatch: false),
+      );
+
+      verify(
+        () =>
+            media.savePosition('m1', position: Duration.zero, finished: false),
+      ).called(1);
+    });
+
+    test('starting to watch puts an unanswered offer behind it', () async {
+      when(() => media.open(any())).thenAnswer(
+        (_) async =>
+            const Right(MediaSession(mediaId: 'm1', savedPosition: halfway)),
+      );
+      build();
+      await cubit.open(requestFor('/films/one.mkv'));
+
+      await cubit.startWatching();
+
+      expect(cubit.state.resumeOffer, isNull);
+    });
+
+    test('seeking to a spot saves it', () async {
+      build();
+      await cubit.open(requestFor('/films/one.mkv'));
+      player.snapshot = const PlaybackSnapshot(duration: hour);
+
+      await cubit.seekTo(const Duration(minutes: 15));
+
+      verify(
+        () => media.savePosition(
+          'm1',
+          position: const Duration(minutes: 15),
+          finished: false,
+        ),
+      ).called(1);
+    });
+
+    test('replaying a line saves the line start', () async {
+      final cues = [
+        const Cue(
+          0,
+          Duration(minutes: 10),
+          Duration(minutes: 10, seconds: 4),
+          'a',
+        ),
+        const Cue(
+          1,
+          Duration(minutes: 12),
+          Duration(minutes: 12, seconds: 4),
+          'b',
+        ),
+      ];
+      build();
+      await cubit.open(requestFor('/films/one.mkv'));
+      player.snapshot = const PlaybackSnapshot(duration: hour);
+      player.at = const Duration(minutes: 12, seconds: 2);
+
+      final replayed = cubit.replayLine(cues: cues, offset: Duration.zero);
+      await pumpEventQueue();
+
+      expect(replayed, isTrue);
+      verify(
+        () => media.savePosition(
+          'm1',
+          position: const Duration(minutes: 12),
+          finished: false,
+        ),
+      ).called(1);
+    });
+
+    test('stopping near the end saves the start, finished', () async {
+      build();
+      await cubit.open(requestFor('/films/one.mkv'));
+      player.snapshot = const PlaybackSnapshot(duration: hour);
+      await cubit.startWatching();
+      player.at = hour - const Duration(seconds: 5);
+
+      await cubit.pauseAndSave();
+
+      verify(
+        () => media.savePosition('m1', position: Duration.zero, finished: true),
+      ).called(1);
+    });
+
+    test('closing the player saves where playback stopped', () async {
+      build();
+      await cubit.open(requestFor('/films/one.mkv'));
+      player.snapshot = const PlaybackSnapshot(duration: hour);
+      await cubit.startWatching();
+      player.at = const Duration(minutes: 32);
+
+      await cubit.close();
+
+      verify(
+        () => media.savePosition(
+          'm1',
+          position: const Duration(minutes: 32),
+          finished: false,
+        ),
+      ).called(1);
+    });
+
+    test(
+      'opening another file saves the one being left, under its id',
+      () async {
+        var opens = 0;
+        when(() => media.open(any())).thenAnswer((_) async {
+          opens++;
+          return Right(MediaSession(mediaId: 'm$opens'));
+        });
+        build();
+        await cubit.open(requestFor('/films/one.mkv'));
+        player.snapshot = const PlaybackSnapshot(duration: hour);
+        await cubit.startWatching();
+        player.at = const Duration(minutes: 32);
+
+        await cubit.open(requestFor('/films/two.mkv'));
+        await pumpEventQueue();
+
+        verify(
+          () => media.savePosition(
+            'm1',
+            position: const Duration(minutes: 32),
+            finished: false,
+          ),
+        ).called(1);
+      },
+    );
+
+    test('a stale playing snapshot from the file being left does not arm '
+        'saves for the file opened next', () async {
+      var opens = 0;
+      when(() => media.open(any())).thenAnswer((_) async {
+        opens++;
+        return Right(
+          MediaSession(
+            mediaId: 'm$opens',
+            savedPosition: opens == 2 ? halfway : Duration.zero,
+          ),
+        );
+      });
+      build();
+      await cubit.open(requestFor('/films/one.mkv'));
+      player.snapshot = const PlaybackSnapshot(duration: hour);
+      // The engine reports the first file playing; the event is still
+      // queued when the second file is opened.
+      player.report(playing: true);
+
+      await cubit.open(requestFor('/films/two.mkv'));
+      await pumpEventQueue();
+
+      expect(cubit.state.resumeOffer, halfway);
+      player.at = Duration.zero;
+      await cubit.pauseAndSave();
 
       verifyNever(
         () => media.savePosition(

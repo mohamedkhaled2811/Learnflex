@@ -51,10 +51,16 @@ class PlaybackCubit extends AppCubit<PlaybackState> {
   final SeekBy _seekBy;
   final ReplayLine _replay;
 
-  late final StreamSubscription<PlaybackSnapshot> _pauses;
+  late StreamSubscription<PlaybackSnapshot> _pauses;
   late final StreamSubscription<String> _errors;
   late final Timer _ticker;
   Duration? _lastPosition;
+
+  /// Whether playback has been started for the open file in this visit, by
+  /// playing it or by seeking in it. Until it has, no ordinary save is made:
+  /// the engine sits at the start, and storing that would overwrite the spot
+  /// the file was opened with.
+  bool _watchingStarted = false;
 
   /// Opens [request]'s file: the engine first, so the pre-watch screen has a
   /// frame behind it, then the sidecar, which playback never waits for.
@@ -62,28 +68,66 @@ class PlaybackCubit extends AppCubit<PlaybackState> {
     // The file being left is saved under the id it was opened with, before the
     // new one takes its place.
     unawaited(_save(state));
-    _lastPosition = null;
     final path = request.path;
     emit(PlaybackState(path: path, prewatch: request.prewatch));
+    // The engine's state is listened to afresh for this file. A snapshot
+    // queued for the file being left can still be delivered to the old
+    // listening while the engine opens this one; the reset after that open
+    // puts it behind this file either way, so a stale "playing" can neither
+    // arm saves here nor read as a pause of this file.
+    final stale = _pauses;
+    _pauses = _player.state.listen(_onEngineState);
+    // Cancelling unsubscribes at once; nothing waits on its completion.
+    unawaited(stale.cancel());
     // mpv keeps its loop across files, so it is cleared rather than inherited.
     unawaited(_player.setLoop(LoopRange.none));
-    unawaited(_player.open(path, play: false));
+    await _player.open(path, play: false);
+    _lastPosition = null;
+    _watchingStarted = false;
+    _wasPlaying = false;
     await _register(request);
   }
 
   /// The learner pressed Start watching, or Skip quiz: the pre-watch screen is
-  /// over and the film starts.
+  /// over and the film starts. Starting to watch from here answers any offer
+  /// to resume by leaving it: the film runs from where it is, and saves follow
+  /// it from there.
   Future<void> startWatching() async {
+    _noteWatchingStarted();
     emit(state.copyWith(prewatch: false));
     await _player.play();
   }
 
-  /// The learner answered the offer to resume.
+  /// The learner answered the offer to resume: true goes on from the offered
+  /// spot and saves it as the spot to return to; false starts over, clearing
+  /// the saved spot at once.
   Future<void> answerResume(bool resume) async {
     final at = state.resumeOffer;
     if (at == null) return;
     emit(state.copyWith(resumeOffer: null));
-    if (resume) await seekWhenLoaded(at);
+    if (resume) {
+      await seekWhenLoaded(at);
+      await _saveSpot(at, SaveReason.resumed);
+    } else {
+      await _saveSpot(Duration.zero, SaveReason.cleared);
+    }
+  }
+
+  /// The learner put the offer away without answering it. Nothing is saved:
+  /// the offered spot stands in the sidecar until watching or seeking in this
+  /// visit gives playback a spot of its own to save.
+  void dismissResumeOffer() {
+    if (state.resumeOffer == null) return;
+    emit(state.copyWith(resumeOffer: null));
+  }
+
+  /// Watching has started for the open file: an offer still standing is left
+  /// behind, and ordinary saves may follow playback from here.
+  void _noteWatchingStarted() {
+    _watchingStarted = true;
+    if (state.resumeOffer != null) {
+      emit(state.copyWith(resumeOffer: null));
+    }
   }
 
   /// Stops playback and saves, for the way back to the library.
@@ -99,8 +143,21 @@ class PlaybackCubit extends AppCubit<PlaybackState> {
   /// the engine's own state stream is what takes the save, not this call.
   Future<void> pause() => _player.pause();
 
-  /// The arrow keys: five seconds either way (SPEC › Keyboard shortcuts).
-  Future<void> seekBy(Duration by) => _seekBy(by);
+  /// The arrow keys: five seconds either way (SPEC › Keyboard shortcuts). The
+  /// spot landed on is saved, playing or paused: seeking is where the learner
+  /// now is, answer to any offer still standing or not.
+  Future<void> seekBy(Duration by) async {
+    await _seekBy(by);
+    _noteWatchingStarted();
+    await saveNow();
+  }
+
+  /// Seeks to [to] and saves the spot landed on, as [seekBy] does.
+  Future<void> seekTo(Duration to) async {
+    await _player.seek(to);
+    _noteWatchingStarted();
+    await saveNow();
+  }
 
   /// R and S: back to the line being heard, which is the one [cues] puts
   /// playback in, [offset] being how far the subtitles run ahead. Answers false
@@ -109,12 +166,19 @@ class PlaybackCubit extends AppCubit<PlaybackState> {
     required List<Cue> cues,
     required Duration offset,
     bool slow = false,
-  }) => _replay(
-    cues: cues,
-    position: _player.positionNow,
-    offset: offset,
-    slow: slow,
-  );
+  }) {
+    final replayed = _replay(
+      cues: cues,
+      position: _player.positionNow,
+      offset: offset,
+      slow: slow,
+    );
+    if (replayed) {
+      _noteWatchingStarted();
+      unawaited(saveNow());
+    }
+    return replayed;
+  }
 
   /// Saves where playback is now, under the file that is open.
   Future<void> saveNow() => _save(state);
@@ -160,6 +224,7 @@ class PlaybackCubit extends AppCubit<PlaybackState> {
       await _player.state.firstWhere((snapshot) => snapshot.hasDuration);
     }
     await _player.seek(to);
+    _noteWatchingStarted();
   }
 
   /// Tells the sidecar about the open file and answers what it knows about it.
@@ -181,6 +246,8 @@ class PlaybackCubit extends AppCubit<PlaybackState> {
           await seekWhenLoaded(session.savedPosition);
         } else if (session.resumable && start == null) {
           emit(state.copyWith(resumeOffer: session.savedPosition));
+        } else if (start == false) {
+          await _saveSpot(Duration.zero, SaveReason.cleared);
         }
         // The library can ask for a film to play at once, which is what opening
         // one from the library's Continue row does.
@@ -193,6 +260,7 @@ class PlaybackCubit extends AppCubit<PlaybackState> {
     // the screen, or the film ending, both pass through here.
     final was = _wasPlaying;
     _wasPlaying = snapshot.playing;
+    if (snapshot.playing) _noteWatchingStarted();
     if (was && !snapshot.playing) unawaited(saveNow());
   }
 
@@ -234,13 +302,33 @@ class PlaybackCubit extends AppCubit<PlaybackState> {
     }
   }
 
+  /// Saves where playback is now, as an ordinary watching save: held back
+  /// until watching has started for the file [of] is, so the start the engine
+  /// opened at never replaces the spot that file was opened with.
   Future<void> _save(PlaybackState of) async {
+    final watchingStarted = _watchingStarted;
     final engine = _player.now;
     final saved = await _savePosition(
       mediaId: of.session?.mediaId,
       duration: engine.duration,
       position: _player.positionNow,
-      resumeOffered: of.resumeOffer != null,
+      reason: SaveReason.watching,
+      watchingStarted: watchingStarted,
+    );
+    if (saved case Left(value: final failure)) {
+      debugPrint('save position failed: ${failure.message}');
+    }
+  }
+
+  /// Saves [spot] as the spot to return to, for the learner's explicit answer:
+  /// the offered spot confirmed, or the start chosen over it.
+  Future<void> _saveSpot(Duration spot, SaveReason reason) async {
+    final saved = await _savePosition(
+      mediaId: state.session?.mediaId,
+      duration: _player.now.duration,
+      position: spot,
+      reason: reason,
+      watchingStarted: _watchingStarted,
     );
     if (saved case Left(value: final failure)) {
       debugPrint('save position failed: ${failure.message}');
