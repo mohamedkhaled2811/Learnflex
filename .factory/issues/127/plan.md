@@ -17,6 +17,9 @@ Talking directly to the model references an old subtitle, not the latest subtitl
 ## Surfaces (starting points)
 - `features/chat/**` (cubit, usecases, repository), subtitle display state consumption.
 
+## Operator ratification (2026-12-14)
+Bounded following cues RATIFIED (≤3 cues / ≤15s after anchor): operator wants accurate answers including what is currently on screen (who is speaking now and what they are saying). Data phase implements request 002 with following cues included; sidecar spoiler tests rescoped to the legacy empty-context path.
+
 ## Notes
 - Fresh worktree: `flutter gen-l10n` in `app/` before tests.
 - Builder commits at green slices (named paths, never push).
