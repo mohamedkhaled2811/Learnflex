@@ -58,24 +58,38 @@ void main() {
     ]);
   });
 
+  /// A cubit whose bar hides after [ms] milliseconds without activity.
+  ControlsCubit shortCubit({int ms = 20}) =>
+      ControlsCubit(player, hideAfter: Duration(milliseconds: ms));
+
+  Future<void> pastHide() =>
+      Future<void>.delayed(const Duration(milliseconds: 80));
+
   test('the bar stays put while the pointer is over it', () async {
-    await cubit.toggleFullscreen();
+    await cubit.close();
+    cubit = shortCubit();
+    cubit.setPlaying(true);
     cubit.over(true);
     cubit.wake();
 
-    await Future<void>.delayed(const Duration(milliseconds: 60));
+    await pastHide();
 
     expect(cubit.state.overBar, isTrue);
     expect(cubit.state.visible, isTrue);
+
+    cubit.over(false);
+    await pastHide();
+    expect(cubit.state.visible, isFalse);
   });
 
   test('in fullscreen the bar leaves once the pointer rests', () async {
     await cubit.close();
-    cubit = ControlsCubit(player, hideAfter: const Duration(milliseconds: 20));
+    cubit = shortCubit();
     await cubit.toggleFullscreen();
+    cubit.setPlaying(true);
     cubit.wake();
 
-    await Future<void>.delayed(const Duration(milliseconds: 60));
+    await pastHide();
 
     expect(cubit.state.visible, isFalse);
 
@@ -83,11 +97,151 @@ void main() {
     expect(cubit.state.visible, isTrue);
   });
 
-  test('outside fullscreen the bar never hides itself', () async {
+  test(
+    'while playing the bar hides after inactivity, fullscreen or not',
+    () async {
+      await cubit.close();
+      cubit = shortCubit();
+      cubit.setPlaying(true);
+
+      await pastHide();
+
+      expect(cubit.state.playing, isTrue);
+      expect(cubit.state.visible, isFalse);
+    },
+  );
+
+  test('while paused the bar never hides itself', () async {
+    await cubit.close();
+    cubit = shortCubit();
+    cubit.wake();
+    cubit.onKeyPressed();
+
+    await pastHide();
+
+    expect(cubit.state.playing, isFalse);
+    expect(cubit.state.visible, isTrue);
+  });
+
+  test('mouse or key activity while hidden shows the bar again', () async {
+    final activities = <(String, void Function(ControlsCubit))>[
+      ('mouse', (c) => c.wake()),
+      ('key', (c) => c.onKeyPressed()),
+    ];
+    for (final (name, activity) in activities) {
+      await cubit.close();
+      cubit = shortCubit();
+      cubit.setPlaying(true);
+      await pastHide();
+      expect(cubit.state.visible, isFalse, reason: name);
+
+      activity(cubit);
+      expect(cubit.state.visible, isTrue, reason: name);
+
+      // The timer restarted: the bar goes again after a full wait.
+      await pastHide();
+      expect(cubit.state.visible, isFalse, reason: name);
+    }
+  });
+
+  test('activity while playing restarts the hide timer', () async {
+    await cubit.close();
+    cubit = shortCubit(ms: 50);
+    cubit.setPlaying(true);
     cubit.wake();
 
-    await Future<void>.delayed(const Duration(milliseconds: 60));
+    await Future<void>.delayed(const Duration(milliseconds: 25));
+    cubit.onKeyPressed();
+    await Future<void>.delayed(const Duration(milliseconds: 25));
 
+    // Past the first wait, short of the restarted one.
     expect(cubit.state.visible, isTrue);
+
+    await pastHide();
+    expect(cubit.state.visible, isFalse);
+  });
+
+  test('pausing while hidden shows the bar and keeps it', () async {
+    await cubit.close();
+    cubit = shortCubit();
+    cubit.setPlaying(true);
+    await pastHide();
+    expect(cubit.state.visible, isFalse);
+
+    cubit.setPlaying(false);
+    expect(cubit.state.playing, isFalse);
+    expect(cubit.state.visible, isTrue);
+
+    await pastHide();
+    expect(cubit.state.visible, isTrue);
+  });
+
+  test('resuming play starts the hide timer again', () async {
+    await cubit.close();
+    cubit = shortCubit();
+    cubit.setPlaying(false);
+
+    cubit.setPlaying(true);
+    expect(cubit.state.visible, isTrue);
+
+    await pastHide();
+    expect(cubit.state.visible, isFalse);
+  });
+
+  test('the engine reporting pause and play drives the bar', () async {
+    await cubit.close();
+    cubit = shortCubit();
+
+    player.report(playing: true);
+    await pumpEventQueue();
+    expect(cubit.state.playing, isTrue);
+
+    await pastHide();
+    expect(cubit.state.visible, isFalse);
+
+    player.report(playing: false);
+    await pumpEventQueue();
+    expect(cubit.state.playing, isFalse);
+    expect(cubit.state.visible, isTrue);
+
+    await pastHide();
+    expect(cubit.state.visible, isTrue);
+  });
+
+  test('the engine reporting playing again is not activity', () async {
+    await cubit.close();
+    cubit = shortCubit(ms: 50);
+    cubit.setPlaying(true);
+    cubit.wake();
+
+    await Future<void>.delayed(const Duration(milliseconds: 25));
+    player.report(playing: true);
+    await pumpEventQueue();
+    await Future<void>.delayed(const Duration(milliseconds: 40));
+
+    // The second report did not restart the wait.
+    expect(cubit.state.visible, isFalse);
+  });
+
+  test('close cancels the hide timer and drops later intents', () async {
+    await cubit.close();
+    cubit = shortCubit();
+    final seen = <bool>[];
+    final seenSub = cubit.stream.listen((state) => seen.add(state.visible));
+    cubit.setPlaying(true);
+    cubit.wake();
+
+    await cubit.close();
+    await pastHide();
+
+    expect(cubit.isClosed, isTrue);
+    expect(seen, isNot(contains(false)));
+
+    cubit.wake();
+    cubit.onKeyPressed();
+    cubit.setPlaying(false);
+    cubit.over(true);
+    expect(cubit.state.visible, isTrue);
+    await seenSub.cancel();
   });
 }
