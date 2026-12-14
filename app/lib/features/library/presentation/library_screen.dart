@@ -43,7 +43,18 @@ class LibraryScreen extends StatefulWidget {
     this.createHeroPreview,
     this.createVocabularyCubit,
     this.createReviewCubit,
+    this.designLabEnabled = LibraryScreen.designLabDefaultEnabled,
   });
+
+  /// Whether the design lab was built into this app: off unless the app
+  /// is run with `--dart-define=DESIGN_LAB=true`.
+  static const designLabDefaultEnabled = bool.fromEnvironment('DESIGN_LAB');
+
+  /// Whether the design lab's launcher is mounted over the library.
+  ///
+  /// Defaults to [designLabDefaultEnabled]; a caller may set it to show
+  /// the lab, and tests set it to exercise both states.
+  final bool designLabEnabled;
 
   /// A file given on the command line: played at once.
   final String? initialVideo;
@@ -413,7 +424,8 @@ class _LibraryScreenState extends State<LibraryScreen>
             Positioned.fill(
               child: LabSurface(gradient: content, child: content),
             ),
-            const Positioned.fill(child: DesignLabOverlay()),
+            if (widget.designLabEnabled)
+              const Positioned.fill(child: DesignLabOverlay()),
           ],
         ),
       );

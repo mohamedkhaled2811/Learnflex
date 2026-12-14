@@ -362,6 +362,7 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: LibraryScreen(
+            designLabEnabled: true,
             createHeroPreview: () => fake,
             createVocabularyCubit: () => VocabularyCubit(
               VocabularyApiRepository(sidecar),

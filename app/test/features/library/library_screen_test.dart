@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:learnflex/core/design/lab/design_lab.dart';
 import 'package:learnflex/core/sidecar/sidecar_client.dart';
 import 'package:learnflex/features/library/data/library_api_repository.dart';
 import 'package:learnflex/features/library/presentation/cubit/library_cubit.dart';
@@ -111,6 +112,7 @@ void main() {
     WidgetTester tester,
     Size size, {
     Map<String, dynamic>? wire,
+    bool? designLabEnabled,
   }) async {
     if (wire != null) {
       when(() => sidecar.send('GET', '/library')).thenAnswer((_) async => wire);
@@ -137,7 +139,9 @@ void main() {
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: const LibraryScreen(),
+          home: designLabEnabled == null
+              ? const LibraryScreen()
+              : LibraryScreen(designLabEnabled: designLabEnabled),
         ),
       ),
     );
@@ -430,5 +434,44 @@ void main() {
     await pump(tester, const Size(390, 2400));
     expect(tester.takeException(), isNull);
     expect(find.text('Resume'), findsOneWidget);
+  });
+
+  testWidgets('the design lab stays hidden by default', (tester) async {
+    // Reset alone keeps the panel open; close it so no test inherits that.
+    addTearDown(() {
+      DesignLab.close();
+      DesignLab.reset();
+    });
+    await pump(tester, const Size(1440, 1400));
+
+    expect(find.text('Design lab'), findsNothing);
+
+    // Not mounted at all: even an open lab shows nothing on this screen.
+    DesignLab.open();
+    await tester.pump();
+    expect(find.text('Design Lab'), findsNothing);
+    expect(find.text('Design lab'), findsNothing);
+  });
+
+  testWidgets('the design lab opens and closes when enabled', (tester) async {
+    addTearDown(() {
+      DesignLab.close();
+      DesignLab.reset();
+    });
+    await pump(tester, const Size(1440, 1400), designLabEnabled: true);
+
+    expect(find.text('Design lab'), findsOneWidget);
+
+    await tester.tap(find.text('Design lab'));
+    await tester.pump();
+    expect(find.text('Design Lab'), findsOneWidget);
+    expect(DesignLab.current.open, isTrue);
+
+    await tester.tap(find.byTooltip('Close the design lab'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Design Lab'), findsNothing);
+    expect(find.text('Design lab'), findsOneWidget);
+    expect(DesignLab.current.open, isFalse);
   });
 }
