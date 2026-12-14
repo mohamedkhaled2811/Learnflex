@@ -142,8 +142,8 @@ void main() {
     );
     subtitles = SubtitlesCubit(subtitleRepo, picker, const PickDefaultSource());
     feed = FeedCubit(cards);
-    // A bar that hides a second after the pointer rests, so the timer it arms
-    // while fullscreen is run inside the test rather than left pending.
+    // A bar that hides a second after the last activity while playing, so the
+    // timer it arms is run inside the test rather than left pending.
     controls = ControlsCubit(player, hideAfter: const Duration(seconds: 1));
   });
 
@@ -198,6 +198,19 @@ void main() {
     timeStamp: Duration.zero,
   );
 
+  KeyEvent release(LogicalKeyboardKey key) => KeyUpEvent(
+    physicalKey: PhysicalKeyboardKey.space,
+    logicalKey: key,
+    timeStamp: Duration.zero,
+  );
+
+  /// Playing, with the bar hidden once the wait runs out.
+  Future<void> hideBar(WidgetTester tester) async {
+    controls.setPlaying(true);
+    await tester.pump(const Duration(seconds: 1));
+    expect(controls.state.visible, isFalse);
+  }
+
   testWidgets('a key on its way up is none of the service business', (
     tester,
   ) async {
@@ -223,6 +236,69 @@ void main() {
     final shortcuts = await mounted(tester);
 
     expect(shortcuts.onKey(press(LogicalKeyboardKey.keyZ)), isFalse);
+  });
+
+  testWidgets('any key down shows the hidden bar, mapped or not', (
+    tester,
+  ) async {
+    final shortcuts = await mounted(tester);
+    await hideBar(tester);
+
+    // Unmapped: not ours to run, but still activity for the bar.
+    expect(shortcuts.onKey(press(LogicalKeyboardKey.keyZ)), isFalse);
+    expect(controls.state.visible, isTrue);
+
+    // The wait restarted, so the bar hides again after it.
+    await tester.pump(const Duration(seconds: 1));
+    expect(controls.state.visible, isFalse);
+
+    // Mapped, too.
+    expect(shortcuts.onKey(press(LogicalKeyboardKey.arrowRight)), isTrue);
+    expect(controls.state.visible, isTrue);
+    await tester.pump(const Duration(seconds: 1));
+    expect(controls.state.visible, isFalse);
+  });
+
+  testWidgets('a held key shows the hidden bar again', (tester) async {
+    final shortcuts = await mounted(tester);
+    await hideBar(tester);
+
+    // A held R runs nothing, but the hold is still activity.
+    expect(shortcuts.onKey(repeat(LogicalKeyboardKey.keyR)), isFalse);
+    expect(controls.state.visible, isTrue);
+
+    await tester.pump(const Duration(seconds: 1));
+    expect(controls.state.visible, isFalse);
+  });
+
+  testWidgets('a key on its way up does not show the hidden bar', (
+    tester,
+  ) async {
+    final shortcuts = await mounted(tester);
+    await hideBar(tester);
+
+    expect(shortcuts.onKey(release(LogicalKeyboardKey.space)), isFalse);
+    expect(controls.state.visible, isFalse);
+  });
+
+  testWidgets('a key shows the bar even while a question is being typed', (
+    tester,
+  ) async {
+    final shortcuts = await mounted(
+      tester,
+      body: const Material(child: TextField()),
+    );
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    await hideBar(tester);
+
+    // The shortcut is turned away, but the bar still comes back.
+    expect(shortcuts.onKey(press(LogicalKeyboardKey.space)), isFalse);
+    expect(player.plays, 0);
+    expect(controls.state.visible, isTrue);
+
+    await tester.pump(const Duration(seconds: 1));
+    expect(controls.state.visible, isFalse);
   });
 
   testWidgets('while a question is being typed, only Escape is ours', (

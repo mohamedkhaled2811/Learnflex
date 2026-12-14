@@ -69,7 +69,12 @@ class KeyboardShortcuts {
 
   /// Answers whether the key ran something, so the focus tree does not also act
   /// on it.
+  ///
+  /// A key down or held counts as activity for the control bar whether or not
+  /// it ran something, so it is told about the key before [_run] can turn it
+  /// away; a key on its way up does not.
   bool onKey(KeyEvent e) {
+    if (e is KeyDownEvent || e is KeyRepeatEvent) controls.onKeyPressed();
     final ran = _run(e);
     if (ran) _ran = e;
     return ran;
