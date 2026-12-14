@@ -667,6 +667,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         at: offered,
                         onAnswer: (resume) =>
                             unawaited(playback.answerResume(resume)),
+                        onDismiss: playback.dismissResumeOffer,
                       ),
                     ),
                   if (session.prewatch && session.path != null)

@@ -84,6 +84,7 @@
   "@resumeQuestion": {"placeholders": {"time": {"type": "Object"}}},
   "resume": "Resume",
   "startOver": "Start over",
+  "dismissResumeOffer": "Dismiss resume offer",
   "cantPlayFile": "Can't play this file",
   "readingFile": "Reading the file…",
   "containerLabel": "Container: {container}",
