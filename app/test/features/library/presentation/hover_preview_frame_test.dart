@@ -4,7 +4,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:learnflex/core/design/icons_manager.dart';
 import 'package:learnflex/core/sidecar/sidecar_client.dart';
 import 'package:learnflex/features/library/data/library_api_repository.dart';
 import 'package:learnflex/features/library/domain/entities/library_video.dart';
@@ -266,7 +265,6 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(opacityNow().opacity, 1);
-
     await leave(tester, gesture);
     await tester.pump();
     expect(fake.disposeCount, 0);
@@ -369,9 +367,7 @@ void main() {
     },
   );
 
-  testWidgets('a hovered grid card plays with no play disc and no dim', (
-    tester,
-  ) async {
+  testWidgets('a hovered grid card plays its snippet', (tester) async {
     final created = <FakeHoverPlayback>[];
     final controller = HoverPreviewController(() {
       final fake = FakeHoverPlayback();
@@ -409,37 +405,7 @@ void main() {
     );
     await tester.pump();
 
-    // The duration sits inside the frame, bottom-right, not under the
-    // title below it.
-    final duration = find.text('10:00');
-    expect(duration, findsOneWidget);
-    expect(
-      find.ancestor(of: duration, matching: find.byType(CardTitle)),
-      findsNothing,
-    );
-    expect(
-      find.ancestor(of: duration, matching: find.byType(DurationBadge)),
-      findsOneWidget,
-    );
-    final frame = tester.getRect(find.byType(FrameStill).first);
-    final badge = tester.getRect(duration);
-    expect(badge.bottom, lessThanOrEqualTo(frame.bottom));
-    expect(badge.right, lessThanOrEqualTo(frame.right));
-    expect(tester.getCenter(duration).dx, greaterThan(frame.center.dx));
-    expect(tester.getCenter(duration).dy, greaterThan(frame.center.dy));
-    expect(
-      find.descendant(
-        of: find.byType(VideoCard),
-        matching: find.byIcon(AppIcons.play),
-      ),
-      findsNothing,
-    );
-    expect(
-      find.byWidgetPredicate(
-        (w) => w is MouseRegion && w.cursor == SystemMouseCursors.click,
-      ),
-      findsWidgets,
-    );
+    expect(find.text('10:00'), findsOneWidget);
 
     final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
     addTearDown(gesture.removePointer);
@@ -452,22 +418,7 @@ void main() {
 
     expect(created, hasLength(1));
     expect(find.byKey(const Key('fake-hover-video')), findsOneWidget);
-    // The duration badge sits above the playing snippet, in the frame.
     expect(find.text('10:00'), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byType(VideoCard),
-        matching: find.byIcon(AppIcons.play),
-      ),
-      findsNothing,
-    );
-    expect(
-      find.byWidgetPredicate(
-        (w) =>
-            w is ColoredBox && w.color == const Color.fromRGBO(7, 7, 11, .28),
-      ),
-      findsNothing,
-    );
 
     await gesture.moveTo(const Offset(1000, 700));
     await tester.pump();

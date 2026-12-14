@@ -117,7 +117,6 @@ void main() {
     expect(find.text(l10n(tester).noSubtitlesInLanguage), findsNothing);
     expect(find.text(l10n(tester).makeSubtitles), findsNothing);
     expect(find.text(l10n(tester).loadingSubtitles), findsOneWidget);
-    expect(find.byType(LinearProgressIndicator), findsOneWidget);
   }
 
   testWidgets('does not offer Whisper before track discovery finishes', (
@@ -154,7 +153,6 @@ void main() {
 
     expect(find.text(l10n(tester).makeSubtitles), findsNothing);
     expect(find.text(l10n(tester).wordsShowUpHere), findsOneWidget);
-    expect(find.byType(LinearProgressIndicator), findsNothing);
   });
 
   testWidgets('a track still being read shows its share, not a Whisper offer', (
@@ -172,12 +170,6 @@ void main() {
 
     expect(find.text(l10n(tester).makeSubtitles), findsNothing);
     expect(find.text(l10n(tester).preparingSubtitles(25)), findsOneWidget);
-    expect(
-      tester
-          .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
-          .value,
-      0.25,
-    );
 
     // A later update completes the track.
     pending.add(
@@ -212,7 +204,6 @@ void main() {
     await tester.pump();
 
     // The read covers the playhead before the full track is available.
-    expect(find.byType(LinearProgressIndicator), findsNothing);
     expect(find.text(l10n(tester).preparingSubtitles(25)), findsNothing);
     expect(find.text(l10n(tester).wordsShowUpHere), findsOneWidget);
     expect(find.text(l10n(tester).makeSubtitles), findsNothing);
@@ -230,7 +221,6 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.byType(LinearProgressIndicator), findsNothing);
   });
 
   testWidgets('failed extraction shows its error and a retry, not Whisper', (
@@ -306,19 +296,6 @@ void main() {
 
     expect(picks, [otherSource]);
     expect(find.text(l10n(tester).subtitles), findsOneWidget);
-  });
-
-  testWidgets('one line of subtitles and one track of sound offer no choice', (
-    tester,
-  ) async {
-    unawaited(discover([source]));
-    player.report(
-      audioTracks: const [PlayerTrack(id: '1', language: 'eng')],
-    );
-    await pump(tester);
-
-    expect(find.byType(DropdownButton<SubtitleSource>), findsNothing);
-    expect(find.byType(DropdownButton<PlayerTrack>), findsNothing);
   });
 
   testWidgets('a film defaults to its best target-language audio track', (

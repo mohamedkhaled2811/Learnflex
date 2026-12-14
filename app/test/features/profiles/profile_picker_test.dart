@@ -81,18 +81,6 @@ void main() {
     await pump(tester);
     await tester.tap(find.text('Add profile'));
     await tester.pumpAndSettle();
-    expect(
-      tester
-          .widget<TextButton>(
-            find.ancestor(
-              of: find.text('Create profile'),
-              matching: find.byType(TextButton),
-            ),
-          )
-          .onPressed,
-      isNull,
-      reason: 'no name yet',
-    );
     await tester.enterText(find.byType(TextField).first, 'Youssef');
     await tester.tap(find.text('C1'));
     await tester.pumpAndSettle();

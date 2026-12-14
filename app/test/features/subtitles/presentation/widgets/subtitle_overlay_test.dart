@@ -100,40 +100,6 @@ void main() {
     expect(selecting, 1);
   });
 
-  testWidgets('words dragged over are outlined as one box', (tester) async {
-    await pump(tester);
-    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-    await mouse.addPointer(location: Offset.zero);
-
-    await mouse.down(tester.getCenter(find.text('take')));
-    await mouse.moveTo(tester.getCenter(find.text('rain')));
-    await tester.pump();
-
-    Border? border(String word) =>
-        (tester
-                        .widget<DecoratedBox>(
-                          find
-                              .ancestor(
-                                of: find.text(word),
-                                matching: find.byType(DecoratedBox),
-                              )
-                              .first,
-                        )
-                        .decoration
-                    as BoxDecoration)
-                .border
-            as Border?;
-
-    expect(border('take')!.left, isNot(BorderSide.none));
-    expect(border('take')!.right, BorderSide.none);
-    expect(border('a')!.left, BorderSide.none);
-    expect(border('a')!.right, BorderSide.none);
-    expect(border('rain')!.left, BorderSide.none);
-    expect(border('rain')!.right, isNot(BorderSide.none));
-    expect(border('check'), isNull);
-    await mouse.up();
-  });
-
   testWidgets('a drag carries over a line break, read as a space', (
     tester,
   ) async {

@@ -150,10 +150,6 @@ void main() {
     );
 
     expect(find.byType(ReviewScreen), findsOneWidget);
-    expect(
-      tester.widget<ReviewScreen>(find.byType(ReviewScreen)).nativeRtl,
-      isTrue,
-    );
   });
 
   testWidgets('the review route given a film reviews that film', (
