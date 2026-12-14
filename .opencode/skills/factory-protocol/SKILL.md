@@ -53,6 +53,10 @@ Canonical version: `docs/PROTOCOL.md` in the factory repo. Essentials:
   re-reproduce differently → side-effect sweep. Workarounds must be
   disclosed as imperfect with their tradeoffs; never ship a sidestep
   dressed as a fix (full doctrine in PROTOCOL.md).
+- **Responsive UI duty**: any UI create/change phase checks touched
+  surfaces at small window sizes and fixes overflow regressions (flex /
+  scroll / shrink / collapse-behind-reveal / compact layout; never text
+  shrink or magic numbers). Overflow at any supported size is a defect.
 - **Visual evidence**: UI-touching phases capture same-method/
   same-fixture before/after screenshots into local `.factory/evidence/
   <issue>/` (gitignored PR-review artifacts — NEVER committed to project

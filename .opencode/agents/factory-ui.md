@@ -143,6 +143,13 @@ Rules:
   to re-reproduce it differently and sweep for side effects. If only a
   workaround exists, implement it solely with prominent disclosure of
   what it does not fix — never disguise a sidestep as a root-cause fix.
+- Responsive UI duty (PROTOCOL.md): any UI you create or change must be
+  checked at small window sizes; fix overflow regressions in touched
+  surfaces (flex/scroll/wrap → shrink → collapse behind a reveal control
+  → compact small-width layout; never shrink text below the type scale
+  or use magic numbers). Overflow at any supported size is a defect.
+  Record the small-size check (constrained-size tests or resize pass) in
+  your report.
 - Run the phase verify commands you are allowlisted for and report exact
   results.
 - **Visual evidence**: if your change alters visible UI, capture

@@ -91,6 +91,10 @@ as not-yet-deleted findings; builders delete orphans in-phase.
 Check commit-log hygiene on the branch (`git log`): subjects state
 intent, one logical change per commit, no WIP/fixup noise, no commits
 made while known-red.
+For UI-touching diffs, require small-window-size overflow evidence
+(constrained-size tests or recorded resize pass) for touched surfaces;
+missing evidence or overflow at a supported size is a finding
+(PROTOCOL.md "Responsive UI duty").
 
 Report: `VERDICT: PASS|FAIL`, fixed point (base..head), per-command
 results, findings severity-ordered with file/line, concrete consequence,
