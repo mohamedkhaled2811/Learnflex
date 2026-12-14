@@ -350,33 +350,49 @@ class _LibraryScreenState extends State<LibraryScreen>
               child: CustomScrollView(
                 controller: scroll,
                 slivers: [
+                  // The hero and the heading lines share one box, the heading
+                  // overlapping the hero's foot by the wrap's negative run
+                  // spacing, so its glass panels blur the hero behind them.
                   SliverToBoxAdapter(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        minHeight: LibrarySize.heroMinHeight,
-                      ),
-                      child: HeroBackdrop(
-                        video: preview,
-                        onTap: playFeatured,
-                        tapLabel: tapLabel,
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            headerFor(0),
-                            _hero(context, state, gutter),
-                          ],
+                    child: Wrap(
+                      runSpacing: -AppScale.s24,
+                      children: [
+                        SizedBox(
+                          width: width,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minHeight: LibrarySize.heroMinHeight,
+                            ),
+                            child: HeroBackdrop(
+                              video: preview,
+                              onTap: playFeatured,
+                              tapLabel: tapLabel,
+                              child: Column(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  headerFor(0),
+                                  _hero(context, state, gutter),
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
+                        VideosHeading(
+                          key: section,
+                          state: state,
+                          gutter: gutter,
+                          onAddFolder: addFolder,
+                          onUp: up,
+                        ),
+                      ],
                     ),
                   ),
                   VideosSection(
-                    key: section,
                     state: state,
                     gutter: gutter,
-                    onAddFolder: addFolder,
                     onOpen: (v) => play(v.path),
                     onBrowse: browse,
-                    onUp: up,
                     hoverController: _hoverController,
                   ),
                 ],

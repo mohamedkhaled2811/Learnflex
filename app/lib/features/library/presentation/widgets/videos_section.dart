@@ -20,26 +20,30 @@ import 'package:learnflex/features/library/presentation/widgets/glass_segments.d
 import 'package:learnflex/features/library/presentation/widgets/hover_preview_frame.dart';
 import 'package:learnflex/features/library/presentation/widgets/video_card.dart';
 
-/// The folder being browsed: its title, or the way back up to the library's
-/// root, the way to add another folder and the filter, then the grid of its
-/// videos and subfolders.
-///
-/// A sliver for the library's scroll view: the heading lines are its first
-/// item and each row of the grid one item after, so off-screen rows are
-/// never built. A folder card takes a row of its own at the content width;
-/// videos run [LibrarySize.tileMin] or wider, packed like the rows of a
-/// wrap, with the same gaps. Every item paints [_overlap] above where it
-/// sits in the scroll view, overlapping the hero's foot by that much.
-class VideosSection extends StatelessWidget {
-  const VideosSection({
+/// The centred content box both the heading lines and a grid row sit in:
+/// at most [LibrarySize.contentMax] wide, with the page's side [gutter].
+Widget _framed(double gutter, Widget child) => Center(
+  child: ConstrainedBox(
+    constraints: const BoxConstraints(maxWidth: LibrarySize.contentMax),
+    child: Padding(
+      padding: EdgeInsets.symmetric(horizontal: gutter),
+      child: child,
+    ),
+  ),
+);
+
+/// The grid's heading lines: the browsed folder's title, or the way back up
+/// to the library's root, the way to add another folder and the filter, and
+/// how many videos and folders the count names. The library screen lays
+/// this over the hero's foot in the hero's own box, so its glass panels
+/// blur the hero behind them continuously.
+class VideosHeading extends StatelessWidget {
+  const VideosHeading({
     super.key,
     required this.state,
     required this.gutter,
     required this.onAddFolder,
-    required this.onOpen,
-    required this.onBrowse,
     required this.onUp,
-    this.hoverController,
   });
 
   final LibraryState state;
@@ -48,19 +52,8 @@ class VideosSection extends StatelessWidget {
   /// Adds a folder of videos to the library.
   final VoidCallback onAddFolder;
 
-  final ValueChanged<LibraryVideo> onOpen;
-
-  /// Browses one of the folder's subfolders.
-  final ValueChanged<VideoFolder> onBrowse;
-
   /// Goes back up to the folder that many levels below the root.
   final ValueChanged<int> onUp;
-
-  /// The shared hover engine above the cards; null keeps stills.
-  final HoverPreviewController? hoverController;
-
-  /// How far the section overlaps the hero above it.
-  static const _overlap = AppScale.s24;
 
   @override
   Widget build(BuildContext context) {
@@ -84,59 +77,8 @@ class VideosSection extends StatelessWidget {
             l10n.videoCount(folder.videos.length),
             if (subfolders > 0) l10n.folderCount(subfolders),
           ].join(' · ');
-    final contentWidth =
-        (math.min(MediaQuery.sizeOf(context).width, LibrarySize.contentMax) -
-                gutter * 2)
-            .clamp(0.0, double.infinity);
-    const gap = AppScale.s16;
-    final columns = ((contentWidth + gap) / (LibrarySize.tileMin + gap))
-        .floor()
-        .clamp(1, 99);
-    final tileWidth = (contentWidth - gap * (columns - 1)) / columns;
-    final resume = library.resume?.path;
-    // Each video's placeholder glow is picked by its place in the library:
-    // one pass over the videos names every place, where asking the list for
-    // each card's place costs a scan per card.
-    final indexByPath = <String, int>{
-      for (final (i, v) in library.videos.indexed) v.path: i,
-    };
-    // The grid as rows: a folder alone in its row, videos packed [columns]
-    // to a row, until the next folder or the end.
-    final rows = <List<LibraryEntry>>[];
-    var run = <LibraryEntry>[];
-    void flush() {
-      if (run.isEmpty) return;
-      rows.add(run);
-      run = [];
-    }
-
-    for (final e in shown) {
-      if (e is VideoFolder) {
-        flush();
-        rows.add([e]);
-      } else {
-        run.add(e);
-        if (run.length == columns) flush();
-      }
-    }
-    flush();
-
-    // The heading lines over a grid row: the same centred content box and
-    // side gutters either way.
-    Widget framed(Widget child) => Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: LibrarySize.contentMax),
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: gutter),
-          child: child,
-        ),
-      ),
-    );
-    // Every item sits [_overlap] above its place in the scroll view.
-    Widget placed(Widget child) =>
-        Transform.translate(offset: const Offset(0, -_overlap), child: child);
-
-    final heading = framed(
+    return _framed(
+      gutter,
       Padding(
         padding: const EdgeInsets.only(top: AppScale.s8),
         child: Column(
@@ -209,6 +151,77 @@ class VideosSection extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// The grid of the folder being browsed: its videos and subfolders as rows.
+///
+/// A sliver for the library's scroll view, complementing the heading in the
+/// hero's box: each row of the grid is one item, so off-screen rows are
+/// never built. A folder card takes a row of its own at the content width;
+/// videos run [LibrarySize.tileMin] or wider, packed like the rows of a
+/// wrap, with the same gaps.
+class VideosSection extends StatelessWidget {
+  const VideosSection({
+    super.key,
+    required this.state,
+    required this.gutter,
+    required this.onOpen,
+    required this.onBrowse,
+    this.hoverController,
+  });
+
+  final LibraryState state;
+  final double gutter;
+
+  final ValueChanged<LibraryVideo> onOpen;
+
+  /// Browses one of the folder's subfolders.
+  final ValueChanged<VideoFolder> onBrowse;
+
+  /// The shared hover engine above the cards; null keeps stills.
+  final HoverPreviewController? hoverController;
+
+  @override
+  Widget build(BuildContext context) {
+    final library = state.library!;
+    final shown = state.shown;
+    final contentWidth =
+        (math.min(MediaQuery.sizeOf(context).width, LibrarySize.contentMax) -
+                gutter * 2)
+            .clamp(0.0, double.infinity);
+    const gap = AppScale.s16;
+    final columns = ((contentWidth + gap) / (LibrarySize.tileMin + gap))
+        .floor()
+        .clamp(1, 99);
+    final tileWidth = (contentWidth - gap * (columns - 1)) / columns;
+    final resume = library.resume?.path;
+    // Each video's placeholder glow is picked by its place in the library:
+    // one pass over the videos names every place, where asking the list for
+    // each card's place costs a scan per card.
+    final indexByPath = <String, int>{
+      for (final (i, v) in library.videos.indexed) v.path: i,
+    };
+    // The grid as rows: a folder alone in its row, videos packed [columns]
+    // to a row, until the next folder or the end.
+    final rows = <List<LibraryEntry>>[];
+    var run = <LibraryEntry>[];
+    void flush() {
+      if (run.isEmpty) return;
+      rows.add(run);
+      run = [];
+    }
+
+    for (final e in shown) {
+      if (e is VideoFolder) {
+        flush();
+        rows.add([e]);
+      } else {
+        run.add(e);
+        if (run.length == columns) flush();
+      }
+    }
+    flush();
 
     Widget rowAt(int row) {
       final entries = rows[row];
@@ -244,26 +257,22 @@ class VideosSection extends StatelessWidget {
           ],
         ],
       );
-      return placed(
-        RepaintBoundary(
-          child: framed(
-            Padding(
-              padding: EdgeInsets.only(bottom: last ? 0 : gap),
-              child: line,
-            ),
+      return RepaintBoundary(
+        child: _framed(
+          gutter,
+          Padding(
+            padding: EdgeInsets.only(bottom: last ? 0 : gap),
+            child: line,
           ),
         ),
       );
     }
 
-    // The foot padding the section always ended with, less the overlap the
-    // last row paints into from under it.
     return SliverPadding(
-      padding: const EdgeInsets.only(bottom: AppScale.s72),
+      padding: const EdgeInsets.only(bottom: AppScale.s96),
       sliver: SliverList.builder(
-        itemCount: rows.length + 1,
-        itemBuilder: (context, index) =>
-            index == 0 ? placed(heading) : rowAt(index - 1),
+        itemCount: rows.length,
+        itemBuilder: (context, index) => rowAt(index),
       ),
     );
   }
