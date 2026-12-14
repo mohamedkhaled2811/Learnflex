@@ -17,20 +17,24 @@ class TutorController:
         self.settings = settings
         self.profiles = profiles
 
-    def ask(self, media_id: str, source_id: int | None, position_ms: int, question: str, selection: str | None):
+    def ask(self, media_id: str, source_id: int | None, position_ms: int, question: str, selection: str | None,
+            context_cues: list[dict] | None = None):
         """SSE events: `{"delta"}` pieces of the answer, then `{"done"}` or `{"error"}`.
-        `position_ms` is cue time: the playback position minus the subtitle offset."""
+        `position_ms` is cue time: the playback position minus the subtitle offset.
+        A non-empty `context_cues` is the transcript, exactly as supplied; empty
+        keeps the legacy reconstruction from the stored cues up to `position_ms`."""
         profile_id, learner = self.profiles.active_learner()
         with self.sessions.begin() as s:
             if MediaRepository(s).get(media_id) is None:
                 raise NotFound("Unknown media id")
         llm = self.settings.make_llm("chat")
+        supplied = list(context_cues or [])
         with self.sessions.begin() as s:
             media = MediaRepository(s).get(media_id)
-            cues = SubtitleRepository(s).cues(source_id, until_ms=position_ms) if source_id is not None else []
+            cues = [] if supplied or source_id is None else SubtitleRepository(s).cues(source_id, until_ms=position_ms)
             chat = ChatRepository(s)
             messages = tutor_messages(learner, media.title or "", cues, position_ms, question, selection,
-                                      chat.recent(profile_id, media_id, HISTORY))
+                                      chat.recent(profile_id, media_id, HISTORY), context_cues=supplied)
             chat.add(profile_id, media_id, position_ms, "user", question_text(question, selection))
 
         async def events():

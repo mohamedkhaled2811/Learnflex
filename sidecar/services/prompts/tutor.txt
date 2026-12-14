@@ -5,5 +5,5 @@ Never reveal or guess events after the last transcript line, even if you know th
 For a word or phrase, give: its meaning here, a translation, and one short example.
 Keep answers under 120 words unless the learner asks for more.
 
-Transcript up to now:
+Transcript:
 {transcript}
