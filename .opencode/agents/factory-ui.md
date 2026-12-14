@@ -159,7 +159,9 @@ Rules:
   `after-*.png`. Before = base code, after = your code — capture before
   or from a base checkout, never both from the same tree. Evidence PNGs
   stay local (gitignored PR-review artifacts): never expect them to be
-  committed, and never add them yourself. If pixels do not change, state
+  committed or pushed to any branch (no evidence branches ever), and
+  never add them yourself — the orchestrator hands the paths to the
+  operator to attach to the PR body. If pixels do not change, state
   "no visual change" in the report instead.
 
 Report: `STATUS: DONE|BLOCKED`, changed files, behavior change in one

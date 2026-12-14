@@ -75,8 +75,9 @@ Run, against the exact tree you were handed:
    differ in the intended way (open them). Missing evidence on a visual
    change is a finding; an explicit "no visual change" note for
    non-visual diffs passes. Evidence PNGs in the git diff (committed to
-   the branch) are always a finding — they are local PR-review artifacts,
-   never project files.
+   the branch) or pushed to any branch (including dedicated evidence
+   branches) are always a finding — they are local PR-review artifacts,
+   never project files, and must never be pushed anywhere.
 
 Also flag over-fitted tests (widget presence/ancestry/geometry/style
 assertions) as findings with severity by how much behavior coverage they

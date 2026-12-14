@@ -59,8 +59,8 @@ Canonical version: `docs/PROTOCOL.md` in the factory repo. Essentials:
   shrink or magic numbers). Overflow at any supported size is a defect.
 - **Visual evidence**: UI-touching phases capture same-method/
   same-fixture before/after screenshots into local `.factory/evidence/
-  <issue>/` (gitignored PR-review artifacts — NEVER committed to project
-  branches). The orchestrator publishes them to an orphan
-  `factory/evidence-<issue>` branch and links them from the PR body
-  (SHA raw embeds only on public repos; blob links on private ones).
-  Non-visual changes say so.
+  <issue>/` (gitignored PR-review artifacts — NEVER pushed to any
+  branch, no evidence branches ever). The orchestrator lists the local
+  capture paths on the PR for the operator to drag-drop attach into the
+  PR body/conversation (`gh` cannot upload binaries). Non-visual changes
+  say so.
