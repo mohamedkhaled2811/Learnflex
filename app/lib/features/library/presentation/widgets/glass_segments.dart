@@ -23,7 +23,7 @@ class GlassSegments extends StatelessWidget {
   final int selected;
   final ValueChanged<int> onChanged;
 
-  /// Shown dimmed after each label.
+  /// Shown after each label.
   final List<int>? counts;
   final String? semanticLabel;
 
@@ -62,10 +62,7 @@ class GlassSegments extends StatelessWidget {
                     Text(labels[i]),
                     if (counts != null) ...[
                       const SizedBox(width: AppScale.s6),
-                      Opacity(
-                        opacity: AppOpacity.dim,
-                        child: Text('${counts![i]}'),
-                      ),
+                      Text('${counts![i]}'),
                     ],
                   ],
                 ),
