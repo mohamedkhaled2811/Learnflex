@@ -610,58 +610,64 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       onPick: pick,
                     ),
                   ),
+                  // The header goes with the controls, kept mounted like
+                  // the feed below so it returns in place.
                   Positioned(
                     top: inset,
                     left: AppSize.layoutInset,
                     right: titleRight,
-                    child: Row(
-                      children: [
-                        GlassPanel(
-                          radius: AppRadii.control,
-                          child: CtlButton(
-                            label: context.l10n.backToLibrary,
-                            onPressed: backToLibrary,
-                            child: const Icon(AppIcons.back),
-                          ),
-                        ),
-                        const SizedBox(width: AppScale.s8),
-                        GlassPanel(
-                          radius: AppRadii.control,
-                          child: CtlButton(
-                            label: context.l10n.vocabulary,
-                            onPressed: openVocabulary,
-                            child: const Icon(
-                              AppIcons.bookmarks,
-                              size: AppSize.controlIconSmall,
+                    child: Visibility(
+                      visible: controls.visible,
+                      maintainState: true,
+                      child: Row(
+                        children: [
+                          GlassPanel(
+                            radius: AppRadii.control,
+                            child: CtlButton(
+                              label: context.l10n.backToLibrary,
+                              onPressed: backToLibrary,
+                              child: const Icon(AppIcons.back),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: AppScale.s14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                session.title.isEmpty
-                                    ? context.l10n.noFileOpen
-                                    : session.title,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTextStyles.semiBold(
-                                  size: AppFontSize.s20,
-                                  color: ColorManager.white,
-                                ),
+                          const SizedBox(width: AppScale.s8),
+                          GlassPanel(
+                            radius: AppRadii.control,
+                            child: CtlButton(
+                              label: context.l10n.vocabulary,
+                              onPressed: openVocabulary,
+                              child: const Icon(
+                                AppIcons.bookmarks,
+                                size: AppSize.controlIconSmall,
                               ),
-                              if (status.isNotEmpty)
-                                Text(
-                                  status,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTextStyles.muted,
-                                ),
-                            ],
+                            ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: AppScale.s14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  session.title.isEmpty
+                                      ? context.l10n.noFileOpen
+                                      : session.title,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTextStyles.semiBold(
+                                    size: AppFontSize.s20,
+                                    color: ColorManager.white,
+                                  ),
+                                ),
+                                if (status.isNotEmpty)
+                                  Text(
+                                    status,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTextStyles.muted,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                   if (session.resumeOffer case final offered?)
@@ -732,48 +738,52 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (panel.selected.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: AppScale.s10,
-                            ),
-                            child: GlassPanel(
-                              radius: AppRadii.control,
-                              padding: const EdgeInsets.fromLTRB(
-                                AppScale.s6,
-                                AppScale.s2,
-                                AppScale.s2,
-                                AppScale.s2,
+                          Visibility(
+                            visible: controls.visible,
+                            maintainState: true,
+                            child: Padding(
+                              padding: const EdgeInsets.only(
+                                bottom: AppScale.s10,
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  TextButton.icon(
-                                    onPressed: askAboutSelection,
-                                    icon: const Icon(
-                                      AppIcons.chat,
-                                      size: AppScale.s18,
+                              child: GlassPanel(
+                                radius: AppRadii.control,
+                                padding: const EdgeInsets.fromLTRB(
+                                  AppScale.s6,
+                                  AppScale.s2,
+                                  AppScale.s2,
+                                  AppScale.s2,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    TextButton.icon(
+                                      onPressed: askAboutSelection,
+                                      icon: const Icon(
+                                        AppIcons.chat,
+                                        size: AppScale.s18,
+                                      ),
+                                      label: Text(context.l10n.askAboutThis),
                                     ),
-                                    label: Text(context.l10n.askAboutThis),
-                                  ),
-                                  TextButton.icon(
-                                    onPressed: translateSelection,
-                                    icon: const Icon(
-                                      AppIcons.translate,
-                                      size: AppScale.s18,
+                                    TextButton.icon(
+                                      onPressed: translateSelection,
+                                      icon: const Icon(
+                                        AppIcons.translate,
+                                        size: AppScale.s18,
+                                      ),
+                                      label: Text(
+                                        context.l10n.translateSelection,
+                                      ),
                                     ),
-                                    label: Text(
-                                      context.l10n.translateSelection,
+                                    CtlButton(
+                                      label: context.l10n.clearSelection,
+                                      onPressed: feed.clearSelection,
+                                      child: const Icon(
+                                        AppIcons.close,
+                                        size: AppScale.s18,
+                                      ),
                                     ),
-                                  ),
-                                  CtlButton(
-                                    label: context.l10n.clearSelection,
-                                    onPressed: feed.clearSelection,
-                                    child: const Icon(
-                                      AppIcons.close,
-                                      size: AppScale.s18,
-                                    ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
                           ),
