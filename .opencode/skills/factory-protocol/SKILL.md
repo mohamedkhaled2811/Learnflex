@@ -60,7 +60,7 @@ Canonical version: `docs/PROTOCOL.md` in the factory repo. Essentials:
 - **Visual evidence**: UI-touching phases capture same-method/
   same-fixture before/after screenshots into local `.factory/evidence/
   <issue>/` (gitignored PR-review artifacts — NEVER pushed to any
-  branch, no evidence branches ever). The orchestrator lists the local
-  capture paths on the PR for the operator to drag-drop attach into the
-  PR body/conversation (`gh` cannot upload binaries). Non-visual changes
-  say so.
+  branch, no evidence branches ever). At PR publication the orchestrator
+  uploads them via `scripts/upload-evidence.ps1` and embeds the returned
+  user-attachments URLs in the PR body — automated, no drag-drop.
+  Non-visual changes say so.

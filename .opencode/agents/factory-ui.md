@@ -160,8 +160,9 @@ Rules:
   or from a base checkout, never both from the same tree. Evidence PNGs
   stay local (gitignored PR-review artifacts): never expect them to be
   committed or pushed to any branch (no evidence branches ever), and
-  never add them yourself — the orchestrator hands the paths to the
-  operator to attach to the PR body. If pixels do not change, state
+  never add them yourself — at PR publication the orchestrator uploads
+  them via `scripts/upload-evidence.ps1` and embeds the URLs in the PR
+  body. If pixels do not change, state
   "no visual change" in the report instead.
 
 Report: `STATUS: DONE|BLOCKED`, changed files, behavior change in one
