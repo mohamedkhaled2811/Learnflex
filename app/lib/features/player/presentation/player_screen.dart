@@ -562,10 +562,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final status = subtitleStatusLine(context.l10n, sub.status);
     const inset = AppSize.inset;
     // Where the content the panel would cover stops: the panel's width and the
-    // clearance that keeps it clear.
-    final besidePanel = panel.panelOpen
+    // clearance that keeps it clear. The feed follows the controls, so while
+    // they are auto-hidden it leaves that width to the video, toggle and all.
+    final feedShown = panel.panelOpen && controls.visible;
+    final besidePanel = feedShown
         ? AppSize.panelWidth + inset + AppSize.controlButton
         : AppSize.layoutInset;
+    final titleRight = feedShown
+        ? besidePanel
+        : controls.visible
+        ? inset + AppSize.controlButton + AppScale.s14
+        : inset;
     final feedActions = FeedActions(
       nativeRtl: Languages.isRtl(learner.nativeLang),
       onReplay: replayCue,
@@ -606,9 +613,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   Positioned(
                     top: inset,
                     left: AppSize.layoutInset,
-                    right: panel.panelOpen
-                        ? besidePanel
-                        : inset + AppSize.controlButton + AppScale.s14,
+                    right: titleRight,
                     child: Row(
                       children: [
                         GlassPanel(
@@ -786,6 +791,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   // The panel sits in the column above the bar, so the bar can
                   // run the whole width and never pass under the panel. The
                   // panel's own bar keeps its toggle in one place, open or shut.
+                  // While the controls are auto-hidden the panel goes with them,
+                  // kept mounted underneath so its draft and scroll place stay
+                  // where they were when it returns.
                   Positioned(
                     left: AppSize.layoutInset,
                     right: AppSize.layoutInset,
@@ -798,18 +806,19 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         Expanded(
                           child: Align(
                             alignment: Alignment.topRight,
-                            child: panel.panelOpen
-                                ? SizedBox(
-                                    width: AppSize.panelWidth,
-                                    child: FeedPanel(
-                                      actions: feedActions,
-                                      onAsk: askQuestion,
-                                    ),
-                                  )
-                                : FeedPanel(
-                                    actions: feedActions,
-                                    onAsk: askQuestion,
-                                  ),
+                            child: Visibility(
+                              visible: controls.visible,
+                              maintainState: true,
+                              child: SizedBox(
+                                width: panel.panelOpen
+                                    ? AppSize.panelWidth
+                                    : null,
+                                child: FeedPanel(
+                                  actions: feedActions,
+                                  onAsk: askQuestion,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                         const SizedBox(height: AppSize.panelBarGap),
