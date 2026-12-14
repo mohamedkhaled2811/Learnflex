@@ -36,15 +36,44 @@ class HoverPreviewController {
   /// file again seeks inside it instead of re-opening it.
   String? _loadedPath;
 
-  /// Whether frames are ready for the currently loaded path, driven by
-  /// the engine's own frames signal. Seek-only switches emit no new
-  /// params event (the stream is broadcast with no replay), so this
-  /// carried-over state is what lets a same-file switchback or snippet
-  /// become visible immediately; a new-path open resets it until the
-  /// engine reports frames for that path.
+  /// Whether the current switch has presented, for listeners at the
+  /// frame. Set only when both halves of a presentation landed for the
+  /// same generation: the engine's frames signal, and a playback
+  /// position after that switch's open or seek completed. Reset at the
+  /// start of every switch, so a generation can never inherit another
+  /// switch's presentation — the reset is what keeps the previous
+  /// file's frames off the next card.
   final ValueNotifier<bool> framesReadyForLoaded = ValueNotifier(false);
 
   StreamSubscription<bool>? _framesSub;
+
+  /// Switches taken so far; every open or seek takes the next number.
+  int _generation = 0;
+
+  /// The generation the engine's frames signal last landed for.
+  int _readyGeneration = 0;
+
+  /// The path of the live generation, and the path whose frames
+  /// signal last landed: a same-path seek carries the frames half
+  /// over (the file demonstrably presents), while a new path clears
+  /// it until its own signal lands.
+  String? _generationPath;
+  String? _framesReadyPath;
+
+  /// The generation a presented position last landed for.
+  int _positionedGeneration = 0;
+
+  /// The generation whose open or seek has completed.
+  int _openGeneration = 0;
+
+  /// Tokens whose hover ended, held until their queued switch runs or
+  /// finishes: a retired token's switch never opens the engine.
+  final _retiredTokens = <Object>{};
+
+  /// Serializes switches: a successor's open or seek is issued only
+  /// after the previous switch settles, so no completion can land
+  /// after its successor's.
+  Future<void> _queue = Future<void>.value();
 
   void _setCurrent(Object? token) {
     _currentToken = token;
@@ -55,6 +84,37 @@ class HoverPreviewController {
 
   /// Whether no hover currently owns the engine.
   bool get isIdle => _currentToken == null;
+
+  /// Whether [token]'s own switch has presented: frames arrived for
+  /// its generation and a position presented after its open or seek
+  /// completed.
+  bool isReadyFor(Object token) =>
+      _generation != 0 &&
+      identical(_currentToken, token) &&
+      _framesLanded &&
+      _positionedGeneration == _generation;
+
+  /// Whether the frames half of the live generation's presentation
+  /// has landed, by its own signal or carried over a same-path seek.
+  bool get _framesLanded =>
+      _readyGeneration == _generation ||
+      (_generationPath != null && _framesReadyPath == _generationPath);
+
+  /// Records a presented position for [token]'s switch; positions from
+  /// before that switch's open or seek completed do not count.
+  void notePosition(Object token) {
+    if (_disposed || !identical(_currentToken, token)) return;
+    if (_openGeneration != _generation) return;
+    _positionedGeneration = _generation;
+    _syncReady();
+  }
+
+  void _syncReady() {
+    framesReadyForLoaded.value =
+        _generation != 0 &&
+        _framesLanded &&
+        _positionedGeneration == _generation;
+  }
 
   /// The shared engine, built on first use; null once disposed or when
   /// building it fails (the next hover retries the build).
@@ -67,7 +127,17 @@ class HoverPreviewController {
       _engine = created;
       if (created is FramesReadyPlayback) {
         _framesSub = created.framesReady.listen((ready) {
-          if (!_disposed) framesReadyForLoaded.value = ready;
+          if (_disposed) return;
+          // Tag the signal with the generation live at emission: a
+          // successor switch starts a new generation, so a late signal
+          // from the file it replaced can never ready its card.
+          if (ready) {
+            _readyGeneration = _generation;
+            _framesReadyPath = _generationPath;
+          } else if (_readyGeneration == _generation) {
+            _readyGeneration = 0;
+          }
+          _syncReady();
         }, onError: (Object _) {});
       }
       return created;
@@ -78,7 +148,29 @@ class HoverPreviewController {
 
   /// Opens [path] for [token] — or, when the hover engine already has
   /// that file loaded, seeks inside it instead of re-opening it.
+  /// Switches run one at a time in call order; the returned future
+  /// completes when this token's switch settles.
   Future<void> openFor(
+    Object token,
+    String path, {
+    required Duration startAt,
+    Duration? endAt,
+    required bool playing,
+  }) {
+    final run = _queue.then(
+      (_) => _openFor(
+        token,
+        path,
+        startAt: startAt,
+        endAt: endAt,
+        playing: playing,
+      ),
+    );
+    _queue = run.then((_) {}, onError: (Object _) {});
+    return run;
+  }
+
+  Future<void> _openFor(
     Object token,
     String path, {
     required Duration startAt,
@@ -86,44 +178,78 @@ class HoverPreviewController {
     required bool playing,
   }) async {
     final engine = _engine;
-    if (engine == null || _disposed) return;
+    if (engine == null || _disposed) {
+      _retiredTokens.remove(token);
+      return;
+    }
+    // The hover ended while this switch queued behind another: the
+    // engine is never opened for a token nobody holds any more.
+    if (_retiredTokens.remove(token)) return;
+    final generation = ++_generation;
     _setCurrent(token);
-    if (_loadedPath == path) {
-      // Already presenting this file: seek inside it. Frame readiness
-      // carries over — no new params event will fire for a seek.
-      await engine.seek(startAt);
-      if (_disposed || !isCurrent(token)) return;
-      await engine.setPlaying(playing);
-    } else {
-      framesReadyForLoaded.value = false;
-      try {
-        // Await video-output creation before the first load: opening
-        // before the native controller subscribes loses the first
-        // video-params event and the texture never sizes (cold start).
-        if (engine is FramesReadyPlayback) await engine.prepare();
-        await engine.open(
-          path,
-          startAt: startAt,
-          endAt: endAt,
-          playing: playing,
-        );
-      } catch (_) {
-        _loadedPath = null;
-        framesReadyForLoaded.value = false;
-        rethrow;
+    // Every switch starts unpresented, by construction: neither a
+    // previous file's frames signal nor its still-presenting position
+    // counts toward this generation. A same-path seek is the one
+    // carrier of the frames half, and even it must re-earn the
+    // position half at the new place.
+    _generationPath = path;
+    if (_loadedPath != path) _framesReadyPath = null;
+    _readyGeneration = 0;
+    _positionedGeneration = 0;
+    _openGeneration = 0;
+    _syncReady();
+    try {
+      if (_loadedPath == path) {
+        // Already presenting this file: seek inside it. The texture
+        // keeps showing the pre-seek position until the seek presents,
+        // so this generation earns readiness from the first position
+        // after the seek completes (see [notePosition]).
+        await engine.seek(startAt);
+        if (_disposed || !isCurrent(token)) return;
+        await engine.setPlaying(playing);
+        if (generation == _generation) _openGeneration = generation;
+      } else {
+        try {
+          // Await video-output creation before the first load: opening
+          // before the native controller subscribes loses the first
+          // video-params event and the texture never sizes (cold start).
+          if (engine is FramesReadyPlayback) await engine.prepare();
+          await engine.open(
+            path,
+            startAt: startAt,
+            endAt: endAt,
+            playing: playing,
+          );
+        } catch (_) {
+          if (!_disposed && generation == _generation) {
+            _loadedPath = null;
+            _readyGeneration = 0;
+            _syncReady();
+          }
+          rethrow;
+        }
+        if (_disposed) return;
+        // Only a successful open current at completion may claim the
+        // path as loaded: a failed or superseded one must retry as an
+        // open next time, never as a seek. A stale completion must not
+        // leave the engine playing unseen.
+        if (generation == _generation) {
+          _loadedPath = path;
+          _openGeneration = generation;
+        }
+        if (!isCurrent(token)) pauseIfIdle();
       }
-      // Only a successful open may claim the path as loaded: a failed
-      // one must retry as an open next time, never as a seek. A stale
-      // completion must not leave the engine playing unseen.
-      _loadedPath = path;
-      if (_disposed) return;
-      if (!isCurrent(token)) pauseIfIdle();
+    } finally {
+      _retiredTokens.remove(token);
     }
   }
 
   /// Ends [token]'s hover: pauses the engine if it still owns it. The
   /// hero runs on its own engine and is never touched by hover state.
   void stopFor(Object token) {
+    // Retire the token even when its switch has not run yet, so a
+    // queued switch for a hover that already ended never opens.
+    _retiredTokens.add(token);
     if (!identical(_currentToken, token)) return;
     _setCurrent(null);
     final engine = _engine;
@@ -143,7 +269,12 @@ class HoverPreviewController {
     if (_disposed) return;
     _disposed = true;
     _setCurrent(null);
-    framesReadyForLoaded.value = false;
+    _generation++;
+    _readyGeneration = 0;
+    _positionedGeneration = 0;
+    _openGeneration = 0;
+    _retiredTokens.clear();
+    _syncReady();
     final sub = _framesSub;
     _framesSub = null;
     if (sub != null) unawaited(sub.cancel());
@@ -296,9 +427,9 @@ class _HoverPreviewFrameState extends State<HoverPreviewFrame> {
       ..add(engine.errors.listen((Object e) => _onError(engine, token, e)));
     if (engine is FramesReadyPlayback) {
       // Engines that can report frame arrival gate the fade-in on the
-      // controller's carried-over readiness state (see [_onPosition] for
-      // the position-only fallback). Listening to the notifier also
-      // catches readiness that arrived before this hover began.
+      // controller's per-switch readiness (see [_onPosition] for the
+      // position-only fallback). Listening to the notifier also catches
+      // a presentation completed before this hover's post-open check.
       _framesListener = _onFramesChanged;
       controller.framesReadyForLoaded.addListener(_framesListener!);
     }
@@ -334,10 +465,10 @@ class _HoverPreviewFrameState extends State<HoverPreviewFrame> {
     if (_isCurrent(engine, token)) {
       if (mounted) {
         setState(() {
-          // Seek-only switches carry frame readiness over in the
-          // controller (no new params event fires): reflect it now.
+          // Reflect any presentation this switch already earned while
+          // its open or seek was in flight.
           if (engine is FramesReadyPlayback) {
-            _ready = controller.framesReadyForLoaded.value;
+            _ready = controller.isReadyFor(token);
           }
         });
       }
@@ -346,10 +477,13 @@ class _HoverPreviewFrameState extends State<HoverPreviewFrame> {
     }
   }
 
-  /// Frames have actually arrived (controller state): the one signal
-  /// that may fade the snippet in. Position events alone never do for
-  /// capable engines — they run ahead of a black picture on files mpv
-  /// cannot present. Whenever frames come, however late, fade in.
+  /// This switch has presented (controller state): the one signal
+  /// that may fade the snippet in. The frames signal alone never does
+  /// for capable engines — it fires at track load, while the shared
+  /// texture can still hold the previous file's last frame; the
+  /// position half of the readiness proves this switch's own frames
+  /// are presenting. Whenever presentation completes, however late,
+  /// fade in.
   void _onFramesChanged() {
     final controller = widget.controller;
     final playback = _playback;
@@ -360,7 +494,7 @@ class _HoverPreviewFrameState extends State<HoverPreviewFrame> {
         playback == null ||
         token == null ||
         controller == null ||
-        !controller.framesReadyForLoaded.value ||
+        !controller.isReadyFor(token) ||
         !_isCurrent(playback, token)) {
       return;
     }
@@ -369,7 +503,15 @@ class _HoverPreviewFrameState extends State<HoverPreviewFrame> {
 
   void _onPosition(HeroPreviewPlayback source, Object token, Duration at) {
     if (!mounted || _failed || !_isCurrent(source, token)) return;
-    if (source is! FramesReadyPlayback && !_ready) {
+    if (source is FramesReadyPlayback) {
+      // A presented position is this switch's half of its readiness:
+      // record it, and fade in if the frames half already landed.
+      widget.controller?.notePosition(token);
+      final controller = widget.controller;
+      if (!_ready && controller != null && controller.isReadyFor(token)) {
+        setState(() => _ready = true);
+      }
+    } else if (!_ready) {
       // No frame signal on this engine: first position is the best
       // available evidence playback is under way.
       setState(() => _ready = true);
