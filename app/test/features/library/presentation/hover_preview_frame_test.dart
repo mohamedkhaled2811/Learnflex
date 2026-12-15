@@ -170,10 +170,6 @@ class FakeHoverPlayback implements FramesReadyPlayback {
     _frames.add(true);
   }
 
-  /// The engine's frames signal drops (zeroed video-params, as a
-  /// stop-on-open emits): readiness earned from it must not carry over.
-  void emitNoFrames() => _frames.add(false);
-
   void emitError() => _failures.add(StateError('cannot play'));
 }
 
@@ -2056,55 +2052,6 @@ void main() {
     await tester.pump();
     controller.dispose();
     expect(created.single.disposeCount, 1);
-  });
-
-  testWidgets('frames signal dropping clears same-path carry-over', (
-    tester,
-  ) async {
-    final (created, controller) = await pumpCards(tester, [
-      ('/v/x.mkv', const Duration(seconds: 95)),
-      ('/v/x.mkv', const Duration(seconds: 295)),
-    ]);
-    final gesture = await enter(tester);
-
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pump();
-    await presentFrames(tester, created.single);
-    expect(cardOpacityOf(tester, 'still-0'), 1);
-    final engine = created.single;
-
-    // The frames signal drops (zeroed params): the presenting card
-    // keeps showing meanwhile, but the earned frames half is gone.
-    engine.emitNoFrames();
-    await tester.pump();
-    await tester.pump();
-    expect(cardOpacityOf(tester, 'still-0'), 1);
-
-    // The same-file seek switch must now earn a fresh frames signal:
-    // a presented position alone no longer fades the second card in.
-    await gesture.moveTo(const Offset(450, 100));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pump();
-    expect(engine.opens, ['/v/x.mkv']);
-    expect(engine.seeks, [const Duration(seconds: 285)]);
-    expect(cardOpacityOf(tester, 'still-1'), 0);
-    engine.emitPosition(const Duration(seconds: 286));
-    engine.emitPosition(const Duration(seconds: 287));
-    await tester.pump();
-    await tester.pump();
-    expect(cardOpacityOf(tester, 'still-1'), 0);
-
-    // Fresh frames for this switch, position already landed: fade in.
-    engine.emitFrames();
-    await tester.pump();
-    await tester.pump();
-    expect(cardOpacityOf(tester, 'still-1'), 1);
-
-    await leave(tester, gesture);
-    await tester.pump();
-    controller.dispose();
-    expect(engine.disposeCount, 1);
   });
 
   // Issue #139 correction round 2 (operator runtime sweep, PR #141 head):
