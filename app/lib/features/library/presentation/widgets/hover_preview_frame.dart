@@ -173,10 +173,6 @@ class HoverPreviewController {
             _framesReadyPath = _generationPath;
           } else if (_readyGeneration == _generation) {
             _readyGeneration = 0;
-            // The carried frames half goes too, when it is this
-            // generation's path: a later same-path seek must earn a
-            // fresh frames signal, not inherit from a dead signal.
-            if (_framesReadyPath == _generationPath) _framesReadyPath = null;
           }
           _syncReady();
         }, onError: (Object _) {});
