@@ -127,3 +127,7 @@ Hover video A: snippet plays correctly. Hover video B: card briefly shows a bit 
   `.factory/issues/139/ux-triage-round3.md`.
 - Full narrative: `.factory/issues/139/summary.md` round-3 section.
   Requests 004/005 untouched; orchestrator.md worktree change untouched.
+- Merge-timing correction: PR #141 merged by operator 10:11:09Z from
+  `edc2e9b` (merge `871f099`), before round-3 push. Cleanup commits are
+  branch-only; follow-up PR #143 carries them to main. #141 labels removed
+  (they described cleanup head). Issue #139 stays open until #143 merges.

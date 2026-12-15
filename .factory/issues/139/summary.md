@@ -91,3 +91,14 @@ REQUIRED and kept untouched.
   corner; harmless, noted for future minimality.
 - Issue #139 stays OPEN; PR #141 merge stays human. PR:
   https://github.com/mohamedkhaled2811/Learnflex/pull/141
+
+## Merge-timing correction (2026-12-15, post-round-3)
+- Operator merged PR #141 at 10:11:09Z (merge commit `871f099`) from
+  pre-cleanup head `edc2e9b` — cleanup commits `f0c28c6`/`c426ec8`/`67a55e1`
+  were pushed afterwards (branch CI run `49516268380` on `67a55e1`: success)
+  and are NOT in `main`. Verified-as-much (`git branch -r --contains`).
+- Cleanup carried in follow-up PR #143 from the same branch
+  (diff vs main = exactly the 3 cleanup commits). PR #141 labels corrected
+  (reviewed/merge-recommended removed; they described the cleanup head).
+  Issue #139 remains OPEN until #143 merges. Operator re-sweep advised on
+  #143 head before merging it (same code as verified round-3 head).
