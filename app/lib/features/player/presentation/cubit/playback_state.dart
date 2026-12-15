@@ -67,9 +67,10 @@ class PlaybackState extends Equatable {
   /// The sidecar is being asked about the open file.
   final bool registering;
 
-  /// The saved spot being offered, while the offer is unanswered. Starting to
-  /// watch or seeking puts it behind the learner; until then that spot is
-  /// left untouched in the sidecar.
+  /// The saved spot being offered, while the offer is unanswered. Answering
+  /// it, starting to watch, or playback starting takes it as a resume to that
+  /// spot; seeking puts a landed spot in its place; until one of those, that
+  /// spot is left untouched in the sidecar.
   final Duration? resumeOffer;
 
   /// ffprobe's view of the file, asked for once the engine refused it.

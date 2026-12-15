@@ -62,12 +62,20 @@ class PlaybackCubit extends AppCubit<PlaybackState> {
   /// the file was opened with.
   bool _watchingStarted = false;
 
+  /// Which [open] the current file is, counting up each time a file is
+  /// opened. Watching started is recorded against the open it belongs to, so
+  /// an open still in flight neither loses a start made for its file nor
+  /// carries the previous file's start into its own.
+  int _generation = 0;
+  int _watchingStartedGeneration = -1;
+
   /// Opens [request]'s file: the engine first, so the pre-watch screen has a
   /// frame behind it, then the sidecar, which playback never waits for.
   Future<void> open(PlayerRequest request) async {
     // The file being left is saved under the id it was opened with, before the
     // new one takes its place.
     unawaited(_save(state));
+    final generation = ++_generation;
     final path = request.path;
     emit(PlaybackState(path: path, prewatch: request.prewatch));
     // The engine's state is listened to afresh for this file. A snapshot
@@ -83,17 +91,26 @@ class PlaybackCubit extends AppCubit<PlaybackState> {
     unawaited(_player.setLoop(LoopRange.none));
     await _player.open(path, play: false);
     _lastPosition = null;
-    _watchingStarted = false;
-    _wasPlaying = false;
+    // A start made for this file while its engine was opening stands; any
+    // other start belonged to the file being left, or to no file yet.
+    if (generation == _generation && _watchingStartedGeneration != generation) {
+      _watchingStarted = false;
+      _wasPlaying = false;
+    }
     await _register(request);
   }
 
   /// The learner pressed Start watching, or Skip quiz: the pre-watch screen is
-  /// over and the film starts. Starting to watch from here answers any offer
-  /// to resume by leaving it: the film runs from where it is, and saves follow
-  /// it from there.
+  /// over and the film starts. An offer to resume still standing is taken the
+  /// way pressing Resume takes it — the film goes on from the offered spot —
+  /// so the prominent way into the film never loses the spot. With no offer
+  /// standing, the film runs from where it is.
   Future<void> startWatching() async {
-    _noteWatchingStarted();
+    if (state.resumeOffer != null) {
+      await answerResume(true);
+    } else {
+      _noteWatchingStarted();
+    }
     emit(state.copyWith(prewatch: false));
     await _player.play();
   }
@@ -121,10 +138,12 @@ class PlaybackCubit extends AppCubit<PlaybackState> {
     emit(state.copyWith(resumeOffer: null));
   }
 
-  /// Watching has started for the open file: an offer still standing is left
-  /// behind, and ordinary saves may follow playback from here.
+  /// Watching has started for the open file: ordinary saves may follow
+  /// playback from here. An offer still standing is left behind by a seek,
+  /// which saves the spot it lands on in place of the offered one.
   void _noteWatchingStarted() {
     _watchingStarted = true;
+    _watchingStartedGeneration = _generation;
     if (state.resumeOffer != null) {
       emit(state.copyWith(resumeOffer: null));
     }
@@ -244,6 +263,12 @@ class PlaybackCubit extends AppCubit<PlaybackState> {
         final start = request.resume;
         if (session.resumable && start == true) {
           await seekWhenLoaded(session.savedPosition);
+        } else if (session.resumable && start == null && _watchingStarted) {
+          // Watching already started for this file while the sidecar was
+          // answering: the offered spot is gone to, not offered again over
+          // the film already running.
+          await seekWhenLoaded(session.savedPosition);
+          await _saveSpot(session.savedPosition, SaveReason.resumed);
         } else if (session.resumable && start == null) {
           emit(state.copyWith(resumeOffer: session.savedPosition));
         } else if (start == false) {
@@ -260,7 +285,13 @@ class PlaybackCubit extends AppCubit<PlaybackState> {
     // the screen, or the film ending, both pass through here.
     final was = _wasPlaying;
     _wasPlaying = snapshot.playing;
-    if (snapshot.playing) _noteWatchingStarted();
+    if (snapshot.playing && state.resumeOffer != null) {
+      // Playback starting is not an answer to the offer: the film goes on
+      // from the offered spot instead of leaving it behind.
+      unawaited(answerResume(true));
+    } else if (snapshot.playing) {
+      _noteWatchingStarted();
+    }
     if (was && !snapshot.playing) unawaited(saveNow());
   }
 

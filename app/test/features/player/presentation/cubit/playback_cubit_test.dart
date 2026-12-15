@@ -24,6 +24,18 @@ class FakeMedia extends Mock implements MediaRepository {}
 
 class FakePreferences extends Mock implements PlayerPreferencesRepository {}
 
+/// A player whose open waits on [gate], so a test can start watching while
+/// the engine is still opening the file.
+class GatedVideoPlayer extends FakeVideoPlayer {
+  Completer<void>? gate;
+
+  @override
+  Future<void> open(String path, {bool play = false}) async {
+    opened.add(path);
+    await gate?.future;
+  }
+}
+
 const halfway = Duration(minutes: 20);
 const hour = Duration(hours: 1);
 
@@ -240,6 +252,8 @@ void main() {
       await cubit.answerResume(false);
 
       expect(cubit.state.resumeOffer, isNull);
+      expect(player.seeks, isEmpty);
+      expect(player.plays, 0);
       verify(
         () =>
             media.savePosition('m1', position: Duration.zero, finished: false),
@@ -340,7 +354,258 @@ void main() {
       ).called(1);
     });
 
-    test('starting to watch puts an unanswered offer behind it', () async {
+    test(
+      'starting to watch with an offer standing goes on from the offered spot',
+      () async {
+        when(() => media.open(any())).thenAnswer(
+          (_) async =>
+              const Right(MediaSession(mediaId: 'm1', savedPosition: halfway)),
+        );
+        build();
+        await cubit.open(requestFor('/films/one.mkv'));
+        player.snapshot = const PlaybackSnapshot(duration: hour);
+
+        await cubit.startWatching();
+
+        expect(cubit.state.resumeOffer, isNull);
+        expect(cubit.state.prewatch, isFalse);
+        expect(player.seeks, [halfway]);
+        expect(player.plays, 1);
+        verify(
+          () => media.savePosition('m1', position: halfway, finished: false),
+        ).called(1);
+      },
+    );
+
+    // Skip quiz and Start watching share the one onStart entry point into
+    // PlaybackCubit.startWatching, so this pins the Skip quiz path too.
+    test(
+      'skipping the quiz with an offer standing goes on from the offered spot',
+      () async {
+        when(() => media.open(any())).thenAnswer(
+          (_) async =>
+              const Right(MediaSession(mediaId: 'm1', savedPosition: halfway)),
+        );
+        build();
+        await cubit.open(requestFor('/films/one.mkv'));
+        player.snapshot = const PlaybackSnapshot(duration: hour);
+
+        await cubit.startWatching();
+
+        expect(cubit.state.resumeOffer, isNull);
+        expect(player.seeks, [halfway]);
+        expect(player.plays, 1);
+        verify(
+          () => media.savePosition('m1', position: halfway, finished: false),
+        ).called(1);
+      },
+    );
+
+    test(
+      'starting to watch past an offer then leaving at once keeps the spot',
+      () async {
+        when(() => media.open(any())).thenAnswer(
+          (_) async =>
+              const Right(MediaSession(mediaId: 'm1', savedPosition: halfway)),
+        );
+        build();
+        await cubit.open(requestFor('/films/one.mkv'));
+        player.snapshot = const PlaybackSnapshot(duration: hour);
+
+        await cubit.startWatching();
+        await cubit.pauseAndSave();
+
+        verify(
+          () => media.savePosition('m1', position: halfway, finished: false),
+        ).called(2);
+        verifyNever(
+          () => media.savePosition(
+            any(),
+            position: Duration.zero,
+            finished: any(named: 'finished'),
+          ),
+        );
+      },
+    );
+
+    test(
+      'dismissing the offer then starting to watch plays from the start',
+      () async {
+        when(() => media.open(any())).thenAnswer(
+          (_) async =>
+              const Right(MediaSession(mediaId: 'm1', savedPosition: halfway)),
+        );
+        build();
+        await cubit.open(requestFor('/films/one.mkv'));
+        player.snapshot = const PlaybackSnapshot(duration: hour);
+
+        cubit.dismissResumeOffer();
+        await cubit.startWatching();
+
+        expect(cubit.state.resumeOffer, isNull);
+        expect(player.seeks, isEmpty);
+        expect(player.plays, 1);
+
+        player.at = const Duration(minutes: 32);
+        await cubit.pauseAndSave();
+
+        verify(
+          () => media.savePosition(
+            'm1',
+            position: const Duration(minutes: 32),
+            finished: false,
+          ),
+        ).called(1);
+        verifyNever(
+          () => media.savePosition(
+            any(),
+            position: halfway,
+            finished: any(named: 'finished'),
+          ),
+        );
+      },
+    );
+
+    test(
+      'starting to watch with no offer standing plays and saves nothing yet',
+      () async {
+        build();
+        await cubit.open(requestFor('/films/one.mkv'));
+        player.snapshot = const PlaybackSnapshot(duration: hour);
+
+        await cubit.startWatching();
+
+        expect(player.seeks, isEmpty);
+        expect(player.plays, 1);
+        verifyNever(
+          () => media.savePosition(
+            any(),
+            position: any(named: 'position'),
+            finished: any(named: 'finished'),
+          ),
+        );
+      },
+    );
+
+    test(
+      'Resume then Start watching plays from the offered spot, seeking once',
+      () async {
+        when(() => media.open(any())).thenAnswer(
+          (_) async =>
+              const Right(MediaSession(mediaId: 'm1', savedPosition: halfway)),
+        );
+        build();
+        await cubit.open(requestFor('/films/one.mkv'));
+        player.snapshot = const PlaybackSnapshot(duration: hour);
+
+        await cubit.answerResume(true);
+        await cubit.startWatching();
+
+        expect(player.seeks, [halfway]);
+        expect(player.plays, 1);
+        verify(
+          () => media.savePosition('m1', position: halfway, finished: false),
+        ).called(1);
+      },
+    );
+
+    test(
+      'playback starting while an offer stands goes on from the offered spot',
+      () async {
+        when(() => media.open(any())).thenAnswer(
+          (_) async =>
+              const Right(MediaSession(mediaId: 'm1', savedPosition: halfway)),
+        );
+        build();
+        await cubit.open(requestFor('/films/one.mkv'));
+
+        player.report(playing: true, duration: hour);
+        await pumpEventQueue();
+        await pumpEventQueue();
+
+        expect(cubit.state.resumeOffer, isNull);
+        expect(player.seeks, [halfway]);
+        verify(
+          () => media.savePosition('m1', position: halfway, finished: false),
+        ).called(1);
+      },
+    );
+
+    test('starting to watch while registering goes on from the offered spot '
+        'when the sidecar answers', () async {
+      final registering = Completer<Result<MediaSession>>();
+      when(() => media.open(any())).thenAnswer((_) => registering.future);
+      build();
+      player.snapshot = const PlaybackSnapshot(duration: hour);
+      final opened = cubit.open(requestFor('/films/one.mkv'));
+      await pumpEventQueue();
+
+      await cubit.startWatching();
+
+      registering.complete(
+        const Right(MediaSession(mediaId: 'm1', savedPosition: halfway)),
+      );
+      await opened;
+
+      expect(cubit.state.resumeOffer, isNull);
+      expect(cubit.state.prewatch, isFalse);
+      expect(player.seeks, [halfway]);
+      expect(player.plays, 1);
+      verify(() => media.savePosition('m1', position: halfway, finished: false))
+          .called(1);
+
+      player.at = const Duration(minutes: 32);
+      await cubit.pauseAndSave();
+
+      verify(
+        () => media.savePosition(
+          'm1',
+          position: const Duration(minutes: 32),
+          finished: false,
+        ),
+      ).called(1);
+    });
+
+    test(
+      'starting to watch while the engine opens keeps watching started',
+      () async {
+        final gated = GatedVideoPlayer()
+          ..snapshot = const PlaybackSnapshot(duration: hour);
+        player = gated;
+        final gate = Completer<void>();
+        gated.gate = gate;
+        when(() => media.open(any())).thenAnswer(
+          (_) async =>
+              const Right(MediaSession(mediaId: 'm1', savedPosition: halfway)),
+        );
+        build();
+        final opened = cubit.open(requestFor('/films/one.mkv'));
+        await pumpEventQueue();
+
+        await cubit.startWatching();
+        gate.complete();
+        await opened;
+
+        expect(cubit.state.resumeOffer, isNull);
+        expect(cubit.state.prewatch, isFalse);
+        expect(player.seeks, [halfway]);
+        expect(player.plays, 1);
+
+        player.at = const Duration(minutes: 32);
+        await cubit.pauseAndSave();
+
+        verify(
+          () => media.savePosition(
+            'm1',
+            position: const Duration(minutes: 32),
+            finished: false,
+          ),
+        ).called(1);
+      },
+    );
+
+    test('starting to watch before the length is read goes on from the offered '
+        'spot once it is', () async {
       when(() => media.open(any())).thenAnswer(
         (_) async =>
             const Right(MediaSession(mediaId: 'm1', savedPosition: halfway)),
@@ -348,10 +613,53 @@ void main() {
       build();
       await cubit.open(requestFor('/films/one.mkv'));
 
-      await cubit.startWatching();
+      final started = cubit.startWatching();
+      await pumpEventQueue();
+
+      expect(player.plays, 0);
+      expect(player.seeks, isEmpty);
+
+      player.report(duration: hour);
+      await started;
 
       expect(cubit.state.resumeOffer, isNull);
+      expect(player.seeks, [halfway]);
+      expect(player.plays, 1);
+      verify(() => media.savePosition('m1', position: halfway, finished: false))
+          .called(1);
     });
+
+    test(
+      'seeking while an offer stands saves the landed spot in its place',
+      () async {
+        when(() => media.open(any())).thenAnswer(
+          (_) async =>
+              const Right(MediaSession(mediaId: 'm1', savedPosition: halfway)),
+        );
+        build();
+        await cubit.open(requestFor('/films/one.mkv'));
+        player.snapshot = const PlaybackSnapshot(duration: hour);
+        player.at = const Duration(minutes: 10);
+
+        await cubit.seekBy(const Duration(seconds: 5));
+
+        expect(cubit.state.resumeOffer, isNull);
+        verify(
+          () => media.savePosition(
+            'm1',
+            position: const Duration(minutes: 10, seconds: 5),
+            finished: false,
+          ),
+        ).called(1);
+        verifyNever(
+          () => media.savePosition(
+            any(),
+            position: halfway,
+            finished: any(named: 'finished'),
+          ),
+        );
+      },
+    );
 
     test('seeking to a spot saves it', () async {
       build();
