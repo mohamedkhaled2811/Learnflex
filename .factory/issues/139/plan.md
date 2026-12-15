@@ -71,3 +71,59 @@ Hover video A: snippet plays correctly. Hover video B: card briefly shows a bit 
   option; texture-clear rejected). Until then the UI advance gate (`2b3d7e6`) is the
   sole protection; native by-construction guarantee = pending follow-up, disclosed
   on PR. Data step 3 remains sequenced after the signal lands.
+
+## Cleanup round 3 — minimality strip (operator approved 2026-12-15: "clean them up")
+- Contract frozen: no interface/state/schema change. Bug fix itself confirmed
+  by operator runtime sweep on head `edc2e9b`; this round removes only
+  audit-flagged redundant mechanisms, keeps everything else.
+- Audit verdicts (factory-verify, read-only, prior round): correctness PASS
+  (analyze clean, 743/743 tests); minimality FAIL on 2 items:
+  1. `a8b5e46` data `await _player.stop()` before open in
+     `MediaKitHeroPreviewPlayback.open()` — redundant: media_kit
+     `Player.open()` already stops internally. Strongest removal candidate.
+  2. `856c470` frames-false carry-clear in hover controller
+     (`hover_preview_frame.dart` framesReady listener, clearing
+     `_framesReadyPath` when `_readyGeneration == _generation`) +
+     its synthetic-fake-only test (`frames signal dropping clears
+     same-path carry-over`, `emitNoFrames`) — unreachable in production
+     paths per audit trace.
+- Required, do NOT touch: `c1c7c5a` generation gate + switch queue +
+  retired tokens (advance gate alone regresses rapid A→B→C),
+  `856c470` bounded retired tokens, `2b3d7e6` advance gate.
+- Phases (sequential, same worktree `D:\Projects\Learnflex-wt-139`,
+  branch `factory/issue-139-snippet-switch`):
+  1. data — item 1. Owned:
+     `app/lib/features/library/data/media_kit_hero_preview.dart`
+     (+ its data tests if any assert the stop call). Reuse: existing
+     `open()` body minus the stop; no new symbols.
+  2. ui — item 2. Owned:
+     `app/lib/features/library/presentation/widgets/hover_preview_frame.dart`,
+     `app/test/features/library/presentation/hover_preview_frame_test.dart`.
+     Remove carry-clear + the synthetic-only test (and `emitNoFrames`
+     helper if then unused). Keep all other gates/tests. No new symbols.
+  3. factory-verify (read-only) — full verify commands + confirm the two
+     removals are the only changes vs `edc2e9b` and required mechanisms intact.
+  4. UX: no visual/layout change (timing-logic removal only) — no new
+     ux-triage dispatch unless verify finds a visible-behavior change;
+     prior triage stands.
+- Verify: `flutter analyze` + `flutter test` from `app/` (full suite);
+  sidecar pytest N/A (no sidecar files touched).
+- Requests 004/005 (native presented-frame guarantee) remain pending/
+  optional hardening — out of scope for this round, still blocked on
+  `.opencode/agents/factory-ui.md` regeneration. Do not dispatch.
+- Unrelated uncommitted change in worktree:
+  `.opencode/agents/factory-orchestrator.md` (33 lines deleted) — do not
+  stage, commit, or revert it in this round; builders commit named paths only.
+- After verify PASS + CI green on new head: PR ready (already), labels →
+  `factory:reviewed` + `factory:merge-recommended`; on FAIL →
+  `factory:reviewed` + `factory:needs-work`. Operator re-sweep advised
+  (open path changes) but merge stays human.
+
+## Cleanup round 3 — outcome (2026-12-15)
+- Data `f0c28c6` + ui `c426ec8` landed as planned (62 deletions, 0 additions).
+- factory-verify: PASS (A–F; analyze clean; 742/742 tests).
+- UX triage round 3: scenario NOT RUN (none exists); CONFIRMED 0 new ·
+  REJECTED 3 · DEFERRED 0; no user-visible change. Report:
+  `.factory/issues/139/ux-triage-round3.md`.
+- Full narrative: `.factory/issues/139/summary.md` round-3 section.
+  Requests 004/005 untouched; orchestrator.md worktree change untouched.

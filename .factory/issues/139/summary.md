@@ -40,3 +40,54 @@ Round-1 gate counted any post-open/seek position. Real engine announces params/t
 - Pixel-level texture proof still requires operator runtime sweep on new head (A→B, rapid A→B→C, same-file re-hover, switch-while-loading, cold-start, paused hero) — sweep gate retained on PR.
 - Native presented-frame guarantee pending 005 after operator agent-file regeneration; Linux/macOS vendored parity follow-up.
 - Issue #139 stays OPEN/in-progress; PR #141 merge stays human + sweep-gated.
+
+---
+
+# Cleanup round 3 (2026-12-15) — minimality strip, operator approved ("clean them up")
+
+## Operator evidence
+Operator runtime sweep on head `edc2e9b`: **bug confirmed fixed**. Read-only
+diff audit then judged correctness PASS but minimality FAIL on 2 items;
+operator approved removing them. Round-1 generation gate (`c1c7c5a`),
+bounded retired tokens (`856c470`), and advance gate (`2b3d7e6`) judged
+REQUIRED and kept untouched.
+
+## Changes (62 deletions, 0 additions, 3 files; commits on top of `edc2e9b`)
+- Data `f0c28c6`: dropped `await _player.stop()` + comment from
+  `MediaKitHeroPreviewPlayback.open()` — media_kit 1.2.6 native
+  `Player.open()` awaits `stop(open: true)` internally before load
+  (pub-cache `real.dart:172-176`; params zeroed at :319-321), so the
+  `framesReady` fall is preserved inside `open()`. No test asserted the
+  explicit stop; none added.
+- Ui `c426ec8`: removed frames-false `_framesReadyPath` carry-clear branch
+  from the `framesReady` listener + its synthetic-fake-only test
+  (`frames signal dropping clears same-path carry-over`) + `emitNoFrames`
+  helper. Post-`f0c28c6`, production `frames=false` can only arrive after
+  the switch reset (`_readyGeneration = 0`, new `_generation`), so the
+  removed guard could not fire; seek path never calls `open()`.
+- No new symbols, no interface/state/schema change, no visual/layout change.
+
+## Verification (round 3)
+- Builders: data 743/743 analyze clean; ui 742/742 (743 − 1 removed
+  synthetic test), analyze clean.
+- Independent read-only `factory-verify`: **PASS** (checks A–F; diff scope
+  exactly deletions above; required mechanisms intact at HEAD with
+  file:line; both removal claims re-traced from media_kit source;
+  `flutter analyze` clean, `flutter test` 742 passed). Sidecar pytest N/A.
+- UX triage round 3: scenario NOT RUN (no hover-preview scenario exists;
+  report `.factory/issues/139/ux-triage-round3.md`). New findings CONFIRMED
+  0 · REJECTED 3 · DEFERRED 0; no user-visible change. Round-2 carried:
+  doc-debt CONFIRMED (bundled into 005), F2a/F5 DEFERRED to 005.
+
+## Residuals (unchanged in kind by cleanup)
+- Operator re-sweep on the new head advised (open path changed; formality
+  per triage/verify, but only pixel-level evidence). Sweep list on PR #141.
+- Request 005 native presented-frame guarantee still pending/blocked on
+  `.opencode/agents/factory-ui.md` regeneration (operator action); advance
+  gate remains sole protection, disclosed on PR. Hypothetical mpv-native
+  empty-params mid-generation flicker has no Dart source in this codebase
+  (verify note D; worst case bounded to same-file carry, gate intact).
+- Retained `_readyGeneration = 0` false branch sits in same unreachable
+  corner; harmless, noted for future minimality.
+- Issue #139 stays OPEN; PR #141 merge stays human. PR:
+  https://github.com/mohamedkhaled2811/Learnflex/pull/141
