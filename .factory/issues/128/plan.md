@@ -20,3 +20,29 @@ Navigating to a video doesn't update the last played position unless Resume was 
 ## Notes
 - Fresh worktree: `flutter gen-l10n` in `app/` before tests; sidecar `uv sync` only if launching the app.
 - Builder commits at green slices (named paths, never push).
+
+## Correction round 2 (operator, PR #133 review, 2026-12-15)
+Symptom: the resume message disappears when the user presses Start watching or
+Skip quiz, so resuming first requires clicking Resume, then Start watching /
+Skip quiz. Those prewatch buttons are prominent and central, so users click
+them and silently lose their saved spot.
+
+Acceptance for this round:
+- Pressing Start watching or Skip quiz while a resume offer is standing must
+  not silently forfeit the offered spot. Only the explicit declines (Start
+  over, dismiss X) forfeit it.
+- Resuming must be reachable through the prominent prewatch path itself (or
+  the offer must survive those actions) — never only via the
+  Resume-then-Start-watching ordering.
+- Existing #128 rules otherwise stand: open/play/pause/seek/close saves,
+  Start over clears at once, X writes nothing, finished rule.
+- Chosen rules documented in the phase report + summary update, surfaced in
+  the PR thread as a design decision for ratification.
+- Tests at the real cubit/domain seams: offer standing + Start watching;
+  offer + Skip quiz; offer + Start watching then immediate leave; explicit
+  Start over / dismiss unchanged; no-offer start unchanged. The accepted
+  LOW residual from round 1 (Start watching during engine registration)
+  is in scope for the same boundary if the phase agent confirms it bites.
+
+Phases: 1. domain (rules + cubit/domain tests). 2. ui (prewatch/resume
+affordances only if the domain rules need surface/copy changes).
