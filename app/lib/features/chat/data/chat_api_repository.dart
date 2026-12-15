@@ -32,11 +32,27 @@ class ChatApiRepository implements ChatRepository {
     }
   }
 
-  static Map<String, dynamic> _wire(AskRequest request) => {
-    'media_id': request.mediaId,
-    'source_id': request.sourceId,
-    'position_ms': request.position.inMilliseconds,
-    'question': request.question,
-    'selection': request.selection,
-  };
+  static Map<String, dynamic> _wire(AskRequest request) {
+    final wire = <String, dynamic>{
+      'media_id': request.mediaId,
+      'source_id': request.sourceId,
+      'position_ms': request.position.inMilliseconds,
+      'question': request.question,
+      'selection': request.selection,
+    };
+    // Omitted when empty, so a cue-less request stays byte-identical to the
+    // legacy wire and the sidecar keeps its legacy transcript window.
+    if (request.context.isNotEmpty) {
+      wire['context_cues'] = [
+        for (final cue in request.context)
+          {
+            'index': cue.index,
+            'start_ms': cue.start.inMilliseconds,
+            'end_ms': cue.end.inMilliseconds,
+            'text': cue.text,
+          },
+      ];
+    }
+    return wire;
+  }
 }

@@ -310,7 +310,9 @@ class ContinueMark extends StatelessWidget {
 }
 
 /// A still for a frame: the placeholder glow picked by [index], and over it
-/// the video's own [thumbnail] when the sidecar took one.
+/// the video's own [thumbnail] when the sidecar took one. The still decodes
+/// no larger than the frame draws it, at this display's density: a tile is a
+/// few hundred pixels wide, while a sidecar still is wider than that.
 class FrameStill extends StatelessWidget {
   const FrameStill({super.key, required this.index, this.thumbnail});
 
@@ -328,10 +330,19 @@ class FrameStill extends StatelessWidget {
         ),
       ),
       if (thumbnail != null)
-        Image.file(
-          File(thumbnail!),
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final cacheWidth = width.isFinite && width > 0
+                ? (width * MediaQuery.devicePixelRatioOf(context)).ceil()
+                : null;
+            return Image.file(
+              File(thumbnail!),
+              fit: BoxFit.cover,
+              cacheWidth: cacheWidth,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            );
+          },
         ),
     ],
   );

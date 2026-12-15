@@ -54,7 +54,9 @@ def test_answer_streams_and_follow_ups_keep_context(chat):
 
     system = sent[0]["messages"][0]["content"]
     assert '"Heist"' in system and "pulled it off" in system
-    assert "butler" not in system  # 1:00 is after the position: spoiler-safe
+    # No context_cues on this request: legacy path, so the 1:00 line is after the
+    # position and must not reach the model (spoiler-safe legacy behaviour).
+    assert "butler" not in system
     assert sent[0]["stream"] is True
 
     replies.append((200, sse("نعم.")))
@@ -65,6 +67,31 @@ def test_answer_streams_and_follow_ups_keep_context(chat):
         ("assistant", "يعني نجح."),
         ("user", "Is it informal?\n\n(Answer in Arabic.)"),
     ]
+
+
+def test_supplied_context_reaches_the_model_instead_of_the_legacy_window(chat):
+    ask, sent, replies, _ = chat
+    replies.append((200, sse("نعم.")))
+    ask("Who says the next line?", context_cues=[
+        {"index": 0, "start_ms": 1000, "end_ms": 2000, "text": "supplied before line", "speaker": "Ana"},
+        {"index": 1, "start_ms": 3000, "end_ms": 4000, "text": "supplied on-screen line"},
+        {"index": 2, "start_ms": 60000, "end_ms": 62000, "text": "supplied following line", "speaker": "Ben"},
+    ])
+    system = sent[0]["messages"][0]["content"]
+    assert "[00:01] Ana: supplied before line" in system
+    assert "[00:03] supplied on-screen line" in system
+    assert "[01:00] Ben: supplied following line" in system  # following cue, after the position
+    assert "whole plan was insane" not in system  # in the DB/legacy window, but not supplied
+    assert "Transcript:" in system and "Transcript up to now:" not in system
+
+
+def test_empty_context_cues_keep_the_legacy_spoiler_safe_window(chat):
+    ask, sent, replies, _ = chat
+    replies.append((200, sse("نعم.")))
+    ask("What happened?", context_cues=[])
+    system = sent[0]["messages"][0]["content"]
+    assert "whole plan was insane" in system  # legacy window up to the position
+    assert "butler" not in system  # after the position: still excluded on the legacy path
 
 
 def test_model_error_becomes_an_error_event_and_no_answer_is_stored(chat):

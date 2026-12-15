@@ -7,6 +7,7 @@ import 'package:learnflex/features/chat/domain/entities/ask_about.dart';
 import 'package:learnflex/features/chat/domain/repositories/chat_repository.dart';
 import 'package:learnflex/features/chat/domain/usecases/ask_question.dart';
 import 'package:learnflex/features/chat/presentation/cubit/chat_state.dart';
+import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
 
 /// The answer being written to the question the learner just asked.
 ///
@@ -21,15 +22,17 @@ class ChatCubit extends AppCubit<ChatState> {
   StreamSubscription<Result<ChatDelta>>? _answer;
 
   /// Asks [question] about the open file, from [position] in the cues, about
-  /// [about] when the learner picked something in the scene. A question asked
-  /// while an answer is still coming is dropped: the two would write into the
-  /// same bubble.
+  /// [about] when the learner picked something in the scene. [cues] are the
+  /// loaded lines the answer's context is assembled from around the line on
+  /// screen at [position]. A question asked while an answer is still coming
+  /// is dropped: the two would write into the same bubble.
   void ask({
     required String mediaId,
     required int? sourceId,
     required Duration position,
     required String question,
     AskAbout? about,
+    List<Cue> cues = const [],
   }) {
     if (isClosed || state.isAsking) return;
     unawaited(_answer?.cancel());
@@ -42,6 +45,7 @@ class ChatCubit extends AppCubit<ChatState> {
           position: position,
           question: question,
           about: about,
+          cues: cues,
         ).listen(
           _onAnswer,
           onError: _onFailure,

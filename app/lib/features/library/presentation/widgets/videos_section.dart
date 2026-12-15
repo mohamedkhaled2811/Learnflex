@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/design/color_manager.dart';
@@ -18,19 +20,30 @@ import 'package:learnflex/features/library/presentation/widgets/glass_segments.d
 import 'package:learnflex/features/library/presentation/widgets/hover_preview_frame.dart';
 import 'package:learnflex/features/library/presentation/widgets/video_card.dart';
 
-/// The folder being browsed: its title, or the way back up to the library's
-/// root, the way to add another folder and the filter, then the grid of its
-/// videos and subfolders.
-class VideosSection extends StatelessWidget {
-  const VideosSection({
+/// The centred content box both the heading lines and a grid row sit in:
+/// at most [LibrarySize.contentMax] wide, with the page's side [gutter].
+Widget _framed(double gutter, Widget child) => Center(
+  child: ConstrainedBox(
+    constraints: const BoxConstraints(maxWidth: LibrarySize.contentMax),
+    child: Padding(
+      padding: EdgeInsets.symmetric(horizontal: gutter),
+      child: child,
+    ),
+  ),
+);
+
+/// The grid's heading lines: the browsed folder's title, or the way back up
+/// to the library's root, the way to add another folder and the filter, and
+/// how many videos and folders the count names. The library screen lays
+/// this over the hero's foot in the hero's own box, so its glass panels
+/// blur the hero behind them continuously.
+class VideosHeading extends StatelessWidget {
+  const VideosHeading({
     super.key,
     required this.state,
     required this.gutter,
     required this.onAddFolder,
-    required this.onOpen,
-    required this.onBrowse,
     required this.onUp,
-    this.hoverController,
   });
 
   final LibraryState state;
@@ -39,16 +52,8 @@ class VideosSection extends StatelessWidget {
   /// Adds a folder of videos to the library.
   final VoidCallback onAddFolder;
 
-  final ValueChanged<LibraryVideo> onOpen;
-
-  /// Browses one of the folder's subfolders.
-  final ValueChanged<VideoFolder> onBrowse;
-
   /// Goes back up to the folder that many levels below the root.
   final ValueChanged<int> onUp;
-
-  /// The shared hover engine above the cards; null keeps stills.
-  final HoverPreviewController? hoverController;
 
   @override
   Widget build(BuildContext context) {
@@ -72,126 +77,202 @@ class VideosSection extends StatelessWidget {
             l10n.videoCount(folder.videos.length),
             if (subfolders > 0) l10n.folderCount(subfolders),
           ].join(' · ');
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: LibrarySize.contentMax),
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            gutter,
-            AppScale.s8,
-            gutter,
-            AppScale.s96,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Wrap(
-                spacing: AppScale.s16,
-                runSpacing: AppScale.s12,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                alignment: WrapAlignment.spaceBetween,
-                children: [
-                  if (opened.isEmpty)
-                    Wrap(
-                      spacing: AppScale.s12,
-                      runSpacing: AppScale.s12,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        _Heading(
-                          folder.isSeries && state.query.isEmpty
-                              ? l10n.episodes
-                              : l10n.videos,
-                        ),
-                        GlassPanel(
-                          radius: AppRadii.pill,
-                          child: CtlButton(
-                            label: l10n.addFolder,
-                            onPressed: onAddFolder,
-                            child: const Icon(
-                              AppIcons.add,
-                              size: AppSize.controlIconSmall,
-                            ),
+    return _framed(
+      gutter,
+      Padding(
+        padding: const EdgeInsets.only(top: AppScale.s8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              spacing: AppScale.s16,
+              runSpacing: AppScale.s12,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              alignment: WrapAlignment.spaceBetween,
+              children: [
+                if (opened.isEmpty)
+                  Wrap(
+                    spacing: AppScale.s12,
+                    runSpacing: AppScale.s12,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      _Heading(
+                        folder.isSeries && state.query.isEmpty
+                            ? l10n.episodes
+                            : l10n.videos,
+                      ),
+                      GlassPanel(
+                        radius: AppRadii.pill,
+                        child: CtlButton(
+                          label: l10n.addFolder,
+                          onPressed: onAddFolder,
+                          child: const Icon(
+                            AppIcons.add,
+                            size: AppSize.controlIconSmall,
                           ),
                         ),
-                      ],
-                    )
-                  else
-                    _Trail(opened: opened, onUp: onUp),
-                  GlassSegments(
-                    semanticLabel: l10n.filterVideos,
-                    labels: [
-                      l10n.filterAll,
-                      l10n.filterUnwatched,
-                      l10n.filterInProgress,
+                      ),
                     ],
-                    counts: [for (final f in filters) state.count(f)],
-                    selected: state.filter.index,
-                    onChanged: (i) =>
-                        context.read<LibraryCubit>().filterBy(filters[i]),
-                  ),
-                ],
+                  )
+                else
+                  _Trail(opened: opened, onUp: onUp),
+                GlassSegments(
+                  semanticLabel: l10n.filterVideos,
+                  labels: [
+                    l10n.filterAll,
+                    l10n.filterUnwatched,
+                    l10n.filterInProgress,
+                  ],
+                  counts: [for (final f in filters) state.count(f)],
+                  selected: state.filter.index,
+                  onChanged: (i) =>
+                      context.read<LibraryCubit>().filterBy(filters[i]),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppScale.s8),
+            Semantics(
+              header: true,
+              child: Text(
+                counts,
+                style: AppTextStyles.mutedAt(AppFontSize.s14),
               ),
-              const SizedBox(height: AppScale.s8),
-              Semantics(
-                header: true,
+            ),
+            const SizedBox(height: AppScale.s24),
+            if (shown.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppScale.s48),
                 child: Text(
-                  counts,
-                  style: AppTextStyles.mutedAt(AppFontSize.s14),
+                  empty,
+                  style: AppTextStyles.mutedAt(AppFontSize.s16),
                 ),
               ),
-              const SizedBox(height: AppScale.s24),
-              if (shown.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppScale.s48),
-                  child: Text(
-                    empty,
-                    style: AppTextStyles.mutedAt(AppFontSize.s16),
-                  ),
-                )
-              else
-                LayoutBuilder(
-                  builder: (context, box) {
-                    const gap = AppScale.s16;
-                    final columns =
-                        ((box.maxWidth + gap) / (LibrarySize.tileMin + gap))
-                            .floor()
-                            .clamp(1, 99);
-                    final width =
-                        (box.maxWidth - gap * (columns - 1)) / columns;
-                    final resume = library.resume?.path;
-                    return Wrap(
-                      spacing: gap,
-                      runSpacing: gap,
-                      children: [
-                        for (final e in shown)
-                          SizedBox(
-                            width: e is VideoFolder ? box.maxWidth : width,
-                            child: switch (e) {
-                              VideoEntry(:final video) => VideoCard(
-                                video: video,
-                                index: library.videos.indexOf(video),
-                                resuming: video.path == resume,
-                                onOpen: () => onOpen(video),
-                                hoverController: hoverController,
-                              ),
-                              VideoFolder() => FolderCard(
-                                folder: e,
-                                index: library.videos.indexOf(e.videos.first),
-                                filter: state.filter,
-                                resume: resume,
-                                onOpen: () => onBrowse(e),
-                                onPlay: onOpen,
-                                hoverController: hoverController,
-                              ),
-                            },
-                          ),
-                      ],
-                    );
-                  },
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The grid of the folder being browsed: its videos and subfolders as rows.
+///
+/// A sliver for the library's scroll view, complementing the heading in the
+/// hero's box: each row of the grid is one item, so off-screen rows are
+/// never built. A folder card takes a row of its own at the content width;
+/// videos run [LibrarySize.tileMin] or wider, packed like the rows of a
+/// wrap, with the same gaps.
+class VideosSection extends StatelessWidget {
+  const VideosSection({
+    super.key,
+    required this.state,
+    required this.gutter,
+    required this.onOpen,
+    required this.onBrowse,
+    this.hoverController,
+  });
+
+  final LibraryState state;
+  final double gutter;
+
+  final ValueChanged<LibraryVideo> onOpen;
+
+  /// Browses one of the folder's subfolders.
+  final ValueChanged<VideoFolder> onBrowse;
+
+  /// The shared hover engine above the cards; null keeps stills.
+  final HoverPreviewController? hoverController;
+
+  @override
+  Widget build(BuildContext context) {
+    final library = state.library!;
+    final shown = state.shown;
+    final contentWidth =
+        (math.min(MediaQuery.sizeOf(context).width, LibrarySize.contentMax) -
+                gutter * 2)
+            .clamp(0.0, double.infinity);
+    const gap = AppScale.s16;
+    final columns = ((contentWidth + gap) / (LibrarySize.tileMin + gap))
+        .floor()
+        .clamp(1, 99);
+    final tileWidth = (contentWidth - gap * (columns - 1)) / columns;
+    final resume = library.resume?.path;
+    // Each video's placeholder glow is picked by its place in the library:
+    // one pass over the videos names every place, where asking the list for
+    // each card's place costs a scan per card.
+    final indexByPath = <String, int>{
+      for (final (i, v) in library.videos.indexed) v.path: i,
+    };
+    // The grid as rows: a folder alone in its row, videos packed [columns]
+    // to a row, until the next folder or the end.
+    final rows = <List<LibraryEntry>>[];
+    var run = <LibraryEntry>[];
+    void flush() {
+      if (run.isEmpty) return;
+      rows.add(run);
+      run = [];
+    }
+
+    for (final e in shown) {
+      if (e is VideoFolder) {
+        flush();
+        rows.add([e]);
+      } else {
+        run.add(e);
+        if (run.length == columns) flush();
+      }
+    }
+    flush();
+
+    Widget rowAt(int row) {
+      final entries = rows[row];
+      final last = row == rows.length - 1;
+      final Widget line = Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final (i, e) in entries.indexed) ...[
+            if (i > 0) const SizedBox(width: gap),
+            SizedBox(
+              width: e is VideoFolder ? contentWidth : tileWidth,
+              child: switch (e) {
+                VideoEntry(:final video) => VideoCard(
+                  key: ValueKey(video.path),
+                  video: video,
+                  index: indexByPath[video.path] ?? 0,
+                  resuming: video.path == resume,
+                  onOpen: () => onOpen(video),
+                  hoverController: hoverController,
                 ),
-            ],
+                VideoFolder() => FolderCard(
+                  key: ValueKey(e.path),
+                  folder: e,
+                  index: indexByPath[e.videos.first.path] ?? 0,
+                  filter: state.filter,
+                  resume: resume,
+                  onOpen: () => onBrowse(e),
+                  onPlay: onOpen,
+                  hoverController: hoverController,
+                ),
+              },
+            ),
+          ],
+        ],
+      );
+      return RepaintBoundary(
+        child: _framed(
+          gutter,
+          Padding(
+            padding: EdgeInsets.only(bottom: last ? 0 : gap),
+            child: line,
           ),
         ),
+      );
+    }
+
+    return SliverPadding(
+      padding: const EdgeInsets.only(bottom: AppScale.s96),
+      sliver: SliverList.builder(
+        itemCount: rows.length,
+        itemBuilder: (context, index) => rowAt(index),
       ),
     );
   }

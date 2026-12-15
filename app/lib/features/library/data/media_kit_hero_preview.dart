@@ -65,6 +65,8 @@ class MediaKitHeroPreviewPlayback implements FramesReadyPlayback {
   Future<void> setPlaying(bool playing) =>
       playing ? _player.play() : _player.pause();
 
+  // Seeking stays inside the loaded file: the texture keeps showing the
+  // current frame until the seek presents its own.
   @override
   Future<void> seek(Duration to) => _player.seek(to);
 

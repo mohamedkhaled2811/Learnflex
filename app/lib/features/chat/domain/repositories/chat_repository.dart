@@ -1,8 +1,11 @@
 import 'package:equatable/equatable.dart';
 import 'package:learnflex/core/error/result.dart';
+import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
 
 /// One question about the open file. [position] is how far the learner has got
-/// in the cues, which is what the answer is built from — never a cue further on.
+/// in the cues. [context] is the window of lines assembled around the line on
+/// screen at that position when the question was asked; empty when no cues
+/// were loaded to assemble it from.
 class AskRequest extends Equatable {
   const AskRequest({
     required this.mediaId,
@@ -10,6 +13,7 @@ class AskRequest extends Equatable {
     required this.position,
     required this.question,
     this.selection,
+    this.context = const [],
   });
 
   final String mediaId;
@@ -24,8 +28,18 @@ class AskRequest extends Equatable {
   /// term — which the sidecar puts in front of the question itself.
   final String? selection;
 
+  /// The lines around the one on screen at ask time, in cue order.
+  final List<Cue> context;
+
   @override
-  List<Object?> get props => [mediaId, sourceId, position, question, selection];
+  List<Object?> get props => [
+    mediaId,
+    sourceId,
+    position,
+    question,
+    selection,
+    context,
+  ];
 }
 
 /// One event of a streaming answer: a piece of text to show, or the reason the

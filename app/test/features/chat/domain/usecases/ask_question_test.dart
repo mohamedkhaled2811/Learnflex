@@ -5,6 +5,7 @@ import 'package:learnflex/features/chat/domain/entities/ask_about.dart';
 import 'package:learnflex/features/chat/domain/repositories/chat_repository.dart';
 import 'package:learnflex/features/chat/domain/usecases/ask_question.dart';
 import 'package:learnflex/features/feed/presentation/feed_labels.dart';
+import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
 import 'package:learnflex/l10n/app_localizations_ar.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -39,6 +40,7 @@ void main() {
     Duration position = const Duration(seconds: 30),
     String question = 'what happened?',
     AskAbout? about,
+    List<Cue> cues = const [],
   }) async {
     await ask(
       mediaId: mediaId,
@@ -46,6 +48,7 @@ void main() {
       position: position,
       question: question,
       about: about,
+      cues: cues,
     ).drain<void>();
     return verify(() => chat.ask(captureAny())).captured.single as AskRequest;
   }
@@ -88,6 +91,76 @@ void main() {
 
   test('a question about nothing is asked with no selection', () async {
     expect((await asked()).selection, isNull);
+  });
+
+  // One line every 2 s, each naming its index.
+  List<Cue> scene() => [
+    for (var i = 0; i < 60; i++)
+      Cue(
+        i,
+        Duration(seconds: i * 2),
+        Duration(seconds: i * 2) + const Duration(seconds: 1),
+        'line $i says something',
+      ),
+  ];
+
+  test(
+    'the context holds the line on screen at ask time, not an older one',
+    () async {
+      // The learner picked a word in line 0 earlier; playback has moved on
+      // and line 5 (20 s) is what is shown when the question is asked.
+      final request = await asked(
+        cues: scene(),
+        position: const Duration(seconds: 11),
+        about: const AskAbout(
+          words: 'something',
+          line: 'line 0 says something',
+        ),
+      );
+
+      expect(
+        request.context.map((cue) => cue.index),
+        containsAllInOrder([3, 4, 5, 6, 7, 8]),
+      );
+      expect(request.context.last.text, isNot('line 0 says something'));
+    },
+  );
+
+  test('asking again after the cues advance anchors on the new line', () async {
+    final cues = scene();
+
+    final first = await asked(
+      cues: cues,
+      position: const Duration(seconds: 11),
+    );
+    clearInteractions(chat);
+    when(() => chat.ask(any())).thenAnswer((_) => const Stream.empty());
+    final second = await asked(
+      cues: cues,
+      position: const Duration(seconds: 101),
+    );
+
+    expect(first.context.map((cue) => cue.index), contains(5));
+    expect(first.context.map((cue) => cue.index), isNot(contains(20)));
+    expect(second.context.map((cue) => cue.index), contains(50));
+    expect(second.context.map((cue) => cue.index), isNot(contains(5)));
+  });
+
+  test('seeking back before asking anchors on the seek target', () async {
+    final request = await asked(
+      cues: scene(),
+      position: const Duration(seconds: 3),
+    );
+
+    expect(request.context.map((cue) => cue.index), contains(1));
+    expect(request.context.map((cue) => cue.index), isNot(contains(20)));
+  });
+
+  test('with no subtitle loaded the question goes with no context', () async {
+    final request = await asked(position: const Duration(seconds: 11));
+
+    expect(request.context, isEmpty);
+    expect(request.question, 'what happened?');
   });
 
   test('what the model is told is not what the learner reads', () {
