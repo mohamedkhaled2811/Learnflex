@@ -177,6 +177,46 @@ class FakeHoverPlayback implements FramesReadyPlayback {
   void emitError() => _failures.add(StateError('cannot play'));
 }
 
+/// A plain engine with no frames signal: the frame falls back to
+/// position alone, and the same load/seek announcements apply.
+class FakePlainHoverPlayback implements HeroPreviewPlayback {
+  final _positions = StreamController<Duration>.broadcast();
+  final opens = <String>[];
+  bool disposed = false;
+
+  @override
+  Stream<Duration> get position => _positions.stream;
+  @override
+  Stream<Duration> get duration => const Stream<Duration>.empty();
+  @override
+  Stream<bool> get completed => const Stream<bool>.empty();
+  @override
+  Stream<Object> get errors => const Stream<Object>.empty();
+  @override
+  Future<void> open(
+    String path, {
+    required Duration startAt,
+    Duration? endAt,
+    required bool playing,
+  }) async {
+    opens.add(path);
+  }
+
+  @override
+  Future<void> setPlaying(bool playing) async {}
+  @override
+  Future<void> seek(Duration to) async {}
+  @override
+  Widget video(BuildContext context) =>
+      const SizedBox.expand(key: Key('fake-plain-video'));
+  @override
+  Future<void> dispose() async {
+    disposed = true;
+  }
+
+  void emitPosition(Duration at) => _positions.add(at);
+}
+
 void main() {
   Future<(List<FakeHoverPlayback>, HoverPreviewController)> pumpFrame(
     WidgetTester tester, {
@@ -296,6 +336,7 @@ void main() {
     engine.emitFrames();
     await tester.pump();
     engine.emitPosition(const Duration(seconds: 86));
+    engine.emitPosition(const Duration(seconds: 87));
     await tester.pump();
     await tester.pump();
   }
@@ -346,6 +387,7 @@ void main() {
 
     // Position alone does not fade the snippet in: frames must arrive.
     fake.emitPosition(const Duration(seconds: 86));
+    fake.emitPosition(const Duration(seconds: 87));
     await tester.pump();
     await tester.pump();
     AnimatedOpacity opacityNow() => tester.widget(find.byType(AnimatedOpacity));
@@ -564,6 +606,7 @@ void main() {
     expect(created.single.seeks, [const Duration(seconds: 85)]);
     created.single.emitFrames();
     created.single.emitPosition(const Duration(seconds: 86));
+    created.single.emitPosition(const Duration(seconds: 87));
     await tester.pump();
     await tester.pump();
     expect(find.byKey(const Key('fake-hover-video')), findsOneWidget);
@@ -767,6 +810,7 @@ void main() {
     // (a) Position arrives but no frames: the layer stays hidden and the
     // still shows — never black.
     engine.emitPosition(const Duration(seconds: 86));
+    engine.emitPosition(const Duration(seconds: 87));
     await tester.pump();
     await tester.pump();
     expect(opacityNow().opacity, 0);
@@ -799,6 +843,7 @@ void main() {
     expect(created, hasLength(1));
     expect(engine.opens, ['/v/film.mkv', '/v/other.mkv']);
     engine.emitPosition(const Duration(seconds: 86));
+    engine.emitPosition(const Duration(seconds: 87));
     await tester.pump();
     await tester.pump();
     expect(opacityNow().opacity, 0);
@@ -833,6 +878,7 @@ void main() {
     await tester.pump();
     expect(opacityNow().opacity, 0);
     engine.emitPosition(const Duration(seconds: 86));
+    engine.emitPosition(const Duration(seconds: 87));
     await tester.pump();
     await tester.pump();
     expect(opacityNow().opacity, 1);
@@ -1169,6 +1215,7 @@ void main() {
       expect(cardOpacity(0), 0);
       hover.emitFrames();
       hover.emitPosition(const Duration(seconds: 1));
+      hover.emitPosition(const Duration(seconds: 2));
       await tester.pump();
       await tester.pump();
       expect(cardOpacity(0), 1);
@@ -1217,6 +1264,7 @@ void main() {
       expect(cardOpacity(1), 0);
       hover.emitFrames();
       hover.emitPosition(const Duration(seconds: 1825));
+      hover.emitPosition(const Duration(seconds: 1826));
       await tester.pump();
       await tester.pump();
       expect(cardOpacity(1), 1);
@@ -1366,6 +1414,7 @@ void main() {
     expect(engine.isPlaying, isTrue);
     engine.emitFrames();
     engine.emitPosition(const Duration(seconds: 86));
+    engine.emitPosition(const Duration(seconds: 87));
     await tester.pump();
     await tester.pump();
     final opacity = tester.widget<AnimatedOpacity>(
@@ -1385,6 +1434,7 @@ void main() {
     expect(engine.seeks, [const Duration(seconds: 85)]);
     engine.emitFrames();
     engine.emitPosition(const Duration(seconds: 86));
+    engine.emitPosition(const Duration(seconds: 87));
     await tester.pump();
     await tester.pump();
     expect(
@@ -1416,6 +1466,7 @@ void main() {
     expect(engine.openedStart, const Duration(seconds: 1824));
     engine.emitFrames();
     engine.emitPosition(const Duration(seconds: 1825));
+    engine.emitPosition(const Duration(seconds: 1826));
     await tester.pump();
     await tester.pump();
     expect(
@@ -1497,6 +1548,7 @@ void main() {
     expect(created.single.opens, ['/v/Show/v1.mkv']);
     created.single.emitFrames();
     created.single.emitPosition(const Duration(seconds: 1));
+    created.single.emitPosition(const Duration(seconds: 2));
     await tester.pump();
     await tester.pump();
     expect(
@@ -1561,6 +1613,7 @@ void main() {
 
     // B's first presented position: now the snippet may fade in.
     created.single.emitPosition(const Duration(seconds: 86));
+    created.single.emitPosition(const Duration(seconds: 87));
     await tester.pump();
     await tester.pump();
     expect(cardOpacityOf(tester, 'still-1'), 1);
@@ -1615,6 +1668,7 @@ void main() {
 
       // C's own presentation lands: C fades in, loaded path is C's.
       created.single.emitPosition(const Duration(seconds: 86));
+      created.single.emitPosition(const Duration(seconds: 87));
       await tester.pump();
       await tester.pump();
       await tester.pump();
@@ -1683,6 +1737,7 @@ void main() {
 
       // The new position presents: the second card fades in.
       engine.emitPosition(const Duration(seconds: 286));
+      engine.emitPosition(const Duration(seconds: 287));
       await tester.pump();
       await tester.pump();
       expect(cardOpacityOf(tester, 'still-1'), 1);
@@ -1731,6 +1786,7 @@ void main() {
     await tester.pump();
     expect(cardOpacityOf(tester, 'still-1'), 0);
     created.single.emitPosition(const Duration(seconds: 86));
+    created.single.emitPosition(const Duration(seconds: 87));
     await tester.pump();
     await tester.pump();
     expect(cardOpacityOf(tester, 'still-1'), 1);
@@ -1775,6 +1831,7 @@ void main() {
     await tester.pump();
     expect(cardOpacityOf(tester, 'still-0'), 0);
     created.single.emitPosition(const Duration(seconds: 86));
+    created.single.emitPosition(const Duration(seconds: 87));
     await tester.pump();
     await tester.pump();
     expect(cardOpacityOf(tester, 'still-0'), 1);
@@ -1912,6 +1969,7 @@ void main() {
     expect(chipOpacity(), 0);
 
     created.single.emitPosition(const Duration(seconds: 1));
+    created.single.emitPosition(const Duration(seconds: 2));
     await tester.pump();
     await tester.pump();
     expect(chipOpacity(), 1);
@@ -2032,6 +2090,7 @@ void main() {
     expect(engine.seeks, [const Duration(seconds: 285)]);
     expect(cardOpacityOf(tester, 'still-1'), 0);
     engine.emitPosition(const Duration(seconds: 286));
+    engine.emitPosition(const Duration(seconds: 287));
     await tester.pump();
     await tester.pump();
     expect(cardOpacityOf(tester, 'still-1'), 0);
@@ -2046,6 +2105,145 @@ void main() {
     await tester.pump();
     controller.dispose();
     expect(engine.disposeCount, 1);
+  });
+
+  // Issue #139 correction round 2 (operator runtime sweep, PR #141 head):
+  // the real engine announces a switch's load/seek position (0, then the
+  // start target) before the new file's first frame is presented into
+  // the shared texture, which still holds the previous file's last
+  // frame. A single post-open position therefore cannot earn the fade-
+  // in — only playback advancing past the switch target does.
+
+  testWidgets(
+    'A→B switch: load and start-position announcements never fade B in',
+    (tester) async {
+      final (created, controller) = await pumpCards(tester, [
+        ('/v/a.mkv', const Duration(seconds: 95)),
+        ('/v/b.mkv', const Duration(seconds: 95)),
+      ]);
+      final gesture = await enter(tester);
+
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      await presentFrames(tester, created.single);
+      expect(cardOpacityOf(tester, 'still-0'), 1);
+
+      // Move to B and settle: B opens (start 85s). The real engine's
+      // frames signal (video-params) and its load/seek position
+      // announcements arrive before B's first frame presents, while the
+      // shared texture still holds A's last frame. None of them may
+      // fade B in.
+      await gesture.moveTo(const Offset(450, 100));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      expect(created.single.opens, ['/v/a.mkv', '/v/b.mkv']);
+      created.single.emitFrames();
+      await tester.pump();
+      await tester.pump();
+      expect(cardOpacityOf(tester, 'still-1'), 0);
+      created.single.emitPosition(Duration.zero);
+      await tester.pump();
+      await tester.pump();
+      expect(cardOpacityOf(tester, 'still-1'), 0);
+      // The start-target announcement itself: still no B frame presented.
+      created.single.emitPosition(const Duration(seconds: 85));
+      await tester.pump();
+      await tester.pump();
+      expect(cardOpacityOf(tester, 'still-1'), 0);
+
+      // Playback advancing past the target: B's frames are presenting,
+      // so the snippet may fade in.
+      created.single.emitPosition(const Duration(seconds: 86));
+      created.single.emitPosition(const Duration(seconds: 87));
+      await tester.pump();
+      await tester.pump();
+      expect(cardOpacityOf(tester, 'still-1'), 1);
+
+      await leave(tester, gesture);
+      await tester.pump();
+      controller.dispose();
+      expect(created.single.disposeCount, 1);
+    },
+  );
+
+  testWidgets('same-file re-hover: stale pre-seek position never fades the '
+      'restarted snippet in', (tester) async {
+    final (created, controller) = await pumpFrame(tester);
+    final gesture = await enter(tester);
+
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    await presentFrames(tester, created.single);
+    AnimatedOpacity opacityNow() => tester.widget(find.byType(AnimatedOpacity));
+    expect(opacityNow().opacity, 1);
+
+    // The snippet plays on to 100s, then the pointer leaves.
+    created.single.emitPosition(const Duration(seconds: 100));
+    await tester.pump();
+    await leave(tester, gesture);
+    await tester.pump();
+
+    // Re-hovering the same card seeks back to 85s. A stale pre-seek
+    // position announcement (100s) must not fade the snippet in on
+    // the pre-seek frame, and neither must the seek-target
+    // announcement (85s) before playback advances past it.
+    await gesture.moveTo(const Offset(150, 100));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    expect(created.single.seeks, [const Duration(seconds: 85)]);
+    created.single.emitPosition(const Duration(seconds: 100));
+    await tester.pump();
+    await tester.pump();
+    expect(opacityNow().opacity, 0);
+    created.single.emitPosition(const Duration(seconds: 85));
+    await tester.pump();
+    await tester.pump();
+    expect(opacityNow().opacity, 0);
+    created.single.emitPosition(const Duration(seconds: 86));
+    created.single.emitPosition(const Duration(seconds: 87));
+    await tester.pump();
+    await tester.pump();
+    expect(opacityNow().opacity, 1);
+
+    await leave(tester, gesture);
+    await tester.pump();
+    controller.dispose();
+    expect(created.single.disposeCount, 1);
+  });
+
+  testWidgets('an engine without a frames signal also waits for advance past '
+      'the start', (tester) async {
+    final created = <FakePlainHoverPlayback>[];
+    final controller = HoverPreviewController(() {
+      final fake = FakePlainHoverPlayback();
+      created.add(fake);
+      return fake;
+    });
+    await pumpFrame(tester, controller: controller);
+    final gesture = await enter(tester);
+
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    expect(created.single.opens, ['/v/film.mkv']);
+    AnimatedOpacity opacityNow() => tester.widget(find.byType(AnimatedOpacity));
+
+    // The start-target announcement alone is not a presented frame.
+    created.single.emitPosition(const Duration(seconds: 85));
+    await tester.pump();
+    await tester.pump();
+    expect(opacityNow().opacity, 0);
+    created.single.emitPosition(const Duration(seconds: 86));
+    created.single.emitPosition(const Duration(seconds: 87));
+    await tester.pump();
+    await tester.pump();
+    expect(opacityNow().opacity, 1);
+
+    await leave(tester, gesture);
+    await tester.pump();
+    controller.dispose();
+    expect(created.single.disposed, isTrue);
   });
 }
 

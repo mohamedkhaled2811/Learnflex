@@ -38,12 +38,11 @@ class HoverPreviewController {
 
   /// Whether the current switch is ready, for listeners at the
   /// frame. Set only when both halves landed for the same generation:
-  /// the engine's frames signal, and a playback position after that
-  /// switch's open or seek completed (the presentation proxy; see
-  /// [_HoverPreviewFrameState._onFramesChanged]). Reset at the start
-  /// of every switch, so a generation can never inherit another
-  /// switch's readiness — the reset is what keeps the previous
-  /// file's frames off the next card.
+  /// the engine's frames signal, and playback advancing past that
+  /// switch's target (see [notePosition]). Reset at the start of
+  /// every switch, so a generation can never inherit another switch's
+  /// readiness — the reset is what keeps the previous file's frames
+  /// off the next card.
   final ValueNotifier<bool> framesReadyForLoaded = ValueNotifier(false);
 
   StreamSubscription<bool>? _framesSub;
@@ -66,6 +65,14 @@ class HoverPreviewController {
 
   /// The generation whose open or seek has completed.
   int _openGeneration = 0;
+
+  /// The start target of the live generation's switch.
+  Duration _generationStartAt = Duration.zero;
+
+  /// The first position at or beyond the live target noted since its
+  /// open or seek completed; a lower qualifying position reseats it
+  /// (a backward seek announces the old place before the new one).
+  Duration? _positionedAnchor;
 
   /// Tokens whose hover ended while their switch was still pending,
   /// held until that switch runs or finishes: a retired token's switch
@@ -112,13 +119,31 @@ class HoverPreviewController {
       _readyGeneration == _generation ||
       (_generationPath != null && _framesReadyPath == _generationPath);
 
-  /// Records a presented position for [token]'s switch; positions from
-  /// before that switch's open or seek completed do not count.
-  void notePosition(Object token) {
-    if (_disposed || !identical(_currentToken, token)) return;
+  /// Records a playback position for [token]'s switch. The position
+  /// half of readiness lands only when playback advances past an
+  /// earlier position at or beyond the switch target: the engine
+  /// announces a load (zero) and a seek or open target before its
+  /// first frame presents into the shared texture, which still holds
+  /// the previous file's last frame, so either announcement alone —
+  /// and a stale pre-seek position beyond a backward target — must
+  /// not count. Positions arriving before the switch's open or seek
+  /// has completed do not count either.
+  void notePosition(Object token, Duration at) {
+    if (_disposed || _generation == 0 || !identical(_currentToken, token)) {
+      return;
+    }
     if (_openGeneration != _generation) return;
-    _positionedGeneration = _generation;
-    _syncReady();
+    if (_positionedGeneration == _generation) return;
+    if (at < _generationStartAt) return;
+    final anchor = _positionedAnchor;
+    if (anchor == null || at < anchor) {
+      _positionedAnchor = at;
+      return;
+    }
+    if (at > anchor) {
+      _positionedGeneration = _generation;
+      _syncReady();
+    }
   }
 
   void _syncReady() {
@@ -219,6 +244,8 @@ class HoverPreviewController {
     if (_loadedPath != path) _framesReadyPath = null;
     _readyGeneration = 0;
     _positionedGeneration = 0;
+    _positionedAnchor = null;
+    _generationStartAt = startAt;
     _openGeneration = 0;
     _syncReady();
     try {
@@ -302,6 +329,7 @@ class HoverPreviewController {
     _generation++;
     _readyGeneration = 0;
     _positionedGeneration = 0;
+    _positionedAnchor = null;
     _openGeneration = 0;
     _retiredTokens.clear();
     _pendingTokens.clear();
@@ -381,6 +409,11 @@ class _HoverPreviewFrameState extends State<HoverPreviewFrame> {
   /// behind the end again.
   bool _looping = false;
 
+  /// The anchor position for engines without a frames signal, so a
+  /// load or seek-target announcement alone never fades the snippet
+  /// in (see [_onPosition]).
+  Duration? _fallbackAnchor;
+
   /// Where the snippet starts: [_snippetRewind] before the saved
   /// position, never before the file's own start.
   Duration get _startAt => widget.position <= _snippetRewind
@@ -428,6 +461,7 @@ class _HoverPreviewFrameState extends State<HoverPreviewFrame> {
         _ready = false;
         _failed = false;
         _looping = false;
+        _fallbackAnchor = null;
       });
     }
   }
@@ -468,6 +502,7 @@ class _HoverPreviewFrameState extends State<HoverPreviewFrame> {
       _ready = false;
       _failed = false;
       _looping = false;
+      _fallbackAnchor = null;
     });
     try {
       await controller.openFor(
@@ -512,9 +547,9 @@ class _HoverPreviewFrameState extends State<HoverPreviewFrame> {
   /// fade the snippet in. The frames signal alone never does for
   /// capable engines — it fires at track load, while the shared
   /// texture can still hold the previous file's last frame. The
-  /// position half is the presentation proxy for this switch's own
-  /// frames (media_kit has no first-frame-presented signal): a
-  /// playback position after this switch's open or seek completed.
+  /// position half likewise never counts a load or seek-target
+  /// announcement: it lands only when playback advances past the
+  /// switch target (see [HoverPreviewController.notePosition]).
   /// Whenever readiness completes, however late, fade in.
   void _onFramesChanged() {
     final controller = widget.controller;
@@ -536,18 +571,23 @@ class _HoverPreviewFrameState extends State<HoverPreviewFrame> {
   void _onPosition(HeroPreviewPlayback source, Object token, Duration at) {
     if (!mounted || _failed || !_isCurrent(source, token)) return;
     if (source is FramesReadyPlayback) {
-      // A playback position is this switch's half of its readiness —
-      // the proxy for its frames presenting: record it, and fade in
-      // if the frames half already landed.
-      widget.controller?.notePosition(token);
+      // A playback position is this switch's half of its readiness:
+      // record it, and fade in if the frames half already landed.
+      widget.controller?.notePosition(token, at);
       final controller = widget.controller;
       if (!_ready && controller != null && controller.isReadyFor(token)) {
         setState(() => _ready = true);
       }
-    } else if (!_ready) {
-      // No frame signal on this engine: first position is the best
-      // available evidence playback is under way.
-      setState(() => _ready = true);
+    } else if (!_ready && at >= _startAt) {
+      // No frame signal on this engine: the same advance-past-the-
+      // target rule, kept locally — a load or seek-target
+      // announcement alone never fades the snippet in.
+      final anchor = _fallbackAnchor;
+      if (anchor == null || at < anchor) {
+        _fallbackAnchor = at;
+      } else if (at > anchor) {
+        setState(() => _ready = true);
+      }
     }
     final end = _endAt;
     if (end == null || at < end) {
@@ -627,6 +667,7 @@ class _HoverPreviewFrameState extends State<HoverPreviewFrame> {
     _ready = false;
     _failed = false;
     _looping = false;
+    _fallbackAnchor = null;
     if (_hovering && widget.controller != null) _beginDebounce();
   }
 
