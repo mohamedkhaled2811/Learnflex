@@ -535,6 +535,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           sub.state.offset, // cue time, as on screen
       question: question,
       about: about,
+      cues: sub.state.cues,
     );
   }
 

@@ -7,6 +7,7 @@ import 'package:learnflex/core/sidecar/error/sidecar_exception.dart';
 import 'package:learnflex/core/sidecar/sidecar_client.dart';
 import 'package:learnflex/features/chat/data/chat_api_repository.dart';
 import 'package:learnflex/features/chat/domain/repositories/chat_repository.dart';
+import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
 import 'package:mocktail/mocktail.dart';
 
 class FakeSidecar extends Mock implements SidecarClient {}
@@ -31,6 +32,56 @@ void main() {
   void answering(List<Map<String, dynamic>> events) =>
       when(() => sidecar.events(any(), body: any(named: 'body')))
           .thenAnswer((_) => Stream.fromIterable(events));
+
+  test('assembled context cues go on the wire in order', () async {
+    answering(const []);
+    const withContext = AskRequest(
+      mediaId: 'm1',
+      sourceId: 7,
+      position: Duration(seconds: 30),
+      question: 'who is speaking?',
+      context: [
+        Cue(4, Duration(seconds: 24), Duration(seconds: 26), 'Beforehand.'),
+        Cue(5, Duration(seconds: 28), Duration(seconds: 30), 'On screen.'),
+        Cue(6, Duration(seconds: 32), Duration(seconds: 34), 'Following.'),
+      ],
+    );
+
+    await repository.ask(withContext).drain<void>();
+
+    verify(
+      () => sidecar.events(
+        '/chat',
+        body: {
+          'media_id': 'm1',
+          'source_id': 7,
+          'position_ms': 30000,
+          'question': 'who is speaking?',
+          'selection': null,
+          'context_cues': [
+            {
+              'index': 4,
+              'start_ms': 24000,
+              'end_ms': 26000,
+              'text': 'Beforehand.',
+            },
+            {
+              'index': 5,
+              'start_ms': 28000,
+              'end_ms': 30000,
+              'text': 'On screen.',
+            },
+            {
+              'index': 6,
+              'start_ms': 32000,
+              'end_ms': 34000,
+              'text': 'Following.',
+            },
+          ],
+        },
+      ),
+    ).called(1);
+  });
 
   test('the question goes to the sidecar as it asked to be written', () async {
     answering(const []);
