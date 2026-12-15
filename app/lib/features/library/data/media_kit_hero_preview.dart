@@ -54,6 +54,11 @@ class MediaKitHeroPreviewPlayback implements FramesReadyPlayback {
     Duration? endAt,
     required bool playing,
   }) async {
+    // Unload the previous file before loading the new one, so its last
+    // frame cannot present under the new file until the new file's first
+    // frame lands. The stop also zeroes the video params, so
+    // [framesReady] falls before [open]'s params can rise.
+    await _player.stop();
     await _player.setVolume(0);
     await _player.open(
       Media(path, start: startAt, end: endAt),
@@ -65,6 +70,8 @@ class MediaKitHeroPreviewPlayback implements FramesReadyPlayback {
   Future<void> setPlaying(bool playing) =>
       playing ? _player.play() : _player.pause();
 
+  // Seeking stays inside the loaded file: the texture keeps showing the
+  // current frame until the seek presents its own.
   @override
   Future<void> seek(Duration to) => _player.seek(to);
 

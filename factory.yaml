@@ -66,6 +66,7 @@ layers:
       - "app/test/glass_test.dart"
       - "app/test/routes_manager_test.dart"
       - "app/test/app_lifecycle_test.dart"
+      - "app/third_party/media_kit_video/**" # vendored video output = presentation surface (issue #139 request 005, orchestrator routing decision 2026-12-15)
     deny: # cubit/state is business logic, owned by factory-domain
       - "app/lib/features/*/presentation/cubit/**"
       - "app/test/features/*/presentation/cubit/**"
