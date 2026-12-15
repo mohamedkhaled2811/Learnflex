@@ -16,3 +16,27 @@ Ui phase PASS (738), correction+data combined PASS (740, analyze clean). 7 regre
 ## Residuals
 - Seek-path pre-seek frame during seek latency (same file; gated by opacity until post-seek position).
 - frames-false carry-clear corner unreachable via current emissions (verify-traced).
+
+---
+
+# Correction round 2 (2026-12-15) — operator sweep FAIL → advance gate
+
+## Operator evidence
+Recording (62.2s, PR #141 comment) + 8 frames: library home, hero playing, sequential hovers across different files; bleed frames FROZEN (previous file's last frame held in native texture). Audio STT unavailable to builders (shell allowlist) — proceeded from frames + code trace.
+
+## Root cause (round 2)
+Round-1 gate counted any post-open/seek position. Real engine announces params/time-pos (load 0, start target) before first presented frame; `stop()` zeroes params but never clears texture; same-size switches never resize. B faded in while texture still held A's last frame.
+
+## Fix shipped
+- Ui `2b3d7e6`: readiness lands only when playback advances past an earlier position at/beyond switch target (anchor rule; backward-seek reseats; no-frames fallback same rule locally).
+- Data: BLOCKED with evidence (request 005) — no Dart-reachable presented-frame signal or surface-clear in media_kit 1.2.6. Honest fix = vendored native signal (`app/third_party/media_kit_video/**`), assigned to ui in factory.yaml (orchestrator routing decision); UI native phase then BLOCKED-permission: enforcement is `.opencode/agents/factory-ui.md`, not regenerated, and orchestrator cannot edit it. **Operator action needed: re-run adapter regen, then re-dispatch 005 (trace-ready, ~6 files; presented-frame option; then data step 3 folds into framesReady).**
+
+## Verification (round 2)
+- Builder + independent verify PASS: 3 new tests red pre-fix → green; hover 30/30, hero+hover 36/36, full suite 743, analyze clean, architecture/l10n guards green.
+- Verify findings: F1 minor fallback parity hole (unreachable shipped) + F3 stale comments → bundled into pending 005 UI phase. F2 PR-body disclosure updated at push.
+- UX triage: 0 confirmed UX findings; 5 rejected, doc-debt confirmed (bundled 005), F2a/F5 deferred to 005. Scenario NOT RUN (no hover scenario exists; shell denied; benchmark exe points at main checkout). Report: `.factory/issues/139/ux-triage-round2.md`.
+
+## Residuals (round 2)
+- Pixel-level texture proof still requires operator runtime sweep on new head (A→B, rapid A→B→C, same-file re-hover, switch-while-loading, cold-start, paused hero) — sweep gate retained on PR.
+- Native presented-frame guarantee pending 005 after operator agent-file regeneration; Linux/macOS vendored parity follow-up.
+- Issue #139 stays OPEN/in-progress; PR #141 merge stays human + sweep-gated.
