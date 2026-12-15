@@ -145,3 +145,23 @@ REQUIRED and kept untouched.
   re-dispatch 005 steps 1–2 (ui) + step 3 (data).
 - Issue #139 stays OPEN until #143 merges. PR:
   https://github.com/mohamedkhaled2811/Learnflex/pull/143
+
+---
+
+# Round 5 (2026-12-15) — .factory artifacts pushed
+
+- Local round-4 `.factory` commits (`7db9581`, `26bfdc0`) pushed:
+  `9cc8364..26bfdc0`. Diff = `.factory/issues/139/*` only (3 files,
+  54 insertions); product code identical to verified `9cc8364`.
+- CI on `26bfdc0`: PR-trigger run `49521191498` SUCCESS; push-trigger
+  run `49521178384` cancelled (superseded duplicate, same SHA) —
+  same pattern as round 4, non-blocking.
+- PR #143: ready (not draft), `factory:reviewed` +
+  `factory:merge-recommended`, MERGEABLE. Labels still describe the
+  verified product diff; push touched no product files.
+- Requests 004/005 unchanged: `.opencode/agents/factory-ui.md` still
+  has no `app/third_party/**` glob (re-grepped 2026-12-15) — native
+  presented-frame guarantee still blocked on operator regeneration.
+- Unstaged `.opencode/agents/factory-orchestrator.md` change untouched.
+- Issue #139 stays OPEN until #143 merges (human). Operator re-sweep
+  on current head still advised before merge.
