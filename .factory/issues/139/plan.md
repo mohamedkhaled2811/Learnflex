@@ -131,3 +131,19 @@ Hover video A: snippet plays correctly. Hover video B: card briefly shows a bit 
   `edc2e9b` (merge `871f099`), before round-3 push. Cleanup commits are
   branch-only; follow-up PR #143 carries them to main. #141 labels removed
   (they described cleanup head). Issue #139 stays open until #143 merges.
+
+## Branch-update round 4 (2026-12-15) — behind main by 8
+- PR #143 head `3705bbb`: ready, `factory:reviewed` + `factory:merge-recommended`,
+  CI green — but 8 commits behind `origin/main` (PR #141 merge `871f099` +
+  issue-140 series). Main-side changes vs merge-base `edc2e9b` are disjoint
+  from cleanup files (`library_screen.dart`, `video_card.dart`,
+  `videos_section.dart`, new scroll-perf test) — checked by diff before merge.
+- Action: merge `origin/main` into branch (orchestrator git op; conflicts, if
+  any, abort to owning builders — none expected), push. Merge invalidates
+  round-3 verify: strip `factory:reviewed`/`factory:merge-recommended` back
+  to `factory:needs-review`, dispatch `factory-verify` on merged head, mirror
+  verdict + CI state onto labels. No product-code edits by orchestrator.
+- UX: merge introduces no new UI change from this issue; round-3 triage stands.
+- Requests 004/005 still blocked (factory-ui.md lacks third_party glob,
+  checked 2026-12-15) — unchanged, out of scope, disclosed on PR #143.
+- Unstaged `.opencode/agents/factory-orchestrator.md` deletion untouched.
