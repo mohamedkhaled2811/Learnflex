@@ -54,11 +54,6 @@ class MediaKitHeroPreviewPlayback implements FramesReadyPlayback {
     Duration? endAt,
     required bool playing,
   }) async {
-    // Unload the previous file before loading the new one, so its last
-    // frame cannot present under the new file until the new file's first
-    // frame lands. The stop also zeroes the video params, so
-    // [framesReady] falls before [open]'s params can rise.
-    await _player.stop();
     await _player.setVolume(0);
     await _player.open(
       Media(path, start: startAt, end: endAt),
