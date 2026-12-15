@@ -181,10 +181,22 @@ class _LibraryScreenState extends State<LibraryScreen>
     if (depth < offsets.length) offsets.length = depth;
     cubit.closeTo(depth);
     if (offset == null) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    // The grid builds its rows lazily, so its full extent is estimated from
+    // the rows laid out so far: a far jump lands short, then holds once the
+    // rows around the landing have been measured. Jump again while the
+    // estimate refines, a few times at most, until the offset holds.
+    void restore(double target, int attemptsLeft) {
       if (!scroll.hasClients) return;
-      scroll.jumpTo(offset.clamp(0, scroll.position.maxScrollExtent));
-    });
+      scroll.jumpTo(target.clamp(0, scroll.position.maxScrollExtent));
+      if (attemptsLeft <= 0) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !scroll.hasClients) return;
+        if ((scroll.offset - target).abs() < 0.5) return;
+        restore(target, attemptsLeft - 1);
+      });
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) => restore(offset, 3));
   }
 
   /// The mouse's back button: back to the library tab, else up one folder.
@@ -335,43 +347,55 @@ class _LibraryScreenState extends State<LibraryScreen>
             )
           : Listener(
               onPointerDown: onPointerDown,
-              child: SingleChildScrollView(
+              child: CustomScrollView(
                 controller: scroll,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        minHeight: LibrarySize.heroMinHeight,
-                      ),
-                      child: HeroBackdrop(
-                        video: preview,
-                        onTap: playFeatured,
-                        tapLabel: tapLabel,
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            headerFor(0),
-                            _hero(context, state, gutter),
-                          ],
+                slivers: [
+                  // The hero and the heading lines share one box, the heading
+                  // overlapping the hero's foot by the wrap's negative run
+                  // spacing, so its glass panels blur the hero behind them.
+                  SliverToBoxAdapter(
+                    child: Wrap(
+                      runSpacing: -AppScale.s24,
+                      children: [
+                        SizedBox(
+                          width: width,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minHeight: LibrarySize.heroMinHeight,
+                            ),
+                            child: HeroBackdrop(
+                              video: preview,
+                              onTap: playFeatured,
+                              tapLabel: tapLabel,
+                              child: Column(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  headerFor(0),
+                                  _hero(context, state, gutter),
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
+                        VideosHeading(
+                          key: section,
+                          state: state,
+                          gutter: gutter,
+                          onAddFolder: addFolder,
+                          onUp: up,
+                        ),
+                      ],
                     ),
-                    Transform.translate(
-                      offset: const Offset(0, -AppScale.s24),
-                      child: VideosSection(
-                        key: section,
-                        state: state,
-                        gutter: gutter,
-                        onAddFolder: addFolder,
-                        onOpen: (v) => play(v.path),
-                        onBrowse: browse,
-                        onUp: up,
-                        hoverController: _hoverController,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                  VideosSection(
+                    state: state,
+                    gutter: gutter,
+                    onOpen: (v) => play(v.path),
+                    onBrowse: browse,
+                    hoverController: _hoverController,
+                  ),
+                ],
               ),
             );
       final vocabTab =
