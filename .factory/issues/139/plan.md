@@ -16,3 +16,11 @@ Hover video A: snippet plays correctly. Hover video B: card briefly shows a bit 
 ## Notes
 - Fresh worktree: `flutter gen-l10n` in `app/` before tests.
 - Builder commits at green slices (named paths, never push).
+
+## Correction round 2 — operator runtime sweep FAIL (2026-12-15)
+- Operator reports: bug not fixed; video shows it still happening and further explains it.
+- Recording did NOT arrive (`bad recording data URL`) — not viewed, no details inferred from it.
+- Acceptance unchanged (all variants above). Correction dispatch pending operator's
+  text description of which variant(s) still bleed: A→B open switch, rapid sweep,
+  same-file re-hover/seek, or other; and whether frames are frozen or continuing.
+- PR #141 labels mirrored to FAIL: `factory:reviewed` + `factory:needs-work`.

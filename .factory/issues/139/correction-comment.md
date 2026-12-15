@@ -1,0 +1,1 @@
+Needs work — operator runtime sweep failed: bug still reproduces on PR #141 head. The attached recording failed to process (bad recording data URL), so its extra explanation was not received and nothing is inferred from it. Correction round 2 for #139 is pending a text description of the still-failing variant(s). Labels mirrored to FAIL: factory:reviewed + factory:needs-work.
