@@ -102,3 +102,46 @@ REQUIRED and kept untouched.
   (reviewed/merge-recommended removed; they described the cleanup head).
   Issue #139 remains OPEN until #143 merges. Operator re-sweep advised on
   #143 head before merging it (same code as verified round-3 head).
+
+---
+
+# Branch-update round 4 (2026-12-15) — merged main, re-verified
+
+## What happened
+- PR #143 head `3705bbb` was ready + `factory:reviewed` +
+  `factory:merge-recommended` + CI green, but 8 commits behind
+  `origin/main`. Merged `origin/main` into the branch (`9cc8364`, parents
+  `304b537` + `871f099`); no conflicts, no product-code edits by
+  orchestrator. Merge invalidated round-3 verify: labels stripped to
+  `factory:needs-review`, PR pushed.
+- Independence check (verify): main-side files since merge-base `edc2e9b`
+  (`library_screen.dart`, `video_card.dart`, `videos_section.dart`,
+  scroll-perf test, `.factory/issues/140/*`) are disjoint from the 3
+  cleanup files; cleanup content byte-identical to round-3 verified head
+  `67a55e1`; main versions of its files taken clean.
+
+## Verification (round 4)
+- factory-verify PASS on `9cc8364`: diff vs main = exactly the 2 cleanup
+  removals (62 deletions/0 additions, 3 code/test files) + `.factory`
+  artifacts; required mechanisms intact (generation gate, switch queue,
+  bounded retired tokens, advance gate — file:line in verify report);
+  `flutter analyze` clean; `flutter test` **746 passed / 0 failed**
+  (742 round-3 + main-side #140 tests). Sidecar pytest N/A (untouched).
+- CI on `9cc8364`: PR-trigger run `49518652274` success. Push-trigger
+  run `49518638175` on same SHA cancelled (superseded duplicate) —
+  non-blocking; PR checks show pass.
+- Labels mirrored: `factory:reviewed` + `factory:merge-recommended`
+  (PASS + CI green). PR ready (not draft). Merge stays human.
+- UX: no new UI change from this issue in round 4; round-3 triage stands
+  (0 confirmed new).
+
+## Residuals (unchanged)
+- Operator re-sweep on #143 head still advised before merge (open path
+  changed in cleanup; pixel-level evidence only from runtime).
+- Requests 004/005 untouched, still blocked: `.opencode/agents/factory-ui.md`
+  has no `app/third_party/**` glob (re-checked 2026-12-15) despite
+  factory.yaml amendment. Advance gate remains sole protection,
+  disclosed on PR. Operator action: regenerate agent permissions, then
+  re-dispatch 005 steps 1–2 (ui) + step 3 (data).
+- Issue #139 stays OPEN until #143 merges. PR:
+  https://github.com/mohamedkhaled2811/Learnflex/pull/143

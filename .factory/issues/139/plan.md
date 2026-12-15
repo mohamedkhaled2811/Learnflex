@@ -147,3 +147,13 @@ Hover video A: snippet plays correctly. Hover video B: card briefly shows a bit 
 - Requests 004/005 still blocked (factory-ui.md lacks third_party glob,
   checked 2026-12-15) — unchanged, out of scope, disclosed on PR #143.
 - Unstaged `.opencode/agents/factory-orchestrator.md` deletion untouched.
+
+## Branch-update round 4 — outcome (2026-12-15)
+- Merged `origin/main` → `9cc8364` (parents `304b537` + `871f099`), pushed.
+- factory-verify PASS on merged head: analyze clean, 746/746 tests,
+  cleanup files byte-identical to round-3 verified `67a55e1`, required
+  mechanisms intact, requests 004/005 untouched.
+- CI: PR-trigger run `49518652274` success on `9cc8364` (push-trigger
+  duplicate cancelled, same SHA).
+- Labels: `factory:reviewed` + `factory:merge-recommended` restored.
+  Full narrative: `.factory/issues/139/summary.md` round-4 section.
