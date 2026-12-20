@@ -1,0 +1,36 @@
+name: Release
+
+# Push a tag like v1.2.0 on any commit and this builds the app for all three
+# desktop platforms, then attaches the packaged builds to a GitHub Release.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read # build jobs only check out the repository
+
+jobs:
+  windows:
+    uses: ./.github/workflows/windows-build.yml
+  macos:
+    uses: ./.github/workflows/macos-build.yml
+  linux:
+    uses: ./.github/workflows/linux-build.yml
+
+  release:
+    needs: [windows, macos, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the release and upload assets
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*
+          generate_release_notes: true
+          # Tags with a suffix such as v1.0.0-beta.1 are marked pre-release.
+          prerelease: ${{ contains(github.ref_name, '-') }}

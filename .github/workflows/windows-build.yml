@@ -1,9 +1,8 @@
 name: Windows build
 
 on:
+  workflow_call: # called by release.yml for tagged releases
   workflow_dispatch:
-  push:
-    tags: ['v*']
 
 jobs:
   build:
@@ -24,7 +23,16 @@ jobs:
         working-directory: app
       - run: cp -r sidecar/dist/learnflex-sidecar app/build/windows/x64/runner/Release/
 
+      # One folder inside the archive, so extracting it does not scatter the
+      # DLLs and data folder into the user's current directory.
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force package/Learnflex | Out-Null
+          Copy-Item -Recurse app/build/windows/x64/runner/Release/* package/Learnflex
+          7z a -tzip Learnflex-windows-x64.zip package/Learnflex
+
       - uses: actions/upload-artifact@v4
         with:
-          name: Learnflex-windows
-          path: app/build/windows/x64/runner/Release/
+          name: Learnflex-windows-x64
+          path: Learnflex-windows-x64.zip
