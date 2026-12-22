@@ -72,7 +72,7 @@ void main() {
   testWidgets('search narrows the films by title', (tester) async {
     await pump(tester);
 
-    await tester.tap(find.byTooltip('Search films'));
+    await tester.tap(find.byTooltip('Search videos'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'ron');
     await tester.pumpAndSettle();
@@ -81,7 +81,7 @@ void main() {
 
     await tester.enterText(find.byType(TextField), 'zz');
     await tester.pumpAndSettle();
-    expect(find.text('No film matches “zz”.'), findsOneWidget);
+    expect(find.text('No video matches “zz”.'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Close search'));
     await tester.pumpAndSettle();

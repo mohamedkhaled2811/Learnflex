@@ -144,18 +144,18 @@ void main() {
     });
     await pump(tester);
 
-    expect(find.text('DUE IN THIS FILM · 2'), findsOneWidget);
-    expect(find.text('word 1 of 2 from this film'), findsOneWidget);
+    expect(find.text('DUE IN THIS VIDEO · 2'), findsOneWidget);
+    expect(find.text('word 1 of 2 from this video'), findsOneWidget);
     expect(find.text('Ronin'), findsOneWidget);
 
     // The timeline opens the word it names.
     await tester.tap(find.text('bail').first);
     await tester.pumpAndSettle();
-    expect(find.text('word 2 of 2 from this film'), findsOneWidget);
+    expect(find.text('word 2 of 2 from this video'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Next film'));
+    await tester.tap(find.byTooltip('Next video'));
     await tester.pumpAndSettle();
-    expect(find.text('DUE IN THIS FILM · 1'), findsOneWidget);
+    expect(find.text('DUE IN THIS VIDEO · 1'), findsOneWidget);
     expect(find.text('Ronin'), findsOneWidget);
   });
 

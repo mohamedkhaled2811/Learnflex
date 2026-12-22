@@ -156,18 +156,18 @@ void main() {
   testWidgets('a film filter can be set back to any', (tester) async {
     await pump(tester);
 
-    await tester.tap(find.text('Film: any'));
+    await tester.tap(find.text('Video: any'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Heat').last);
     await tester.pumpAndSettle();
     expect(paths.last, contains('media_id=m1'));
 
-    await tester.tap(find.text('Film: Heat'));
+    await tester.tap(find.text('Video: Heat'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('any').last);
     await tester.pumpAndSettle();
     expect(paths.last, isNot(contains('media_id')));
-    expect(find.text('Film: any'), findsOneWidget);
+    expect(find.text('Video: any'), findsOneWidget);
   });
 
   testWidgets('a missing file disables Play clip', (tester) async {
