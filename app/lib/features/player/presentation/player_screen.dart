@@ -348,7 +348,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   String? get mediaId => playback.state.session?.mediaId;
 
   void replayCue(Cue cue) {
-    unawaited(widget.player.seek(cue.start + sub.state.offset));
+    unawaited(playback.seekTo(cue.start + sub.state.offset));
     unawaited(widget.player.play());
   }
 
@@ -679,6 +679,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         at: offered,
                         onAnswer: (resume) =>
                             unawaited(playback.answerResume(resume)),
+                        onDismiss: playback.dismissResumeOffer,
                       ),
                     ),
                   if (session.prewatch && session.path != null)
@@ -867,6 +868,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                 nativeSource: sub.nativeSource,
                                 onNative: selectNative,
                                 onReplay: replayLine,
+                                onSeek: playback.seekTo,
                                 onTranslateLine: translateLine,
                                 markers: markers,
                                 pauseOnUnknown:

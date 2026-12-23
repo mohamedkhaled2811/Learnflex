@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -23,11 +24,15 @@ class Timeline extends StatefulWidget {
     required this.player,
     required this.loop,
     required this.markers,
+    required this.onSeek,
   });
 
   final VideoPlayerRepository player;
   final LoopRange loop;
   final List<Marker> markers;
+
+  /// Seeks to a spot and saves it as where the learner now is.
+  final Future<void> Function(Duration) onSeek;
 
   @override
   State<Timeline> createState() => _TimelineState();
@@ -85,8 +90,8 @@ class _TimelineState extends State<Timeline> {
         );
         double frac(Offset p) => (p.dx / c.maxWidth).clamp(0.0, 1.0);
         void seek(double f) =>
-            widget.player.seek(widget.player.now.duration * f);
-        void seekTo(Duration to) => widget.player.seek(to);
+            unawaited(widget.onSeek(widget.player.now.duration * f));
+        void seekTo(Duration to) => unawaited(widget.onSeek(to));
         final duration = widget.player.now.duration;
         final position = drag == null
             ? widget.player.positionNow
@@ -103,7 +108,7 @@ class _TimelineState extends State<Timeline> {
           final hit = _near(clusters, p.dx);
           if (hit == null) return seek(frac(p));
           final to = hit.first - _runUp;
-          widget.player.seek(to.isNegative ? Duration.zero : to);
+          seekTo(to.isNegative ? Duration.zero : to);
         }
 
         return OverlayPortal(

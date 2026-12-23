@@ -84,6 +84,7 @@
   "@resumeQuestion": {"placeholders": {"time": {"type": "Object"}}},
   "resume": "متابعة",
   "startOver": "البدء من جديد",
+  "dismissResumeOffer": "إخفاء عرض المتابعة",
   "cantPlayFile": "تعذّر تشغيل هذا الملف",
   "readingFile": "جارٍ قراءة الملف…",
   "containerLabel": "الحاوية: {container}",

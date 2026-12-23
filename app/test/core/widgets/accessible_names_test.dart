@@ -74,6 +74,7 @@ void main() {
     final player = FakeVideoPlayer()
       ..snapshot = const PlaybackSnapshot(duration: Duration(seconds: 100))
       ..at = const Duration(seconds: 30);
+    final seeks = <Duration>[];
     await _pump(
       tester,
       SizedBox(
@@ -82,6 +83,7 @@ void main() {
           player: player,
           loop: const LoopRange(),
           markers: const [],
+          onSeek: (to) async => seeks.add(to),
         ),
       ),
     );
@@ -101,10 +103,7 @@ void main() {
     );
     seek.properties.onIncrease!();
     seek.properties.onDecrease!();
-    expect(player.seeks, [
-      const Duration(seconds: 35),
-      const Duration(seconds: 25),
-    ]);
+    expect(seeks, [const Duration(seconds: 35), const Duration(seconds: 25)]);
     handle.dispose();
   });
 }
