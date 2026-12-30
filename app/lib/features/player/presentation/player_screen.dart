@@ -42,6 +42,7 @@ import 'package:learnflex/features/player/presentation/cubit/controls_state.dart
 import 'package:learnflex/features/player/presentation/cubit/playback_cubit.dart';
 import 'package:learnflex/features/player/presentation/cubit/playback_state.dart';
 import 'package:learnflex/features/player/presentation/services/keyboard_shortcuts.dart';
+import 'package:learnflex/features/player/presentation/services/window_fullscreen.dart';
 import 'package:learnflex/features/player/presentation/widgets/control_bar.dart';
 import 'package:learnflex/features/player/presentation/widgets/deck_and_transcription.dart';
 import 'package:learnflex/features/player/presentation/widgets/playback_error_view.dart';
@@ -68,7 +69,6 @@ import 'package:learnflex/features/word_cards/domain/entities/word_card.dart';
 import 'package:learnflex/features/word_cards/domain/repositories/deck_repository.dart';
 import 'package:learnflex/features/word_cards/presentation/cubit/deck_cubit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
-import 'package:window_manager/window_manager.dart';
 
 class PlayerScreen extends StatefulWidget {
   const PlayerScreen({
@@ -102,9 +102,17 @@ class PlayerScreen extends StatefulWidget {
   State<PlayerScreen> createState() => _PlayerScreenState();
 }
 
-class _PlayerScreenState extends State<PlayerScreen> with WindowListener {
+class _PlayerScreenState extends State<PlayerScreen> {
   /// The player's keys, registered for as long as the screen is on.
   late final KeyboardShortcuts shortcuts;
+
+  /// The window's fullscreen, as the window answers it: the one way in, out and
+  /// back to the truth.
+  late final WindowFullscreen windowFullscreen;
+
+  /// The controls, kept for the screen's going: the window outlives the visit,
+  /// so leaving it windowed is the last thing this screen does.
+  late final ControlsCubit _controls;
 
   /// The pre-watch analysis of the loaded source, and the speech recognition
   /// that can make one. Each belongs to one source or one file, so the screen
@@ -142,13 +150,15 @@ class _PlayerScreenState extends State<PlayerScreen> with WindowListener {
   @override
   void initState() {
     super.initState();
-    windowManager.addListener(this);
+    _controls = context.read<ControlsCubit>();
+    windowFullscreen = WindowFullscreen(_controls)..listen();
     shortcuts = KeyboardShortcuts(
       context: context,
       playback: playback,
       subtitles: sub,
       feed: feed,
-      controls: context.read<ControlsCubit>(),
+      controls: _controls,
+      windowFullscreen: windowFullscreen,
       onQuizAnswer: answerQuizKey,
       onTranslateLine: translateLine,
     )..register();
@@ -158,9 +168,14 @@ class _PlayerScreenState extends State<PlayerScreen> with WindowListener {
 
   @override
   void dispose() {
-    windowManager.removeListener(this);
-    // The bar is the window's, and the window outlives the visit: it comes
-    // back for whatever screen follows this one, once this frame is done.
+    windowFullscreen.stop();
+    // The window outlives the visit, so no screen after this one inherits a
+    // fullscreen window: it goes back to the windowed window it was. Asked of
+    // the controls rather than of the window, because the controls go with
+    // this screen and the request has to be out before they do.
+    unawaited(_controls.leaveFullscreen());
+    // The bar is the window's too: it comes back for whatever screen follows
+    // this one, once this frame is done.
     SchedulerBinding.instance.addPostFrameCallback(
       (_) => titleBarShown.value = true,
     );
@@ -170,20 +185,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WindowListener {
     unawaited(transcription?.cancel());
     unawaited(transcription?.close());
     super.dispose();
-  }
-
-  /// The window entered fullscreen without this screen asking: the OS's own
-  /// key, or the window manager. The controls take the window's word for it.
-  @override
-  void onWindowEnterFullScreen() => _windowFullscreen(true);
-
-  /// The window left fullscreen the same way.
-  @override
-  void onWindowLeaveFullScreen() => _windowFullscreen(false);
-
-  void _windowFullscreen(bool fullscreen) {
-    if (!mounted) return;
-    context.read<ControlsCubit>().syncWindowFullscreen(fullscreen);
   }
 
   /// A file opened from the player itself: no saved position is asked for, and
@@ -450,8 +451,11 @@ class _PlayerScreenState extends State<PlayerScreen> with WindowListener {
     await showProviderSettingsDialog(context);
   }
 
+  /// The words screen is not the player: the window goes back to the windowed
+  /// window it was before that screen is put over this one.
   Future<void> openVocabulary() async {
     await widget.player.pause();
+    await windowFullscreen.leave();
     if (!mounted) return;
     await Navigator.of(context).pushNamed(Routes.vocabulary);
   }
@@ -646,11 +650,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WindowListener {
                         behavior: HitTestBehavior.opaque,
                         onDoubleTap: session.path == null
                             ? null
-                            : () => unawaited(
-                                context
-                                    .read<ControlsCubit>()
-                                    .toggleFullscreen(),
-                              ),
+                            : () => unawaited(windowFullscreen.toggle()),
                         child: VideoStage(
                           controller: widget.surface,
                           rotate: session.session?.rotate ?? 0,
@@ -903,11 +903,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WindowListener {
                                   onAbLoop: context
                                       .read<ControlsCubit>()
                                       .cycleLoop,
-                                  onFullscreen: () => unawaited(
-                                    context
-                                        .read<ControlsCubit>()
-                                        .toggleFullscreen(),
-                                  ),
+                                  onFullscreen: () =>
+                                      unawaited(windowFullscreen.toggle()),
                                   sources: sub.sources,
                                   source: sub.source,
                                   onSource: selectSource,

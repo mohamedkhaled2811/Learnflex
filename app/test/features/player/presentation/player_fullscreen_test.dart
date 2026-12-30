@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:learnflex/core/routing/routes.dart';
 import 'package:learnflex/core/widgets/title_bar.dart';
 import 'package:learnflex/features/chat/domain/repositories/chat_repository.dart';
 import 'package:learnflex/features/chat/domain/usecases/ask_question.dart';
@@ -29,6 +30,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../support/fake_video_player.dart';
+import 'fake_window.dart';
 
 class FakePlaybackCubit extends MockCubit<PlaybackState>
     implements PlaybackCubit {}
@@ -82,6 +84,7 @@ void main() {
   const mouseDevice = 1;
 
   late FakeVideoPlayer player;
+  late FakeWindow window;
   late ControlsCubit controls;
   var made = false;
   late FeedCubit feed;
@@ -155,16 +158,22 @@ void main() {
   }
 
   /// [open] is the file on screen: without one there is no picture to give
-  /// the window to.
-  Future<void> pumpPlayer(WidgetTester tester, {bool open = true}) async {
+  /// the window to. [prewatch] is that file still at the pre-watch screen.
+  Future<void> pumpPlayer(
+    WidgetTester tester, {
+    bool open = true,
+    bool prewatch = false,
+    Size size = const Size(800, 600),
+  }) async {
+    window = FakeWindow();
     if (open) {
       when(() => playback.state)
-          .thenReturn(const PlaybackState(path: 'film.mp4'));
+          .thenReturn(PlaybackState(path: 'film.mp4', prewatch: prewatch));
     }
-    player = FakeVideoPlayer();
+    player = WindowedPlayer(window);
     controls = ControlsCubit(player, hideAfter: hideAfter);
     made = true;
-    tester.view.physicalSize = const Size(800, 600);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -172,6 +181,7 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
+        routes: {Routes.vocabulary: (_) => const SizedBox.shrink()},
         home: MultiBlocProvider(
           providers: [
             BlocProvider<PlaybackCubit>.value(value: playback),
@@ -228,6 +238,8 @@ void main() {
   }
 
   /// The window's own fullscreen event, as the window manager reports it.
+  /// The window's own state is what the event is about, so the test sets
+  /// that too: [FakeWindow.fullscreen].
   Future<void> windowSays(WidgetTester tester, String eventName) async {
     await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .handlePlatformMessage(
@@ -265,17 +277,117 @@ void main() {
     expect(player.fullscreen, isEmpty);
   });
 
+  testWidgets('a window that is already fullscreen comes out on the next '
+      'double-click, whatever the controls last heard', (tester) async {
+    await pumpPlayer(tester);
+    // The window went fullscreen and the controls were never told: the toggle
+    // must ask the window which way it goes, not the state it believes.
+    window.fullscreen = true;
+
+    await doubleClick(tester);
+
+    expect(window.fullscreen, isFalse);
+    expect(controls.state.fullscreen, isFalse);
+    expect(controls.state.fullscreen, window.fullscreen);
+  });
+
   testWidgets('the window fullscreen entered from outside reaches the '
       'controls, without asking the engine', (tester) async {
     await pumpPlayer(tester);
 
+    window.fullscreen = true;
     await windowSays(tester, 'enter-full-screen');
     expect(controls.state.fullscreen, isTrue);
     expect(player.fullscreen, isEmpty);
 
+    window.fullscreen = false;
     await windowSays(tester, 'leave-full-screen');
     expect(controls.state.fullscreen, isFalse);
     expect(player.fullscreen, isEmpty);
+  });
+
+  testWidgets('a window event the window no longer agrees with leaves the '
+      'controls where the window really is', (tester) async {
+    await pumpPlayer(tester);
+    // A fullscreen the window has already given up while its event was on its
+    // way: the controls take the window at its word, not the event's.
+    window.fullscreen = false;
+
+    await windowSays(tester, 'enter-full-screen');
+
+    expect(controls.state.fullscreen, isFalse);
+  });
+
+  testWidgets('leaving the player leaves the windowed window behind', (
+    tester,
+  ) async {
+    await pumpPlayer(tester);
+    await doubleClick(tester);
+    expect(window.fullscreen, isTrue);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+
+    expect(window.fullscreen, isFalse);
+    expect(player.fullscreen, [true, false]);
+  });
+
+  testWidgets('Escape leaves fullscreen from the pre-watch screen', (
+    tester,
+  ) async {
+    await pumpPlayer(tester, prewatch: true, size: const Size(1280, 800));
+    await controls.toggleFullscreen();
+    expect(window.fullscreen, isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester);
+
+    expect(window.fullscreen, isFalse);
+    expect(controls.state.fullscreen, window.fullscreen);
+  });
+
+  testWidgets('the control bar button turns the window over both ways', (
+    tester,
+  ) async {
+    await pumpPlayer(tester);
+    final l10n = AppLocalizations.of(tester.element(find.byType(PlayerScreen)));
+
+    await tester.tap(find.byTooltip(l10n.fullscreen));
+    await settle(tester);
+    expect(window.fullscreen, isTrue);
+    expect(controls.state.fullscreen, window.fullscreen);
+
+    await tester.tap(find.byTooltip(l10n.exitFullscreen));
+    await settle(tester);
+    expect(window.fullscreen, isFalse);
+    expect(controls.state.fullscreen, window.fullscreen);
+  });
+
+  testWidgets('a screen put over the player does not inherit its fullscreen', (
+    tester,
+  ) async {
+    await pumpPlayer(tester);
+    await doubleClick(tester);
+    expect(window.fullscreen, isTrue);
+    final l10n = AppLocalizations.of(tester.element(find.byType(PlayerScreen)));
+
+    await tester.tap(find.byTooltip(l10n.vocabulary));
+    await settle(tester);
+
+    expect(window.fullscreen, isFalse);
+  });
+
+  testWidgets('Escape leaves fullscreen the controls never heard of', (
+    tester,
+  ) async {
+    await pumpPlayer(tester);
+    window.fullscreen = true;
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester);
+
+    expect(window.fullscreen, isFalse);
+    expect(controls.state.fullscreen, isFalse);
   });
 
   testWidgets('fullscreen entered from outside leaves the pointer a way back '

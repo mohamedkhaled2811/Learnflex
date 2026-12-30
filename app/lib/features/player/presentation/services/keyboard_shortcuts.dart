@@ -6,6 +6,7 @@ import 'package:learnflex/core/input/shortcuts_manager.dart';
 import 'package:learnflex/features/feed/presentation/cubit/feed_cubit.dart';
 import 'package:learnflex/features/player/presentation/cubit/controls_cubit.dart';
 import 'package:learnflex/features/player/presentation/cubit/playback_cubit.dart';
+import 'package:learnflex/features/player/presentation/services/window_fullscreen.dart';
 import 'package:learnflex/features/subtitles/presentation/cubit/subtitles_cubit.dart';
 
 /// The player's keys (SPEC › Keyboard shortcuts), in one place rather than in
@@ -18,9 +19,10 @@ import 'package:learnflex/features/subtitles/presentation/cubit/subtitles_cubit.
 /// and Space would also press the focused button. The handler has to be taken
 /// off again when the screen goes, which is what [unregister] is for.
 ///
-/// One key, one call on the cubit that owns what it changes. Two keys are not
-/// that: the pre-watch quiz is read off the analysis the screen holds, and C
-/// posts a card through the screen's own line lookup, so both are passed in.
+/// One key, one call on what owns what it changes. Two keys are not that: the
+/// pre-watch quiz is read off the analysis the screen holds, and C posts a card
+/// through the screen's own line lookup, so both are passed in. F and Escape
+/// are the window's, which is asked what it really is before either is obeyed.
 class KeyboardShortcuts {
   KeyboardShortcuts({
     required this.context,
@@ -28,6 +30,7 @@ class KeyboardShortcuts {
     required this.subtitles,
     required this.feed,
     required this.controls,
+    required this.windowFullscreen,
     required this.onQuizAnswer,
     required this.onTranslateLine,
   });
@@ -40,6 +43,10 @@ class KeyboardShortcuts {
   final SubtitlesCubit subtitles;
   final FeedCubit feed;
   final ControlsCubit controls;
+
+  /// The window's fullscreen, which F turns over and Escape leaves, whichever
+  /// screen the player is showing at the time.
+  final WindowFullscreen windowFullscreen;
 
   /// K and D, or the arrows, on the pre-watch screen: answer the next quiz card
   /// with [known]. Answers false when there is no card left to answer, so the
@@ -85,16 +92,21 @@ class KeyboardShortcuts {
       return false;
     }
     final key = e.logicalKey;
+    final repeat = e is KeyRepeatEvent;
     // The focused node belongs to a Focus inside EditableText, hence the
     // ancestor lookup: while a question is being typed, Escape is the only key
-    // of ours.
+    // of ours, and it leaves the field and the window with it.
     final focused = FocusManager.instance.primaryFocus?.context;
-    if (focused?.findAncestorStateOfType<EditableTextState>() != null) {
-      if (key != AppKeys.leave) return false;
-      FocusManager.instance.primaryFocus!.unfocus();
+    final typing = focused?.findAncestorStateOfType<EditableTextState>() != null;
+    // Escape leaves fullscreen wherever the player stands: at the pre-watch
+    // screen, in the middle of a film, and with the ask box being typed in.
+    if (key == AppKeys.leave) {
+      if (repeat) return false;
+      if (typing) FocusManager.instance.primaryFocus!.unfocus();
+      unawaited(windowFullscreen.leave());
       return true;
     }
-    final repeat = e is KeyRepeatEvent;
+    if (typing) return false;
     if (playback.state.prewatch) {
       final known = switch (key) {
         AppKeys.quizKnown || AppKeys.seekForward => true,
@@ -115,13 +127,12 @@ class KeyboardShortcuts {
       AppKeys.playPause => () => unawaited(playback.playOrPause()),
       AppKeys.ask => ask,
       AppKeys.togglePanel => feed.togglePanel,
-      AppKeys.fullscreen => () => unawaited(controls.toggleFullscreen()),
+      AppKeys.fullscreen => () => unawaited(windowFullscreen.toggle()),
       AppKeys.replayLine => replayLine,
       AppKeys.translateLine => onTranslateLine,
       AppKeys.replayLineSlow => () => replayLine(slow: true),
       AppKeys.toggleBlur => subtitles.toggleBlur,
       AppKeys.toggleNativeLine => subtitles.toggleNativeLine,
-      AppKeys.leave => () => unawaited(controls.leaveFullscreen()),
       _ => null,
     };
     action?.call();
