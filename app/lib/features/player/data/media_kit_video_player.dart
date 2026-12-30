@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:learnflex/features/player/data/player_window.dart';
 import 'package:learnflex/features/player/domain/entities/loop_range.dart';
 import 'package:learnflex/features/player/domain/entities/playback_snapshot.dart';
 import 'package:learnflex/features/player/domain/entities/player_track.dart';
@@ -19,7 +20,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 /// so a learner opening a second film reuses the engine rather than building
 /// another.
 class MediaKitVideoPlayer implements VideoPlayerRepository {
-  MediaKitVideoPlayer() {
+  MediaKitVideoPlayer({this.window = const PlayerWindow()}) {
     // The app turns rotated video itself, by the angle `POST /media/open`
     // returns: libmpv 0.34's CPU output path asserts on rotated frames and takes
     // the process with it (docs/DECISIONS.md).
@@ -38,6 +39,9 @@ class MediaKitVideoPlayer implements VideoPlayerRepository {
   }
 
   final Player _player = Player();
+
+  /// The app window whose fullscreen the player drives.
+  final PlayerWindow window;
   final _snapshots = StreamController<PlaybackSnapshot>.broadcast();
   final _watching = <StreamSubscription<Object?>>[];
 
@@ -109,9 +113,8 @@ class MediaKitVideoPlayer implements VideoPlayerRepository {
   Future<void> stepFrame() => _mpv.command(['frame-step']);
 
   @override
-  Future<void> setFullscreen(bool fullscreen) => fullscreen
-      ? defaultEnterNativeFullscreen()
-      : defaultExitNativeFullscreen();
+  Future<void> setFullscreen(bool fullscreen) =>
+      window.setFullscreen(fullscreen);
 
   PlaybackSnapshot _snapshot() {
     final state = _player.state;

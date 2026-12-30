@@ -4,6 +4,15 @@ import 'package:learnflex/features/player/presentation/cubit/controls_cubit.dart
 
 import '../../../../support/fake_video_player.dart';
 
+/// An engine whose window refuses to change fullscreen.
+class _RefusingWindow extends FakeVideoPlayer {
+  @override
+  Future<void> setFullscreen(bool fullscreen) async {
+    await super.setFullscreen(fullscreen);
+    throw StateError('the window refused');
+  }
+}
+
 void main() {
   late FakeVideoPlayer player;
   late ControlsCubit cubit;
@@ -14,6 +23,13 @@ void main() {
   });
 
   tearDown(() => cubit.close());
+
+  /// A cubit whose chrome hides after [ms] milliseconds without activity.
+  ControlsCubit shortCubit({int ms = 20}) =>
+      ControlsCubit(player, hideAfter: Duration(milliseconds: ms));
+
+  Future<void> pastHide() =>
+      Future<void>.delayed(const Duration(milliseconds: 80));
 
   test('fullscreen is the window’s, and the engine is told', () async {
     await cubit.toggleFullscreen();
@@ -34,6 +50,85 @@ void main() {
 
     expect(await cubit.leaveFullscreen(), isTrue);
     expect(cubit.state.fullscreen, isFalse);
+  });
+
+  test('a window that refuses fullscreen leaves the state as it was', () async {
+    await cubit.close();
+    final refusing = _RefusingWindow();
+    cubit = ControlsCubit(refusing);
+
+    await cubit.toggleFullscreen();
+
+    expect(refusing.fullscreen, [true]);
+    expect(cubit.state.fullscreen, isFalse);
+    expect(await cubit.leaveFullscreen(), isFalse);
+  });
+
+  test('a refusal to leave fullscreen keeps the window’s fullscreen', () async {
+    await cubit.close();
+    final refusing = _RefusingWindow();
+    cubit = ControlsCubit(refusing);
+    cubit.syncWindowFullscreen(true);
+
+    await cubit.toggleFullscreen();
+
+    expect(cubit.state.fullscreen, isTrue);
+  });
+
+  test('the window’s own fullscreen is taken without asking the engine', () {
+    cubit.syncWindowFullscreen(true);
+
+    expect(cubit.state.fullscreen, isTrue);
+    expect(player.fullscreen, isEmpty);
+
+    cubit.syncWindowFullscreen(false);
+
+    expect(cubit.state.fullscreen, isFalse);
+    expect(player.fullscreen, isEmpty);
+  });
+
+  test('the window leaving fullscreen on its own is not a leave to ask', () async {
+    await cubit.toggleFullscreen();
+    cubit.syncWindowFullscreen(false);
+
+    expect(cubit.state.fullscreen, isFalse);
+    expect(await cubit.leaveFullscreen(), isFalse);
+    expect(player.fullscreen, [true]);
+  });
+
+  test('the window changing fullscreen counts as activity', () async {
+    await cubit.close();
+    cubit = shortCubit();
+    cubit.setPlaying(true);
+    await pastHide();
+    expect(cubit.state.idle, isTrue);
+
+    cubit.syncWindowFullscreen(true);
+
+    expect(cubit.state.idle, isFalse);
+
+    // The wait restarted: the chrome goes again after a full wait.
+    await pastHide();
+    expect(cubit.state.idle, isTrue);
+  });
+
+  test('entering and leaving fullscreen shows the chrome again', () async {
+    await cubit.close();
+    cubit = shortCubit();
+    cubit.setPlaying(true);
+    await pastHide();
+    expect(cubit.state.idle, isTrue);
+
+    await cubit.toggleFullscreen();
+    expect(cubit.state.fullscreen, isTrue);
+    expect(cubit.state.idle, isFalse);
+
+    await pastHide();
+    expect(cubit.state.idle, isTrue);
+
+    await cubit.leaveFullscreen();
+    expect(cubit.state.fullscreen, isFalse);
+    expect(cubit.state.idle, isFalse);
   });
 
   test('the A-B button walks A, then B, then clear', () {
@@ -57,13 +152,6 @@ void main() {
       LoopRange.none,
     ]);
   });
-
-  /// A cubit whose bar hides after [ms] milliseconds without activity.
-  ControlsCubit shortCubit({int ms = 20}) =>
-      ControlsCubit(player, hideAfter: Duration(milliseconds: ms));
-
-  Future<void> pastHide() =>
-      Future<void>.delayed(const Duration(milliseconds: 80));
 
   test('the bar stays put while the pointer is over it', () async {
     await cubit.close();

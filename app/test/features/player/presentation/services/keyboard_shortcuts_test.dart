@@ -13,6 +13,7 @@ import 'package:learnflex/features/player/domain/usecases/seek_by.dart';
 import 'package:learnflex/features/player/presentation/cubit/controls_cubit.dart';
 import 'package:learnflex/features/player/presentation/cubit/playback_cubit.dart';
 import 'package:learnflex/features/player/presentation/services/keyboard_shortcuts.dart';
+import 'package:learnflex/features/player/presentation/services/window_fullscreen.dart';
 import 'package:learnflex/features/subtitles/domain/entities/cue.dart';
 import 'package:learnflex/features/subtitles/domain/entities/subtitle_load_update.dart';
 import 'package:learnflex/features/subtitles/domain/entities/subtitle_source.dart';
@@ -23,6 +24,7 @@ import 'package:learnflex/features/word_cards/domain/repositories/word_card_repo
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/fake_video_player.dart';
+import '../fake_window.dart';
 
 class FakeMedia extends Mock implements MediaRepository {}
 
@@ -53,6 +55,7 @@ final oneLine = [
 
 void main() {
   late FakeVideoPlayer player;
+  late FakeWindow window;
   late FakeMedia media;
   late FakePreferences preferences;
   late FakeSubtitles subtitleRepo;
@@ -62,6 +65,7 @@ void main() {
   late SubtitlesCubit subtitles;
   late FeedCubit feed;
   late ControlsCubit controls;
+  late WindowFullscreen windowFullscreen;
 
   /// What K and D answered, and whether the quiz still has a card to answer.
   late List<bool> answered;
@@ -77,7 +81,8 @@ void main() {
   });
 
   setUp(() {
-    player = FakeVideoPlayer();
+    window = FakeWindow();
+    player = WindowedPlayer(window);
     media = FakeMedia();
     preferences = FakePreferences();
     subtitleRepo = FakeSubtitles();
@@ -145,6 +150,7 @@ void main() {
     // A bar that hides a second after the last activity while playing, so the
     // timer it arms is run inside the test rather than left pending.
     controls = ControlsCubit(player, hideAfter: const Duration(seconds: 1));
+    windowFullscreen = WindowFullscreen(controls);
   });
 
   tearDown(() async {
@@ -175,6 +181,7 @@ void main() {
       subtitles: subtitles,
       feed: feed,
       controls: controls,
+      windowFullscreen: windowFullscreen,
       onQuizAnswer: (known) {
         if (!quizOpen) return false;
         answered.add(known);
@@ -324,6 +331,49 @@ void main() {
     );
   });
 
+  testWidgets('Escape leaves fullscreen from the ask box being typed in', (
+    tester,
+  ) async {
+    final shortcuts = await mounted(
+      tester,
+      body: const Material(child: TextField()),
+    );
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    await controls.toggleFullscreen();
+
+    expect(shortcuts.onKey(press(LogicalKeyboardKey.escape)), isTrue);
+    await tester.pump();
+
+    expect(player.fullscreen, [true, false]);
+  });
+
+  testWidgets('Escape leaves fullscreen at the pre-watch screen', (
+    tester,
+  ) async {
+    final shortcuts = await mounted(tester);
+    await playback.open((path: '/films/one.mkv', resume: null, prewatch: true));
+    await controls.toggleFullscreen();
+
+    expect(shortcuts.onKey(press(LogicalKeyboardKey.escape)), isTrue);
+    await tester.pump();
+
+    expect(player.fullscreen, [true, false]);
+  });
+
+  testWidgets('F turns the window over both ways', (tester) async {
+    final shortcuts = await mounted(tester);
+
+    expect(shortcuts.onKey(press(LogicalKeyboardKey.keyF)), isTrue);
+    await tester.pump();
+    expect(window.fullscreen, isTrue);
+
+    expect(shortcuts.onKey(press(LogicalKeyboardKey.keyF)), isTrue);
+    await tester.pump();
+    expect(window.fullscreen, isFalse);
+    expect(player.fullscreen, [true, false]);
+  });
+
   testWidgets('an arrow repeats and R does not', (tester) async {
     final shortcuts = await mounted(tester);
 
@@ -350,7 +400,9 @@ void main() {
     expect(player.pauses, 1);
 
     expect(shortcuts.onKey(press(LogicalKeyboardKey.keyF)), isTrue);
+    await tester.pump();
     expect(player.fullscreen, [true]);
+    expect(window.fullscreen, isTrue);
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
   });
@@ -361,10 +413,12 @@ void main() {
     final shortcuts = await mounted(tester);
 
     expect(shortcuts.onKey(press(LogicalKeyboardKey.escape)), isTrue);
+    await tester.pump();
     expect(player.fullscreen, isEmpty);
 
     await controls.toggleFullscreen();
     expect(shortcuts.onKey(press(LogicalKeyboardKey.escape)), isTrue);
+    await tester.pump();
     expect(player.fullscreen, [true, false]);
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
