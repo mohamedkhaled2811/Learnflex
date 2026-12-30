@@ -84,6 +84,17 @@ behaving like a normal window.
    `factory/issue-145-player-true-fullscreen-with-mpv-style-id`, opens a draft
    PR.
 
+## Correction round 2 (orchestrator, after operator report)
+
+The operator reported the player goes fullscreen on double-click but cannot be
+left: a second double-click, Escape, and closing the video/going back all
+leave the window stuck in fullscreen. The full brief, the evidenced gaps at
+head and the exit conditions the phase must deliver are in
+`.factory/issues/145/round2-brief.md`. The round-1 verify verdict is void from
+the first correction commit; the phase list is one UI correction phase, then
+`factory-verify` again (and a domain/data increment only if a `.factory/requests/`
+file says so). Contracts 1–5 are unchanged.
+
 ## Verify commands
 
 - `flutter analyze` (cwd `app`)

@@ -84,3 +84,62 @@ benchmark project.yaml still points at the main checkout, so a copy
   state back silently rather than surfacing a message.
 - Pre-existing small-window control-bar / selection-bar overflow (#135) is not
   addressed here.
+
+## Round 2 — fullscreen exit conditions (operator report)
+
+The operator reported the player entered fullscreen on double-click but never
+left: a second double-click, Escape, and closing the video / going back all
+left the window stuck in fullscreen. Full brief: `.factory/issues/145/round2-brief.md`.
+
+### Root causes found (ui phase, with evidence)
+
+- `ControlsCubit.toggleFullscreen`/`leaveFullscreen` read `state.fullscreen`,
+  which only held the last request; the one correction path,
+  `syncWindowFullscreen`, was fed by window_manager's `enter/leave-full-screen`
+  events only — and window_manager 0.5.2's Windows plugin emits those only for
+  `WM_SIZE` results its own `SetWindowPos`-based `SetFullScreen` does not raise
+  (`windows/window_manager_plugin.cpp:292-300`, `window_manager.cpp:568-681`).
+  The state could drift from the window, and `leaveFullscreen()` is an early
+  `return false` when the state says "not fullscreen" — which explains all three
+  reported symptoms from one mechanism.
+- `KeyboardShortcuts._run` returned for the whole pre-watch branch before the
+  `AppKeys.leave` mapping, and while an `EditableText` had focus Escape only
+  unfocused and returned.
+- `PlayerScreen.dispose()` never asked the window to leave fullscreen; nothing
+  on the back / route-pop / close-video path did. `openVocabulary()` also
+  pushed a screen over a fullscreen window.
+- Same bug class in the app title bar: `_TitleBarState` trusted the
+  `leave-full-screen` event alone and could stick hidden (no window buttons with
+  the OS title bar hidden).
+
+### Changes
+
+- ui (`a312c66`) — new presentation seam `WindowFullscreen`
+  (`app/lib/features/player/presentation/services/window_fullscreen.dart`) that
+  asks `windowManager.isFullScreen()` before and after every request and on the
+  window's own events, handing the answer to `ControlsCubit.syncWindowFullscreen`;
+  double-click / F / control-bar button toggle through it; Escape leaves
+  fullscreen from every player state (watching, pre-watch, typed-in ask box);
+  `dispose()` and `openVocabulary()` leave fullscreen before leaving.
+- ui (`bb9c83f`) — `core/widgets/title_bar.dart` takes the window's word for
+  its own fullscreen instead of trusting the event alone.
+- Tests: 10 new in `app/test/features/player/presentation/player_fullscreen_test.dart`
+  (+ a fake window in the test support), 788 total.
+
+### Verification (round 2)
+
+Read-only `factory-verify`: **PASS** (`.factory/issues/145/verify-round2.md`).
+`flutter analyze` → No issues found; `flutter test` → 788 passed. Sidecar
+untouched → pytest N/A. Diff `ba433e0..bb9c83f`: 7 files, all within ui globs.
+
+### Residual risks (round 2)
+
+- Real OS fullscreen not exercised on a live desktop (window_manager channel
+  faked in tests; the root-cause reading of the plugin is static).
+- Each toggle spends one `isFullScreen()` round trip before the optimistic emit.
+- The window is not queried once on player mount (cosmetic; the first request
+  syncs before acting).
+- `TitleBar`'s new query has no widget test of its own (the seam is covered by
+  the player tests).
+- Pre-existing pre-watch overflow at 800×600 (#135 class) remains.
+- No UX run this round (analyzer model slug withdrawn); no visual change intended.
