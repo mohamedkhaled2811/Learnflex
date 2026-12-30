@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:learnflex/core/design/color_manager.dart';
 import 'package:learnflex/core/design/font_manager.dart';
+import 'package:learnflex/core/design/motion_manager.dart';
 import 'package:learnflex/core/design/sizing_manager.dart';
 import 'package:learnflex/core/design/styles_manager.dart';
 import 'package:learnflex/core/paths/asset_paths.dart';
@@ -21,8 +22,17 @@ Future<void> hideSystemTitleBar() async {
   if (Platform.isLinux) await windowManager.setIcon(AssetPath.appIconPng);
 }
 
+/// Whether the app's own title bar is drawn. A screen that gives the whole
+/// window to its own picture — the player — turns it off while its chrome is
+/// idle, so the bar does not stay above a picture that has nothing else
+/// around it. The bar keeps its height while it is off, so the screen below
+/// does not jump, and it takes the app's own background so nothing of the
+/// window shows above the picture.
+final titleBarShown = ValueNotifier<bool>(true);
+
 /// The app's own title bar, above every screen: drag to move, double-click to
-/// maximize, and the window buttons. Gone in fullscreen.
+/// maximize, and the window buttons. Gone in fullscreen, and faded out while
+/// [titleBarShown] says a screen is showing the picture alone.
 class TitleBar extends StatefulWidget {
   const TitleBar({super.key});
 
@@ -54,8 +64,19 @@ class _TitleBarState extends State<TitleBar> with WindowListener {
   @override
   Widget build(BuildContext context) => fullscreen
       ? const SizedBox.shrink()
-      : SizedBox(
-          height: kWindowCaptionHeight,
+      : ValueListenableBuilder<bool>(
+          valueListenable: titleBarShown,
+          builder: (context, shown, child) => ColoredBox(
+            color: ColorManager.bg,
+            child: SizedBox(
+              height: kWindowCaptionHeight,
+              child: AnimatedOpacity(
+                opacity: shown ? 1 : 0,
+                duration: AppMotion.quick,
+                child: IgnorePointer(ignoring: !shown, child: child),
+              ),
+            ),
+          ),
           // Above every screen's Scaffold, so the text needs its own Material,
           // or it gets Flutter's yellow "no Material" underline.
           child: Material(

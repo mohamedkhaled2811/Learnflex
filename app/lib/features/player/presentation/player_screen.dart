@@ -9,6 +9,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:learnflex/core/design/color_manager.dart';
@@ -24,6 +25,7 @@ import 'package:learnflex/core/routing/routes.dart';
 import 'package:learnflex/core/strings/l10n.dart';
 import 'package:learnflex/core/strings/languages_manager.dart';
 import 'package:learnflex/core/widgets/glass.dart';
+import 'package:learnflex/core/widgets/title_bar.dart';
 import 'package:learnflex/features/chat/domain/entities/ask_about.dart';
 import 'package:learnflex/features/chat/presentation/cubit/chat_cubit.dart';
 import 'package:learnflex/features/feed/domain/entities/feed_entry.dart';
@@ -36,6 +38,7 @@ import 'package:learnflex/features/player/domain/repositories/video_file_picker.
 import 'package:learnflex/features/player/domain/repositories/video_player_repository.dart';
 import 'package:learnflex/features/player/domain/usecases/pick_default_audio_track.dart';
 import 'package:learnflex/features/player/presentation/cubit/controls_cubit.dart';
+import 'package:learnflex/features/player/presentation/cubit/controls_state.dart';
 import 'package:learnflex/features/player/presentation/cubit/playback_cubit.dart';
 import 'package:learnflex/features/player/presentation/cubit/playback_state.dart';
 import 'package:learnflex/features/player/presentation/services/keyboard_shortcuts.dart';
@@ -65,6 +68,7 @@ import 'package:learnflex/features/word_cards/domain/entities/word_card.dart';
 import 'package:learnflex/features/word_cards/domain/repositories/deck_repository.dart';
 import 'package:learnflex/features/word_cards/presentation/cubit/deck_cubit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+import 'package:window_manager/window_manager.dart';
 
 class PlayerScreen extends StatefulWidget {
   const PlayerScreen({
@@ -98,7 +102,7 @@ class PlayerScreen extends StatefulWidget {
   State<PlayerScreen> createState() => _PlayerScreenState();
 }
 
-class _PlayerScreenState extends State<PlayerScreen> {
+class _PlayerScreenState extends State<PlayerScreen> with WindowListener {
   /// The player's keys, registered for as long as the screen is on.
   late final KeyboardShortcuts shortcuts;
 
@@ -138,6 +142,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   @override
   void initState() {
     super.initState();
+    windowManager.addListener(this);
     shortcuts = KeyboardShortcuts(
       context: context,
       playback: playback,
@@ -153,12 +158,32 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   @override
   void dispose() {
+    windowManager.removeListener(this);
+    // The bar is the window's, and the window outlives the visit: it comes
+    // back for whatever screen follows this one, once this frame is done.
+    SchedulerBinding.instance.addPostFrameCallback(
+      (_) => titleBarShown.value = true,
+    );
     shortcuts.unregister();
     lineWatch?.cancel();
     unawaited(deck?.close());
     unawaited(transcription?.cancel());
     unawaited(transcription?.close());
     super.dispose();
+  }
+
+  /// The window entered fullscreen without this screen asking: the OS's own
+  /// key, or the window manager. The controls take the window's word for it.
+  @override
+  void onWindowEnterFullScreen() => _windowFullscreen(true);
+
+  /// The window left fullscreen the same way.
+  @override
+  void onWindowLeaveFullScreen() => _windowFullscreen(false);
+
+  void _windowFullscreen(bool fullscreen) {
+    if (!mounted) return;
+    context.read<ControlsCubit>().syncWindowFullscreen(fullscreen);
   }
 
   /// A file opened from the player itself: no saved position is asked for, and
@@ -583,303 +608,333 @@ class _PlayerScreenState extends State<PlayerScreen> {
       onSave: saveCard,
       onKnown: markKnown,
     );
-    return BlocListener<PlaybackCubit, PlaybackState>(
-      listenWhen: (before, after) => before.session != after.session,
-      listener: (_, state) {
-        final session = state.session;
-        if (session != null) onSession(session);
-      },
-      child: DeckAndTranscription(
-        deck: deck,
-        transcription: transcription,
-        onTranscribed: onTranscribed,
-        onProgress: onTranscriptionProgress,
-        onDeckChanged: () => setState(() {}),
-        child: FocusScope(
-          autofocus: true,
-          onKeyEvent: shortcuts.onFocusKey,
-          child: Scaffold(
-            body: MouseRegion(
-              onHover: (_) => context.read<ControlsCubit>().wake(),
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: VideoStage(
-                      controller: widget.surface,
-                      rotate: session.session?.rotate ?? 0,
-                      opened: session.path != null,
-                      onPick: pick,
+    return BlocListener<ControlsCubit, ControlsState>(
+      // The app's title bar is above every screen, so it cannot reach this
+      // screen's controls: it is told when the chrome goes and comes back.
+      listenWhen: (before, after) => before.visible != after.visible,
+      listener: (_, state) => titleBarShown.value = state.visible,
+      child: BlocListener<PlaybackCubit, PlaybackState>(
+        listenWhen: (before, after) => before.session != after.session,
+        listener: (_, state) {
+          final session = state.session;
+          if (session != null) onSession(session);
+        },
+        child: DeckAndTranscription(
+          deck: deck,
+          transcription: transcription,
+          onTranscribed: onTranscribed,
+          onProgress: onTranscriptionProgress,
+          onDeckChanged: () => setState(() {}),
+          child: FocusScope(
+            autofocus: true,
+            onKeyEvent: shortcuts.onFocusKey,
+            child: Scaffold(
+              body: MouseRegion(
+                onHover: (_) => context.read<ControlsCubit>().wake(),
+                // The pointer goes with the rest of the chrome, so the picture
+                // is all that is left of the window.
+                cursor: controls.idle
+                    ? SystemMouseCursors.none
+                    : MouseCursor.defer,
+                child: Stack(
+                  children: [
+                    // Double-click on the picture, as mpv does: the window
+                    // goes fullscreen, and again: back to the window it was.
+                    // Nothing open means no picture to give the window to.
+                    Positioned.fill(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onDoubleTap: session.path == null
+                            ? null
+                            : () => unawaited(
+                                context
+                                    .read<ControlsCubit>()
+                                    .toggleFullscreen(),
+                              ),
+                        child: VideoStage(
+                          controller: widget.surface,
+                          rotate: session.session?.rotate ?? 0,
+                          opened: session.path != null,
+                          onPick: pick,
+                        ),
+                      ),
                     ),
-                  ),
-                  // The header goes with the controls, kept mounted like
-                  // the feed below so it returns in place.
-                  Positioned(
-                    top: inset,
-                    left: AppSize.layoutInset,
-                    right: titleRight,
-                    child: Visibility(
-                      visible: controls.visible,
-                      maintainState: true,
-                      child: Row(
-                        children: [
-                          GlassPanel(
-                            radius: AppRadii.control,
-                            child: CtlButton(
-                              label: context.l10n.backToLibrary,
-                              onPressed: backToLibrary,
-                              child: const Icon(AppIcons.back),
+                    // The header goes with the controls, kept mounted like
+                    // the feed below so it returns in place.
+                    Positioned(
+                      top: inset,
+                      left: AppSize.layoutInset,
+                      right: titleRight,
+                      child: Visibility(
+                        visible: controls.visible,
+                        maintainState: true,
+                        child: Row(
+                          children: [
+                            GlassPanel(
+                              radius: AppRadii.control,
+                              child: CtlButton(
+                                label: context.l10n.backToLibrary,
+                                onPressed: backToLibrary,
+                                child: const Icon(AppIcons.back),
+                              ),
+                            ),
+                            const SizedBox(width: AppScale.s8),
+                            GlassPanel(
+                              radius: AppRadii.control,
+                              child: CtlButton(
+                                label: context.l10n.vocabulary,
+                                onPressed: openVocabulary,
+                                child: const Icon(
+                                  AppIcons.bookmarks,
+                                  size: AppSize.controlIconSmall,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: AppScale.s14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    session.title.isEmpty
+                                        ? context.l10n.noFileOpen
+                                        : session.title,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTextStyles.semiBold(
+                                      size: AppFontSize.s20,
+                                      color: ColorManager.white,
+                                    ),
+                                  ),
+                                  if (status.isNotEmpty)
+                                    Text(
+                                      status,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTextStyles.muted,
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (session.resumeOffer case final offered?)
+                      Positioned(
+                        left: AppSize.layoutInset,
+                        top: AppScale.s100,
+                        child: Visibility(
+                          visible: controls.visible,
+                          maintainState: true,
+                          child: ResumePrompt(
+                            at: offered,
+                            onAnswer: (resume) =>
+                                unawaited(playback.answerResume(resume)),
+                          ),
+                        ),
+                      ),
+                    if (session.prewatch && session.path != null)
+                      Positioned.fill(
+                        left: AppSize.layoutInset,
+                        right: besidePanel,
+                        child: Center(
+                          child: SingleChildScrollView(
+                            child: PreWatch(
+                              cues: sub.cues,
+                              discovering: session.session == null,
+                              player: widget.player,
+                              targetLang: learner.targetLang,
+                              nativeLang: learner.nativeLang,
+                              onRetrySubtitles: () => unawaited(
+                                followDeck(
+                                  this.sub.selectSource(
+                                    sub.source,
+                                    mediaId: mediaId,
+                                    at: playhead,
+                                  ),
+                                ),
+                              ),
+                              onSource: (s) => unawaited(selectSource(s)),
+                              onAnswer: answerQuiz,
+                              onStart: startWatching,
+                              onSettings: openSettings,
+                              onRestartAnalysis: () => unawaited(deck?.start()),
+                              onStartTranscription: () =>
+                                  unawaited(transcription?.start()),
+                              onCancelTranscription: () =>
+                                  unawaited(transcription?.cancel()),
+                              whisperModel: session.preferences.whisperModel,
+                              onWhisperModel: playback.setWhisperModel,
                             ),
                           ),
-                          const SizedBox(width: AppScale.s8),
-                          GlassPanel(
-                            radius: AppRadii.control,
-                            child: CtlButton(
-                              label: context.l10n.vocabulary,
-                              onPressed: openVocabulary,
-                              child: const Icon(
-                                AppIcons.bookmarks,
-                                size: AppSize.controlIconSmall,
+                        ),
+                      ),
+                    if (session.error case final error?
+                        when !session.errorDismissed)
+                      Positioned.fill(
+                        right: besidePanel,
+                        child: Center(
+                          child: PlaybackErrorView(
+                            error: error,
+                            probe: session.probe,
+                            onOpenOther: pick,
+                            onDismiss: playback.dismissError,
+                          ),
+                        ),
+                      ),
+                    // Beside the panel, above the control bar: never covered.
+                    Positioned(
+                      left: AppSize.layoutInset,
+                      right: besidePanel,
+                      bottom: AppSize.subtitleBottom,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (panel.selected.isNotEmpty)
+                            Visibility(
+                              visible: controls.visible,
+                              maintainState: true,
+                              child: Padding(
+                                padding: const EdgeInsets.only(
+                                  bottom: AppScale.s10,
+                                ),
+                                child: GlassPanel(
+                                  radius: AppRadii.control,
+                                  padding: const EdgeInsets.fromLTRB(
+                                    AppScale.s6,
+                                    AppScale.s2,
+                                    AppScale.s2,
+                                    AppScale.s2,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      TextButton.icon(
+                                        onPressed: askAboutSelection,
+                                        icon: const Icon(
+                                          AppIcons.chat,
+                                          size: AppScale.s18,
+                                        ),
+                                        label: Text(context.l10n.askAboutThis),
+                                      ),
+                                      TextButton.icon(
+                                        onPressed: translateSelection,
+                                        icon: const Icon(
+                                          AppIcons.translate,
+                                          size: AppScale.s18,
+                                        ),
+                                        label: Text(
+                                          context.l10n.translateSelection,
+                                        ),
+                                      ),
+                                      CtlButton(
+                                        label: context.l10n.clearSelection,
+                                        onPressed: feed.clearSelection,
+                                        child: const Icon(
+                                          AppIcons.close,
+                                          size: AppScale.s18,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          if (!session.prewatch) // the pre-watch panel would sit on top of the lines
+                            SubtitleOverlay(
+                              player: widget.player,
+                              selected: panel.selected.keys.toSet(),
+                              onWord: onWord,
+                              onPhrase: postCard,
+                              onSelecting: () =>
+                                  unawaited(widget.player.pause()),
+                            ),
+                        ],
+                      ),
+                    ),
+                    // The panel sits in the column above the bar, so the bar can
+                    // run the whole width and never pass under the panel. The
+                    // panel's own bar keeps its toggle in one place, open or shut.
+                    // While the controls are auto-hidden the panel goes with them,
+                    // kept mounted underneath so its draft and scroll place stay
+                    // where they were when it returns.
+                    Positioned(
+                      left: AppSize.layoutInset,
+                      right: AppSize.layoutInset,
+                      top: inset,
+                      bottom: AppSize.layoutInset,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.topRight,
+                              child: Visibility(
+                                visible: controls.visible,
+                                maintainState: true,
+                                child: SizedBox(
+                                  width: panel.panelOpen
+                                      ? AppSize.panelWidth
+                                      : null,
+                                  child: FeedPanel(
+                                    actions: feedActions,
+                                    onAsk: askQuestion,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
-                          const SizedBox(width: AppScale.s14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  session.title.isEmpty
-                                      ? context.l10n.noFileOpen
-                                      : session.title,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTextStyles.semiBold(
-                                    size: AppFontSize.s20,
-                                    color: ColorManager.white,
+                          const SizedBox(height: AppSize.panelBarGap),
+                          MouseRegion(
+                            onEnter: (_) =>
+                                context.read<ControlsCubit>().over(true),
+                            onExit: (_) =>
+                                context.read<ControlsCubit>().over(false),
+                            child: AnimatedOpacity(
+                              opacity: controls.visible ? 1 : 0,
+                              duration: AppMotion.quick,
+                              child: IgnorePointer(
+                                ignoring: !controls.visible,
+                                child: ControlBar(
+                                  player: widget.player,
+                                  loop: controls.loop,
+                                  fullscreen: controls.fullscreen,
+                                  onAbLoop: context
+                                      .read<ControlsCubit>()
+                                      .cycleLoop,
+                                  onFullscreen: () => unawaited(
+                                    context
+                                        .read<ControlsCubit>()
+                                        .toggleFullscreen(),
                                   ),
+                                  sources: sub.sources,
+                                  source: sub.source,
+                                  onSource: selectSource,
+                                  onLoadFile: loadSubtitleFile,
+                                  onSpeech:
+                                      transcription == null ||
+                                          transcription!.state.running
+                                      ? null
+                                      : () => unawaited(transcription?.start()),
+                                  nativeSource: sub.nativeSource,
+                                  onNative: selectNative,
+                                  onReplay: replayLine,
+                                  onTranslateLine: translateLine,
+                                  markers: markers,
+                                  pauseOnUnknown:
+                                      session.preferences.pauseOnUnknown,
+                                  onPauseOnUnknown:
+                                      playback.togglePauseOnUnknown,
                                 ),
-                                if (status.isNotEmpty)
-                                  Text(
-                                    status,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppTextStyles.muted,
-                                  ),
-                              ],
+                              ),
                             ),
                           ),
                         ],
                       ),
                     ),
-                  ),
-                  if (session.resumeOffer case final offered?)
-                    Positioned(
-                      left: AppSize.layoutInset,
-                      top: AppScale.s100,
-                      child: ResumePrompt(
-                        at: offered,
-                        onAnswer: (resume) =>
-                            unawaited(playback.answerResume(resume)),
-                      ),
-                    ),
-                  if (session.prewatch && session.path != null)
-                    Positioned.fill(
-                      left: AppSize.layoutInset,
-                      right: besidePanel,
-                      child: Center(
-                        child: SingleChildScrollView(
-                          child: PreWatch(
-                            cues: sub.cues,
-                            discovering: session.session == null,
-                            player: widget.player,
-                            targetLang: learner.targetLang,
-                            nativeLang: learner.nativeLang,
-                            onRetrySubtitles: () => unawaited(
-                              followDeck(
-                                this.sub.selectSource(
-                                  sub.source,
-                                  mediaId: mediaId,
-                                  at: playhead,
-                                ),
-                              ),
-                            ),
-                            onSource: (s) => unawaited(selectSource(s)),
-                            onAnswer: answerQuiz,
-                            onStart: startWatching,
-                            onSettings: openSettings,
-                            onRestartAnalysis: () => unawaited(deck?.start()),
-                            onStartTranscription: () =>
-                                unawaited(transcription?.start()),
-                            onCancelTranscription: () =>
-                                unawaited(transcription?.cancel()),
-                            whisperModel: session.preferences.whisperModel,
-                            onWhisperModel: playback.setWhisperModel,
-                          ),
-                        ),
-                      ),
-                    ),
-                  if (session.error case final error?
-                      when !session.errorDismissed)
-                    Positioned.fill(
-                      right: besidePanel,
-                      child: Center(
-                        child: PlaybackErrorView(
-                          error: error,
-                          probe: session.probe,
-                          onOpenOther: pick,
-                          onDismiss: playback.dismissError,
-                        ),
-                      ),
-                    ),
-                  // Beside the panel, above the control bar: never covered.
-                  Positioned(
-                    left: AppSize.layoutInset,
-                    right: besidePanel,
-                    bottom: AppSize.subtitleBottom,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (panel.selected.isNotEmpty)
-                          Visibility(
-                            visible: controls.visible,
-                            maintainState: true,
-                            child: Padding(
-                              padding: const EdgeInsets.only(
-                                bottom: AppScale.s10,
-                              ),
-                              child: GlassPanel(
-                                radius: AppRadii.control,
-                                padding: const EdgeInsets.fromLTRB(
-                                  AppScale.s6,
-                                  AppScale.s2,
-                                  AppScale.s2,
-                                  AppScale.s2,
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    TextButton.icon(
-                                      onPressed: askAboutSelection,
-                                      icon: const Icon(
-                                        AppIcons.chat,
-                                        size: AppScale.s18,
-                                      ),
-                                      label: Text(context.l10n.askAboutThis),
-                                    ),
-                                    TextButton.icon(
-                                      onPressed: translateSelection,
-                                      icon: const Icon(
-                                        AppIcons.translate,
-                                        size: AppScale.s18,
-                                      ),
-                                      label: Text(
-                                        context.l10n.translateSelection,
-                                      ),
-                                    ),
-                                    CtlButton(
-                                      label: context.l10n.clearSelection,
-                                      onPressed: feed.clearSelection,
-                                      child: const Icon(
-                                        AppIcons.close,
-                                        size: AppScale.s18,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        if (!session.prewatch) // the pre-watch panel would sit on top of the lines
-                          SubtitleOverlay(
-                            player: widget.player,
-                            selected: panel.selected.keys.toSet(),
-                            onWord: onWord,
-                            onPhrase: postCard,
-                            onSelecting: () => unawaited(widget.player.pause()),
-                          ),
-                      ],
-                    ),
-                  ),
-                  // The panel sits in the column above the bar, so the bar can
-                  // run the whole width and never pass under the panel. The
-                  // panel's own bar keeps its toggle in one place, open or shut.
-                  // While the controls are auto-hidden the panel goes with them,
-                  // kept mounted underneath so its draft and scroll place stay
-                  // where they were when it returns.
-                  Positioned(
-                    left: AppSize.layoutInset,
-                    right: AppSize.layoutInset,
-                    top: inset,
-                    bottom: AppSize.layoutInset,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Expanded(
-                          child: Align(
-                            alignment: Alignment.topRight,
-                            child: Visibility(
-                              visible: controls.visible,
-                              maintainState: true,
-                              child: SizedBox(
-                                width: panel.panelOpen
-                                    ? AppSize.panelWidth
-                                    : null,
-                                child: FeedPanel(
-                                  actions: feedActions,
-                                  onAsk: askQuestion,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: AppSize.panelBarGap),
-                        MouseRegion(
-                          onEnter: (_) =>
-                              context.read<ControlsCubit>().over(true),
-                          onExit: (_) =>
-                              context.read<ControlsCubit>().over(false),
-                          child: AnimatedOpacity(
-                            opacity: controls.visible ? 1 : 0,
-                            duration: AppMotion.quick,
-                            child: IgnorePointer(
-                              ignoring: !controls.visible,
-                              child: ControlBar(
-                                player: widget.player,
-                                loop: controls.loop,
-                                fullscreen: controls.fullscreen,
-                                onAbLoop: context
-                                    .read<ControlsCubit>()
-                                    .cycleLoop,
-                                onFullscreen: () => unawaited(
-                                  context
-                                      .read<ControlsCubit>()
-                                      .toggleFullscreen(),
-                                ),
-                                sources: sub.sources,
-                                source: sub.source,
-                                onSource: selectSource,
-                                onLoadFile: loadSubtitleFile,
-                                onSpeech:
-                                    transcription == null ||
-                                        transcription!.state.running
-                                    ? null
-                                    : () => unawaited(transcription?.start()),
-                                nativeSource: sub.nativeSource,
-                                onNative: selectNative,
-                                onReplay: replayLine,
-                                onTranslateLine: translateLine,
-                                markers: markers,
-                                pauseOnUnknown:
-                                    session.preferences.pauseOnUnknown,
-                                onPauseOnUnknown: playback.togglePauseOnUnknown,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
