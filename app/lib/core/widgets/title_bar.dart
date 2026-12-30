@@ -41,6 +41,8 @@ class TitleBar extends StatefulWidget {
 }
 
 class _TitleBarState extends State<TitleBar> with WindowListener {
+  /// Whether the window really is fullscreen: the bar goes with it, and comes
+  /// back only when the window says it has.
   bool fullscreen = false;
 
   @override
@@ -56,10 +58,23 @@ class _TitleBarState extends State<TitleBar> with WindowListener {
   }
 
   @override
-  void onWindowEnterFullScreen() => setState(() => fullscreen = true);
+  void onWindowEnterFullScreen() => _takeWindowFullscreen();
 
   @override
-  void onWindowLeaveFullScreen() => setState(() => fullscreen = false);
+  void onWindowLeaveFullScreen() => _takeWindowFullscreen();
+
+  /// Takes the window's word for it, so an event that no longer matches the
+  /// window cannot leave the bar away while the window is framed again.
+  Future<void> _takeWindowFullscreen() async {
+    final bool fullscreen;
+    try {
+      fullscreen = await windowManager.isFullScreen();
+    } catch (_) {
+      return;
+    }
+    if (!mounted) return;
+    setState(() => this.fullscreen = fullscreen);
+  }
 
   @override
   Widget build(BuildContext context) => fullscreen
